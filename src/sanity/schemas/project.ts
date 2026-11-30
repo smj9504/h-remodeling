@@ -87,7 +87,7 @@ export const project = defineType({
       name: 'mainImage',
       title: 'Main Image',
       type: 'image',
-      description: '대표 이미지',
+      description: '목록과 상세 페이지 맨 위에 표시되는 대표 사진',
       options: {
         hotspot: true,
       },
@@ -97,6 +97,7 @@ export const project = defineType({
       name: 'gallery',
       title: 'Gallery Images',
       type: 'array',
+      description: '추가 사진 (대표 사진은 다시 넣지 마세요). 드래그해서 순서를 바꿀 수 있습니다',
       of: [
         {
           type: 'image',
@@ -118,6 +119,7 @@ export const project = defineType({
               name: 'caption',
               title: 'Caption',
               type: 'object',
+              hidden: true, // 사이트에 표시되지 않음
               fields: [
                 { name: 'en', title: 'English', type: 'string' },
                 { name: 'ko', title: '한국어', type: 'string' },
@@ -134,6 +136,7 @@ export const project = defineType({
       name: 'features',
       title: 'Key Features',
       type: 'array',
+      hidden: true, // 사이트에 표시되지 않음
       of: [
         {
           type: 'object',
@@ -180,7 +183,7 @@ export const project = defineType({
       name: 'order',
       title: 'Display Order',
       type: 'number',
-      description: 'Lower numbers appear first',
+      description: '숫자가 작을수록 먼저 표시됩니다 (0 = 맨 앞)',
       initialValue: 0,
     }),
 
@@ -189,7 +192,7 @@ export const project = defineType({
       name: 'isPublished',
       title: 'Published',
       type: 'boolean',
-      description: '체크하면 웹사이트에 표시됩니다',
+      description: '체크한 뒤 Publish 버튼을 눌러야 웹사이트에 표시됩니다 (보통 1~2분 안에 반영)',
       initialValue: true,
     }),
   ],

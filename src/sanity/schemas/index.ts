@@ -1,4 +1,5 @@
 import { project } from './project';
-import { projectCategory } from './projectCategory';
 
-export const schemaTypes = [project, projectCategory];
+// projectCategory is not registered: the site's category names come from
+// src/messages, so editing that document would change nothing.
+export const schemaTypes = [project];

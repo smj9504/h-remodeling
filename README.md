@@ -86,7 +86,7 @@ To add/modify translations, edit files in `src/messages/`.
 
 ## Content Management (Sanity CMS)
 
-Portfolio content is managed through Sanity Studio.
+Portfolio content is managed through Sanity Studio once the existing projects have been migrated. Until then, the site shows the projects in `src/data/projects.ts`. See [SANITY_SETUP.md](SANITY_SETUP.md) for the one-time migration.
 
 ### Accessing the Studio
 
@@ -102,6 +102,8 @@ Portfolio content is managed through Sanity Studio.
 - **Version Control:** Built-in content versioning
 
 ### Setup Sanity
+
+The production project is already the default in `src/sanity/env.ts`. These steps are only needed to use a different Sanity project.
 
 1. Create a project at [sanity.io/manage](https://www.sanity.io/manage)
 2. Copy Project ID
@@ -121,12 +123,12 @@ Edit `tailwind.config.ts` to modify the color palette:
 - `neutral` - Text and background colors
 
 ### Images
-Images are managed through Sanity CMS:
+Portfolio images are managed through Sanity CMS after the migration:
 1. Upload images in Sanity Studio
 2. Images are automatically served via Sanity CDN
 3. Supports hotspot/crop for responsive images
 
-Legacy static images can be placed in `public/images/`.
+Other images (hero, services, about, logo) live in `public/images/`.
 
 ## Deployment
 

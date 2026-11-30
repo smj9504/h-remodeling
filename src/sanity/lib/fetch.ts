@@ -1,84 +1,28 @@
-import { client, SanityProject } from './client';
-import {
-  projectsQuery,
-  projectsByCategoryQuery,
-  projectBySlugQuery,
-  projectSlugsQuery,
-} from './queries';
+import { cache } from 'react';
+import { MIGRATION_MARKER_ID } from '../migration';
+import { client, type LocalizedText, type SanityProject } from './client';
+import { portfolioQuery } from './queries';
 
-// 모든 프로젝트 가져오기
-export async function getAllProjects(): Promise<SanityProject[]> {
-  try {
-    const projects = await client.fetch<SanityProject[]>(
-      projectsQuery,
-      {},
-      {
-        next: { revalidate: 60 }, // 60초마다 재검증
-      }
-    );
-    return projects || [];
-  } catch (error) {
-    console.error('Error fetching projects:', error);
-    return [];
-  }
+interface PortfolioResult {
+  migrated: boolean;
+  projects: SanityProject[];
 }
 
-// 카테고리별 프로젝트 가져오기
-export async function getProjectsByCategory(
-  category: string
-): Promise<SanityProject[]> {
-  try {
-    const projects = await client.fetch<SanityProject[]>(
-      projectsByCategoryQuery,
-      { category },
-      {
-        next: { revalidate: 60 },
-      }
-    );
-    return projects || [];
-  } catch (error) {
-    console.error('Error fetching projects by category:', error);
-    return [];
-  }
-}
+// Errors are deliberately not caught. When a revalidation throws, Next.js keeps
+// serving the last good page; returning [] would publish an empty portfolio.
+export const fetchPortfolio = cache(
+  (): Promise<PortfolioResult> =>
+    client.fetch<PortfolioResult>(
+      portfolioQuery,
+      { markerId: MIGRATION_MARKER_ID },
+      { next: { revalidate: 60 } }
+    )
+);
 
-// slug로 프로젝트 가져오기
-export async function getProjectBySlug(
-  slug: string
-): Promise<SanityProject | null> {
-  try {
-    const project = await client.fetch<SanityProject>(
-      projectBySlugQuery,
-      { slug },
-      {
-        next: { revalidate: 60 },
-      }
-    );
-    return project || null;
-  } catch (error) {
-    console.error('Error fetching project by slug:', error);
-    return null;
-  }
-}
-
-// 모든 slug 가져오기 (Static Generation용)
-export async function getAllProjectSlugs(): Promise<string[]> {
-  try {
-    const slugs = await client.fetch<string[]>(projectSlugsQuery);
-    return slugs || [];
-  } catch (error) {
-    console.error('Error fetching project slugs:', error);
-    return [];
-  }
-}
-
-// 다국어 텍스트 헬퍼 함수
 export function getLocalizedText(
-  field: { en?: string; ko?: string; zh?: string } | undefined,
+  field: LocalizedText | null | undefined,
   locale: string,
-  fallback: string = ''
+  fallback = ''
 ): string {
-  if (!field) return fallback;
-  const localeKey = locale as keyof typeof field;
-  return field[localeKey] || field.en || fallback;
+  return field?.[locale as keyof LocalizedText] || field?.en || fallback;
 }

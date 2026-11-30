@@ -4,8 +4,16 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowLeft, ArrowRight, MapPin, Calendar, Clock } from 'lucide-react';
 import { routing } from '@/i18n/routing';
-import { getProjectBySlug, getAllProjectSlugs, type Project } from '@/data/projects';
+import { getPortfolioProject, getPortfolioSlugs } from '@/lib/portfolio';
 import { generateBreadcrumbSchemaWithLabels } from '@/lib/schema/breadcrumb';
+
+// Pick up Studio changes without a redeploy. Projects added after the build are
+// rendered on their first visit.
+export const revalidate = 60;
+
+// Project text is edited in the CMS, so a literal "</script>" must not be able
+// to close the JSON-LD tag.
+const toJsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
 
 interface PageProps {
   params: Promise<{
@@ -16,7 +24,7 @@ interface PageProps {
 
 // Generate static params for all locale + slug combinations
 export async function generateStaticParams() {
-  const slugs = getAllProjectSlugs();
+  const slugs = await getPortfolioSlugs();
   const params: { locale: string; slug: string }[] = [];
 
   for (const locale of routing.locales) {
@@ -31,8 +39,7 @@ export async function generateStaticParams() {
 // Generate metadata for SEO
 export async function generateMetadata({ params }: PageProps) {
   const { locale, slug } = await params;
-  const t = await getTranslations({ locale, namespace: 'projectDetails' });
-  const project = getProjectBySlug(slug);
+  const project = await getPortfolioProject(slug, locale);
 
   if (!project) {
     return {
@@ -42,17 +49,9 @@ export async function generateMetadata({ params }: PageProps) {
 
   const BASE_URL = 'https://www.h-remodeling.com';
 
-  // Safely get title with fallback
-  let title: string;
-  try {
-    title = t(`${slug}.title`);
-  } catch {
-    title = slug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-  }
-
   return {
-    title: `${title} | H Remodeling`,
-    description: t.has(`${slug}.description`) ? t(`${slug}.description`) : undefined,
+    title: project.metaTitle ?? `${project.title} | H Remodeling`,
+    description: project.metaDescription ?? (project.description || undefined),
     alternates: {
       canonical: `${BASE_URL}/${locale}/projects/${slug}`,
       languages: {
@@ -75,7 +74,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
   setRequestLocale(locale);
 
   // Get project data
-  const project = getProjectBySlug(slug);
+  const project = await getPortfolioProject(slug, locale);
 
   // If project not found, show 404
   if (!project) {
@@ -84,24 +83,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
 
   // Get translations
   const t = await getTranslations({ locale, namespace: 'projects' });
-  const tDetails = await getTranslations({ locale, namespace: 'projectDetails' });
-
-  // Get project title and description from translations
-  let projectTitle: string;
-  let projectDescription: string;
-
-  try {
-    projectTitle = tDetails(`${slug}.title`);
-  } catch {
-    // Fallback: Convert slug to title case
-    projectTitle = slug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-  }
-
-  try {
-    projectDescription = tDetails(`${slug}.description`);
-  } catch {
-    projectDescription = '';
-  }
+  const { title: projectTitle, description: projectDescription } = project;
 
   // Project Schema for SEO
   const projectSchema = {
@@ -116,10 +98,10 @@ export default async function ProjectDetailPage({ params }: PageProps) {
     },
     image: project.images.map((img) => ({
       '@type': 'ImageObject',
-      url: img,
-      caption: projectTitle,
+      url: img.src,
+      caption: img.alt ?? projectTitle,
     })),
-    dateCreated: project.year,
+    dateCreated: project.year || undefined,
     locationCreated: {
       '@type': 'Place',
       name: project.location,
@@ -147,11 +129,11 @@ export default async function ProjectDetailPage({ params }: PageProps) {
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(projectSchema) }}
+        dangerouslySetInnerHTML={{ __html: toJsonLd(projectSchema) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbSchema) }}
       />
       {/* Back Link */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -168,7 +150,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
         <div className="aspect-[16/9] sm:aspect-[21/9] relative overflow-hidden">
           <Image
-            src={project.images[0]}
+            src={project.images[0].src}
             alt={projectTitle}
             fill
             className="object-cover"
@@ -200,8 +182,8 @@ export default async function ProjectDetailPage({ params }: PageProps) {
                 {project.images.slice(1).map((img, index) => (
                   <div key={index} className="aspect-[4/3] relative overflow-hidden">
                     <Image
-                      src={img}
-                      alt={`${projectTitle} ${index + 2}`}
+                      src={img.src}
+                      alt={img.alt ?? `${projectTitle} ${index + 2}`}
                       fill
                       className="object-cover"
                     />
@@ -227,21 +209,25 @@ export default async function ProjectDetailPage({ params }: PageProps) {
                   </div>
                 </div>
 
-                <div className="flex items-start space-x-3">
-                  <Calendar className="w-5 h-5 text-primary-600 mt-0.5" />
-                  <div>
-                    <p className="text-sm text-neutral-500">{t('details.year')}</p>
-                    <p className="font-medium text-neutral-900">{project.year}</p>
+                {project.year && (
+                  <div className="flex items-start space-x-3">
+                    <Calendar className="w-5 h-5 text-primary-600 mt-0.5" />
+                    <div>
+                      <p className="text-sm text-neutral-500">{t('details.year')}</p>
+                      <p className="font-medium text-neutral-900">{project.year}</p>
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div className="flex items-start space-x-3">
-                  <Clock className="w-5 h-5 text-primary-600 mt-0.5" />
-                  <div>
-                    <p className="text-sm text-neutral-500">{t('details.duration')}</p>
-                    <p className="font-medium text-neutral-900">{project.duration}</p>
+                {project.duration && (
+                  <div className="flex items-start space-x-3">
+                    <Clock className="w-5 h-5 text-primary-600 mt-0.5" />
+                    <div>
+                      <p className="text-sm text-neutral-500">{t('details.duration')}</p>
+                      <p className="font-medium text-neutral-900">{project.duration}</p>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <hr className="my-6 border-neutral-200" />

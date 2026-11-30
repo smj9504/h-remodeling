@@ -42,6 +42,8 @@ const getDeckingImages = (index: number, additionalIndices?: number[]): readonly
   return images;
 };
 
+// Source for scripts/migrate-to-sanity.ts, and what the site shows until that
+// migration has run. After it, edit projects in the Studio (/studio), not here.
 export const PROJECTS: Project[] = [
   // Kitchen Projects (8 total)
   {
@@ -342,17 +344,10 @@ export const PROJECTS: Project[] = [
   },
 ];
 
-// Helper function to get project by slug
-export function getProjectBySlug(slug: string): Project | undefined {
-  return PROJECTS.find((project) => project.slug === slug);
-}
-
-// Helper function to get projects by category
-export function getProjectsByCategory(category: ProjectCategory): Project[] {
-  return PROJECTS.filter((project) => project.category === category);
-}
-
-// Helper function to get all project slugs (for static generation)
-export function getAllProjectSlugs(): string[] {
-  return PROJECTS.map((project) => project.slug);
+// Newest year first, then city alphabetically
+export function sortForDisplay(projects: readonly Project[]): Project[] {
+  const city = (project: Project) => project.location.split(',')[0].trim();
+  return [...projects].sort(
+    (a, b) => b.year.localeCompare(a.year) || city(a).localeCompare(city(b))
+  );
 }

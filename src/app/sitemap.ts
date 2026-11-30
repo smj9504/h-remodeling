@@ -1,12 +1,14 @@
 import { MetadataRoute } from 'next';
 import { routing } from '@/i18n/routing';
-import { getAllProjectSlugs } from '@/data/projects';
+import { getPortfolioSlugs } from '@/lib/portfolio';
 
 const BASE_URL = 'https://www.h-remodeling.com';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 60;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const locales = routing.locales;
-  const projectSlugs = getAllProjectSlugs();
+  const projectSlugs = await getPortfolioSlugs();
 
   // Static pages
   const staticPages = ['', '/services', '/projects', '/about', '/contact'];

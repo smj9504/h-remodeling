@@ -5,10 +5,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
 import { FadeIn, FilterGrid, FilterItem } from '@/components/animations';
-import { PROJECTS } from '@/data/projects';
+import type { PortfolioProject } from '@/lib/portfolio';
 
 interface ProjectsClientProps {
   locale: string;
+  projects: PortfolioProject[];
   translations: {
     title: string;
     subtitle: string;
@@ -32,22 +33,13 @@ interface ProjectsClientProps {
 
 const categoryKeys = ['all', 'kitchen', 'bathroom', 'flooring', 'decking'] as const;
 
-export default function ProjectsClient({ locale, translations }: ProjectsClientProps) {
+export default function ProjectsClient({ locale, projects, translations }: ProjectsClientProps) {
   const [activeCategory, setActiveCategory] = useState<string>('all');
 
-  const filteredProjects = (activeCategory === 'all'
-    ? PROJECTS
-    : PROJECTS.filter((p) => p.category === activeCategory)
-  ).sort((a, b) => {
-    // Sort by year descending (most recent first)
-    if (a.year !== b.year) {
-      return b.year.localeCompare(a.year);
-    }
-    // If year is same, sort by city alphabetically
-    const cityA = a.location.split(',')[0].trim();
-    const cityB = b.location.split(',')[0].trim();
-    return cityA.localeCompare(cityB);
-  });
+  // Projects arrive already in display order
+  const filteredProjects = activeCategory === 'all'
+    ? projects
+    : projects.filter((p) => p.category === activeCategory);
 
   return (
     <div className="pt-20">
@@ -91,14 +83,14 @@ export default function ProjectsClient({ locale, translations }: ProjectsClientP
           {/* Projects Grid */}
           <FilterGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredProjects.map((project) => (
-              <FilterItem key={project.id} layoutId={String(project.id)}>
+              <FilterItem key={project.id} layoutId={project.id}>
                 <Link
                   href={`/${locale}/projects/${project.slug}`}
                   className="group block relative overflow-hidden focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                 >
                   <div className="aspect-[4/3] relative">
                     <Image
-                      src={project.image}
+                      src={project.images[0].src}
                       alt={`${translations.categories[project.category as keyof typeof translations.categories]} remodeling project in ${project.location} completed by H Remodeling`}
                       fill
                       className="object-cover transition-transform duration-500 group-hover:scale-105"

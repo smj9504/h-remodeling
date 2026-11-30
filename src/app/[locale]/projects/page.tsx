@@ -1,7 +1,11 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { routing } from '@/i18n/routing';
+import { getPortfolioProjects } from '@/lib/portfolio';
 import ProjectsClient from './ProjectsClient';
 import { generateBreadcrumbSchemaWithLabels } from '@/lib/schema/breadcrumb';
+
+// Pick up Studio changes without a redeploy
+export const revalidate = 60;
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -37,6 +41,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ local
   
   const t = await getTranslations('projects');
   const tCta = await getTranslations('cta');
+  const projects = await getPortfolioProjects(locale);
 
   const translations = {
     title: t('title'),
@@ -70,7 +75,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ local
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <ProjectsClient locale={locale} translations={translations} />
+      <ProjectsClient locale={locale} projects={projects} translations={translations} />
     </>
   );
 }

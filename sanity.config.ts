@@ -1,5 +1,6 @@
 import { defineConfig } from 'sanity';
 import { structureTool } from 'sanity/structure';
+import { apiVersion, dataset, projectId } from './src/sanity/env';
 import { schemaTypes } from './src/sanity/schemas';
 
 // Sanity Studio 설정 - 인증된 사용자만 접근 가능
@@ -7,12 +8,10 @@ export default defineConfig({
   name: 'h-remodeling-studio',
   title: 'H Remodeling Portfolio',
 
-  // Sanity 프로젝트 ID와 Dataset (환경변수에서 가져옴)
-  projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || 'your-project-id',
-  dataset: process.env.NEXT_PUBLIC_SANITY_DATASET || 'production',
-
-  // API 버전
-  apiVersion: '2024-01-01',
+  // 프로젝트 정보는 src/sanity/env.ts에서 관리
+  projectId,
+  dataset,
+  apiVersion,
 
   // Base path for Sanity Studio
   basePath: '/studio',

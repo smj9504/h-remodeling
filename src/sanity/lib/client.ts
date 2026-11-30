@@ -1,80 +1,42 @@
 import { createClient } from '@sanity/client';
-import imageUrlBuilder from '@sanity/image-url';
+import { createImageUrlBuilder, type SanityImageSource } from '@sanity/image-url';
+import { apiVersion, dataset, projectId } from '../env';
 
-// Sanity 이미지 소스 타입
-type SanityImageSource = Parameters<ReturnType<typeof imageUrlBuilder>['image']>[0];
-
-// Sanity 클라이언트 설정
 export const client = createClient({
-  projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || '',
-  dataset: process.env.NEXT_PUBLIC_SANITY_DATASET || 'production',
-  apiVersion: '2024-01-01',
-  useCdn: process.env.NODE_ENV === 'production', // 프로덕션에서는 CDN 사용
+  projectId,
+  dataset,
+  apiVersion,
+  useCdn: process.env.NODE_ENV === 'production',
+  perspective: 'published',
 });
 
-// 이미지 URL 빌더
-const builder = imageUrlBuilder(client);
+const builder = createImageUrlBuilder({ projectId, dataset });
 
-export function urlFor(source: SanityImageSource) {
-  return builder.image(source);
+// Applies the Studio crop. WebP is requested explicitly because the Next.js
+// optimizer can't decode some originals (e.g. HEIC photos from iPhones).
+export function getImageUrl(source: SanityImageSource): string {
+  return builder.image(source).width(2048).fit('max').format('webp').quality(90).url();
 }
 
-// 타입 정의
+export interface LocalizedText {
+  en?: string;
+  ko?: string;
+  zh?: string;
+}
+
 export interface SanityProject {
   _id: string;
-  title: {
-    en: string;
-    ko?: string;
-    zh?: string;
-  };
-  slug: {
-    current: string;
-  };
-  description?: {
-    en?: string;
-    ko?: string;
-    zh?: string;
-  };
+  title?: LocalizedText;
+  slug: string;
+  description?: LocalizedText;
   category: 'kitchen' | 'bathroom' | 'flooring' | 'decking';
-  location: string;
+  location?: string;
   year?: string;
-  duration?: {
-    en?: string;
-    ko?: string;
-    zh?: string;
-  };
+  duration?: LocalizedText;
   mainImage: SanityImageSource;
-  gallery?: Array<{
-    _key: string;
-    asset: SanityImageSource;
-    alt?: {
-      en?: string;
-      ko?: string;
-      zh?: string;
-    };
-    caption?: {
-      en?: string;
-      ko?: string;
-      zh?: string;
-    };
-  }>;
-  features?: Array<{
-    en?: string;
-    ko?: string;
-    zh?: string;
-  }>;
+  gallery?: Array<{ image: SanityImageSource; alt?: LocalizedText }> | null;
   seo?: {
-    metaTitle?: {
-      en?: string;
-      ko?: string;
-      zh?: string;
-    };
-    metaDescription?: {
-      en?: string;
-      ko?: string;
-      zh?: string;
-    };
+    metaTitle?: LocalizedText;
+    metaDescription?: LocalizedText;
   };
-  order?: number;
-  isPublished: boolean;
 }
