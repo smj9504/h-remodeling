@@ -116,4 +116,4 @@ export const ADDONS: AddOn[] = [
   { id: 'garage-epoxy', service: 'epoxy', scene: 'garage', name: 'Garage floor epoxy', title: 'Give the garage a real floor', text: 'We grind the slab, fill the cracks and lay a flake floor that wipes clean.', before: 'Bare garage slab with oil stains and cracks', after: 'The same garage with a gray flake epoxy floor' },
 ]
 export const SERVICE_NAMES: Record<ServiceId, string> = { basement: 'Basement', bathroom: 'Bathroom', kitchen: 'Kitchen', decking: 'Deck', sanding: 'Floor sanding', powerwash: 'Power washing', epoxy: 'Garage epoxy' }
-export const VISUAL_NOTE = 'Pictures on this site are 3D visualizations of the kind of work we do. They are not photos of finished projects.'
+export const VISUAL_NOTE = 'Pictures on this site are computer visualizations made with 3D models and AI. They show the kind of work we do. They are not photos of finished projects.'

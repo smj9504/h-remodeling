@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(BUSINESS.url),
   title: { default: 'H Remodeling | Basements, bathrooms, kitchens and decks in VA and MD', template: '%s | H Remodeling' },
   description, alternates: { canonical: './' },
-  openGraph: { type: 'website', siteName: BUSINESS.name, locale: 'en_US', description, images: [{ url: '/og.jpg', width: 1200, height: 630, alt: 'A brick colonial house (3D visualization)' }] },
+  openGraph: { type: 'website', siteName: BUSINESS.name, locale: 'en_US', description, images: [{ url: '/og.jpg', width: 1200, height: 630, alt: 'A brick colonial house (computer visualization)' }] },
   formatDetection: { telephone: false },
 }
 export const viewport: Viewport = { themeColor: '#16211d', width: 'device-width', initialScale: 1 }
