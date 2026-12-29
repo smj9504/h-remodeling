@@ -8,19 +8,9 @@ export type ToWorker =
   | { type: 'show'; strip: string; p: number; px: number; py: number }
 export type FromWorker = { type: 'ready'; strips: string[] } | { type: 'shown'; strip: string } | { type: 'quit'; why: string }
 
-/** Real-time 3D is only for machines that will clearly run it well. Everyone else keeps the pre-rendered frames. */
+/** The frames are photographs-from-3D and look more real than anything drawn live, so live 3D is only shown on request: add ?live to the address. */
 export function canGoLive(): boolean {
-  try {
-    const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
-    if (new URLSearchParams(location.search).has('frames')) return false
-    if (new URLSearchParams(location.search).has('live')) return 'OffscreenCanvas' in window
-    if (!('OffscreenCanvas' in window) || n.connection?.saveData || !matchMedia('(pointer: fine) and (min-width: 1024px)').matches || innerWidth / innerHeight < 1.2) return false
-    if ((n.deviceMemory ?? 8) < 8 || (n.hardwareConcurrency ?? 8) < 8) return false
-    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); if (!gl) return false
-    const info = gl.getExtension('WEBGL_debug_renderer_info'), name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return !/swiftshader|llvmpipe|software|basic render|mali|adreno|powervr|intel.*(hd|uhd)/i.test(name)
-  } catch { return false }
+  try { return new URLSearchParams(location.search).has('live') && 'OffscreenCanvas' in window } catch { return false }
 }
 
 /** Main-thread side of the live 3D view. The scenes are built and drawn in a worker, so scrolling never stutters. */

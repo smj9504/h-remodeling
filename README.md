@@ -21,10 +21,12 @@ The quote form sends mail through Gmail. Set `GMAIL_USER` and `GMAIL_APP_PASSWOR
 
 ## Pictures
 
-Nothing is photographed. Every picture is generated from the 3D scenes in this repository.
+Nothing on the site is a photo of a real job. Every picture starts from the 3D scenes in this repository, and a free image model (FLUX.2 klein 4B, Apache 2.0, runs on this computer) then redraws it as a photograph. The site says so in the footer.
 
-1. **Scroll frames** (`public/frames`), played by everyone: `npm run frames -- kitchen`, `npm run frames -- kitchen --set tall`
-2. **Live 3D**, on fast desktop computers only: the same scenes run in a web worker and replace the frames once ready. Add `?live` to a URL to force it, `?frames` to turn it off. Bounce light is pre-baked with `npm run bake`.
-3. **Stills** (`public/renders`) for the price tool and add-ons, path-traced: `node tools/export.mjs kitchen --still card --style warm --out scene.bin`, then `python tools/pathtrace.py scene.bin out.png` (needs the `bpy` package)
+1. **Scroll frames** (`public/frames`): render the strip with depth (`node tools/frames.mjs kitchen --depth`), then `python tools/relay.py kitchen` redraws a few key frames and lays them back onto the 3D scene for all frames in between.
+2. **Stills** (`public/renders`) for the price tool and add-ons: `node tools/stills.mjs --png --out .assets/stills`, then `python tools/photo.py`.
+3. **Live 3D** for a quick look at a scene in the browser: add `?live` to the address. Bounce light is pre-baked with `npm run bake`.
+
+What the image model is told about each picture is in `tools/photo.json`. Path tracing needs Python with the `bpy` package. The scanned materials are fetched with `node tools/assets.mjs`.
 
 After rendering anything run `npm run manifest`.
