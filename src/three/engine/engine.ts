@@ -58,6 +58,17 @@ export interface View {
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3()
 
+/** Workers have no Image element, so decode the antialiasing lookup tables by hand. */
+async function smaaTables(e: SMAAEffect) {
+  const S = SMAAEffect as unknown as { searchImageDataURL: string; areaImageDataURL: string }
+  const load = async (url: string, flip: boolean, filter: THREE.MagnificationTextureFilter) => {
+    const bytes = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0)), bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }), { imageOrientation: flip ? 'flipY' : 'from-image', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+    const t = new THREE.Texture(bmp as never); t.magFilter = filter; t.minFilter = filter; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true; return t
+  }
+  const [search, area] = await Promise.all([load(S.searchImageDataURL, true, THREE.NearestFilter), load(S.areaImageDataURL, false, THREE.LinearFilter)])
+  e.weightsMaterial.searchTexture = search; e.weightsMaterial.areaTexture = area
+}
+
 export class Engine {
   readonly renderer: THREE.WebGLRenderer
   readonly scene = new THREE.Scene()
@@ -78,7 +89,7 @@ export class Engine {
   private skyEnv: THREE.WebGLCubeRenderTarget | THREE.WebGLRenderTarget | null = null
   private outdoor = new Set<MaterialSet>()
 
-  constructor(readonly canvas: HTMLCanvasElement, readonly q: Quality = QUALITY.high) {
+  constructor(readonly canvas: HTMLCanvasElement | OffscreenCanvas, readonly q: Quality = QUALITY.high) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' }))
     r.toneMapping = THREE.NoToneMapping
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false
@@ -101,7 +112,9 @@ export class Engine {
     }
     if (q.dof) { this.dof = new DepthOfFieldEffect(this.camera, { bokehScale: 3, resolutionScale: q.name === 'high' ? 0.75 : 0.5 }); this.composer.addPass(new EffectPass(this.camera, this.dof)) }
     if (q.bloom) { this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.2, luminanceSmoothing: 0.6, intensity: 0.35, radius: 0.72 }); this.composer.addPass(new EffectPass(this.camera, this.bloom, this.film)) } else this.composer.addPass(new EffectPass(this.camera, this.film))
-    this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: q.name === 'low' ? SMAAPreset.LOW : SMAAPreset.HIGH })))
+    const smaa = new SMAAEffect({ preset: q.name === 'low' ? SMAAPreset.LOW : SMAAPreset.HIGH })
+    if (typeof Image === 'undefined') void smaaTables(smaa)
+    this.composer.addPass(new EffectPass(this.camera, smaa))
   }
 
   /** Build a scene and place it in the world. */
@@ -123,6 +136,15 @@ export class Engine {
     this.rooms.set(def.id, room)
     this.progress(room, 0)
     return room
+  }
+
+  /** Take a scene out of the world and free everything only it was using. */
+  remove(id: string) {
+    const r = this.rooms.get(id); if (!r) return
+    this.rooms.delete(id); this.scene.remove(r.stage.group); this.outdoor.delete(r.mats)
+    r.stage.group.traverse((o) => { const m = o as THREE.InstancedMesh; if (m.isMesh) { m.geometry.dispose(); if (m.isInstancedMesh) m.dispose() } })
+    if (r.gi) { this.scene.remove(r.gi.grid); r.gi.dispose() }
+    r.mats.dispose(); r.envs?.before.dispose(); r.envs?.after.dispose(); this.shadowKey = ''
   }
 
   progress(room: Room, p: number) {
@@ -219,13 +241,15 @@ export class Engine {
     const cam = this.camera
     // Keep enough of the room in frame on tall phones
     const base = THREE.MathUtils.degToRad(c.fov), want = 2 * Math.atan(Math.tan(base / 2) * (16 / 9)) * 0.62, have = 2 * Math.atan(Math.tan(base / 2) * cam.aspect)
-    const fov = have >= want ? c.fov : Math.min(82, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(want / 2) / cam.aspect)))
+    let fov = have >= want ? c.fov : Math.min(82, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(want / 2) / cam.aspect)))
+    // Wider than 16:9: crop like a photo instead of widening the shot, so it matches the pre-rendered frames
+    if (cam.aspect > 16 / 9) fov = THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(base / 2) * (16 / 9)) / cam.aspect))
     cam.fov = fov; cam.position.set(...c.pos); cam.up.set(0, 1, 0); cam.lookAt(_v.set(...c.look))
     if (par) { cam.translateX(par[0] * 0.05); cam.translateY(par[1] * 0.03); cam.lookAt(_v) }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld()
   }
 
-  resize(w: number, h: number, dpr = Math.min(this.q.dpr, window.devicePixelRatio || 1)) {
+  resize(w: number, h: number, dpr = Math.min(this.q.dpr, globalThis.devicePixelRatio || 1)) {
     this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.composer.setSize(w, h, false)
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix()
   }

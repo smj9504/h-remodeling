@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { available, defaults, describe, estimate, fromQuery, normalize, toQuery, type Selection } from './estimate.ts'
+import { PRICING, type ServiceId, type TierId } from './pricing.ts'
+
+const IDS = Object.keys(PRICING) as ServiceId[]
+const pick = (service: ServiceId, tier: TierId, size: number, layout?: string, extras = {}): Selection => ({ ...defaults(service), tier, size, ...(layout ? { layout } : {}), extras })
+const near = (a: readonly number[], b: number[]) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1, `${a} vs ${b}`))
+
+test('matches the worked examples from the price research', () => {
+  near(estimate(pick('basement', 'better', 600, 'open')).exact, [46400, 65600])
+  near(estimate(pick('basement', 'good', 1000, 'suite')).exact, [78000, 114000])
+  near(estimate(pick('bathroom', 'good', 35, 'hall')).exact, [18425, 26525])
+  near(estimate(pick('bathroom', 'better', 25, 'powder')).exact, [16625, 24675])
+  near(estimate(pick('kitchen', 'better', 80, 'l')).exact, [46000, 68200])
+  near(estimate(pick('decking', 'better', 240, 'raised')).exact, [26060.8, 38144])
+  near(estimate(pick('sanding', 'good', 500)).exact, [1725, 2500])
+  near(estimate(pick('powerwash', 'good', 2250, 'two')).exact, [397.5, 591.25])
+  near(estimate(pick('epoxy', 'better', 450)).exact, [3465, 4990])
+})
+
+test('low is below high, and a better finish or a bigger space never costs less', () => {
+  for (const id of IDS) {
+    const m = PRICING[id]
+    for (const layout of m.layouts.length ? m.layouts.map((l) => l.id) : [undefined]) for (let size = m.size.min; size <= m.size.max; size += m.size.step) {
+      let last = [0, 0]
+      for (const t of m.tiers) {
+        const e = estimate(pick(id, t.id, size, layout)), up = estimate(pick(id, t.id, Math.min(m.size.max, size + m.size.step), layout))
+        assert.ok(e.low > 0 && e.low < e.high, `${id} ${t.id} ${layout} ${size}: ${e.low}-${e.high}`)
+        assert.ok(e.exact[0] > last[0] && e.exact[1] > last[1], `${id} ${layout} ${size}: ${t.id} is not above the tier before it`)
+        assert.ok(up.exact[0] >= e.exact[0] && up.exact[1] >= e.exact[1]); assert.equal(e.low % m.round, 0); last = [...e.exact]
+      }
+    }
+  }
+})
+
+test('extras: flat, per square foot, counted and multiplier', () => {
+  const base = estimate(pick('decking', 'good', 300, 'ground')).exact
+  near(estimate(pick('decking', 'good', 300, 'ground', { remove: 1 })).exact, [base[0] + 2000, base[1] + 5000])
+  near(estimate(pick('decking', 'good', 300, 'ground', { cedar: 1 })).exact, [base[0] + 2400, base[1] + 4500])
+  const c = estimate(pick('decking', 'better', 300, 'ground')).exact
+  near(estimate(pick('decking', 'better', 300, 'ground', { cable: 40 })).exact, [c[0] + 3200, c[1] + 4800])
+  const w = estimate(pick('powerwash', 'good', 2000, 'two')).exact
+  near(estimate(pick('powerwash', 'good', 2000, 'two', { heavy: 1 })).exact, [w[0] * 1.35, w[1] * 1.35])
+})
+
+test('choices that do not apply are dropped, not charged', () => {
+  const open = pick('kitchen', 'best', 200, 'open', { island: 1, appliances: 1, gas: 1 })
+  assert.deepEqual(normalize(open).extras, { gas: 1 })
+  assert.deepEqual(estimate(open).exact, estimate({ ...open, extras: { gas: 1 } }).exact)
+  for (const id of IDS) for (const x of PRICING[id].extras) assert.ok(PRICING[id].tiers.some((t) => [undefined, ...PRICING[id].layouts.map((l) => l.id)].some((l) => available(x, { tier: t.id, layout: l }))), `${id}.${x.id} can never be chosen`)
+})
+
+test('a shared link restores the same estimate, and bad links are safe', () => {
+  const s = normalize({ ...pick('bathroom', 'better', 95, 'primary', { heated: 1, plumbing: 3 }), style: 'woodland' })
+  assert.deepEqual(fromQuery(new URLSearchParams(toQuery(s))), s)
+  assert.equal(fromQuery(new URLSearchParams('service=pool')), null)
+  assert.equal(fromQuery(new URLSearchParams('service=__proto__')), null)
+  const odd = fromQuery(new URLSearchParams('service=kitchen&tier=gold&layout=zzz&size=1e9&style=<b>&extras=gas.-4_toString_plumbing.NaN'))!
+  assert.deepEqual(odd, { service: 'kitchen', tier: 'better', layout: 'l', size: 350, extras: {} })
+  assert.equal(fromQuery(new URLSearchParams('service=epoxy&size='))!.size, 450)
+})
+
+test('every layout charges for every tier it offers', () => {
+  for (const id of IDS) for (const l of PRICING[id].layouts) if (l.add) for (const t of PRICING[id].tiers) assert.ok(l.add[t.id], `${id}.${l.id} has no price for ${t.id}`)
+  assert.match(describe(pick('sanding', 'good', 500, undefined, { stairs: 13 })).join('\n'), /Stairs \(13 steps\)/)
+})

@@ -1,0 +1,21 @@
+import { z } from 'zod'
+import { describe, normalize, isService } from './estimate.ts'
+
+const line = (max: number) => z.string().trim().max(max).transform((v) => v.replace(/[\r\n]+/g, ' '))
+export const QuoteSchema = z.object({
+  name: line(100).pipe(z.string().min(2, 'Please tell us your name.')),
+  phone: line(40).refine((v) => v === '' || v.replace(/\D/g, '').length >= 10, 'Please enter a phone number with area code.'),
+  email: line(200).refine((v) => v === '' || z.email().safeParse(v).success, 'Please check the email address.'),
+  zip: line(10).refine((v) => v === '' || /^\d{5}$/.test(v), 'A ZIP code has five digits.'),
+  message: z.string().trim().max(4000),
+  selection: z.unknown().optional(),
+  /** Hidden field. People leave it empty. */
+  website: z.string().max(200).optional(),
+}).refine((v) => v.phone || v.email, { path: ['phone'], message: 'Please leave a phone number or an email address.' })
+export type Quote = z.infer<typeof QuoteSchema>
+
+export function quoteEmail(q: Quote): { subject: string; text: string } {
+  const raw = q.selection as { service?: unknown } | null | undefined, s = raw && typeof raw === 'object' && isService(raw.service) ? normalize(raw as { service: 'basement' }) : null
+  const text = [`Name: ${q.name}`, `Phone: ${q.phone || '-'}`, `Email: ${q.email || '-'}`, `ZIP: ${q.zip || '-'}`, '', q.message || '(no message)', ...(s ? ['', `--- From the price tool: ${s.service} ---`, ...describe(s)] : [])].join('\n')
+  return { subject: `Quote request${s ? ` (${s.service})` : ''} from ${q.name}`, text }
+}

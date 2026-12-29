@@ -1,0 +1,118 @@
+import type { ServiceId, TierId } from '../lib/pricing.ts'
+
+/** Business facts. Change them here and they change everywhere. */
+export const BUSINESS = {
+  name: 'H Remodeling',
+  url: 'https://www.h-remodeling.com',
+  phone: '(703) 585-9517',
+  phoneHref: 'tel:+17035859517',
+  email: 'hremodeling05@gmail.com',
+  instagram: 'https://www.instagram.com/hremodeling05',
+  hours: [['Monday to Friday', '8 am to 6 pm'], ['Saturday', '9 am to 5 pm']] as const,
+  /** License line shown in the footer. Maryland requires the MHIC number in advertising: fill these in before launch. */
+  licenses: [] as { label: string; number: string }[],
+}
+
+export const AREAS = [
+  { state: 'Virginia', places: ['Alexandria', 'Arlington', 'Fairfax', 'Falls Church', 'McLean', 'Tysons', 'Vienna'] },
+  { state: 'Maryland', places: ['Bethesda', 'Potomac', 'Rockville', 'Silver Spring'] },
+]
+
+export type ChapterId = 'basement' | 'bathroom' | 'kitchen' | 'decking'
+export type PhaseId = 'before' | 'design' | 'demolition' | 'construction' | 'finished'
+export const PHASE_IDS: PhaseId[] = ['before', 'design', 'demolition', 'construction', 'finished']
+
+export interface Style { id: string; name: string; about: string; /** Finish level the picture shows */ tier: TierId; extras?: Record<string, number>; layout?: string }
+export interface Chapter {
+  id: ChapterId; name: string; title: string; lead: string; metaDescription: string
+  phases: Record<PhaseId, { label: string; text: string }>
+  styles: Style[]
+  /** What the job covers, for the service page */
+  scope: string[]
+}
+
+/** Order of the walk through the house. */
+export const CHAPTERS: Chapter[] = [
+  {
+    id: 'basement', name: 'Basement finishing', title: 'From bare concrete to the best room in the house',
+    lead: 'An unfinished basement already has the walls, the slab and the space. We add everything that makes it a place you use every day.',
+    metaDescription: 'Basement finishing in Virginia and Maryland. Scroll through a full project, from bare slab to finished family room, and see a price range for your own basement.',
+    phases: {
+      before: { label: 'Unfinished', text: 'Bare slab, open joists, pipes and a few bulbs. Plenty of space that nobody uses.' },
+      design: { label: 'Design', text: 'We lay the rooms out at full size on your floor, so you can walk the plan before anything is built.' },
+      demolition: { label: 'Clear and prep', text: 'Old insulation comes down, the slab is checked for moisture, and a vapor barrier goes in.' },
+      construction: { label: 'Construction', text: 'Framing, wiring, insulation and drywall. Then paint, floor, trim and built-ins.' },
+      finished: { label: 'Finished', text: 'A media wall, a bar and room for everyone, on a floor you already owned.' },
+    },
+    styles: [
+      { id: 'lounge', name: 'Family lounge', about: 'Media wall, warm wood, soft light', tier: 'best' },
+      { id: 'bar', name: 'Bar and games', about: 'Wet bar, darker walls, brass', tier: 'best', layout: 'suite' },
+      { id: 'gym', name: 'Home gym', about: 'Mirror wall, rubber floor, wood accents', tier: 'better' },
+    ],
+    scope: ['Framing, insulation and drywall', 'Bathrooms, wet bars and bedrooms', 'Egress windows', 'Electrical, lighting and media walls', 'Plank, tile or carpet floors', 'Moisture checks and drainage'],
+  },
+  {
+    id: 'kitchen', name: 'Kitchen remodeling', title: 'Take out one wall and the whole floor changes',
+    lead: 'Most colonials close the kitchen off from the rooms people live in. Opening it up is often the biggest single change you can make to the house.',
+    metaDescription: 'Kitchen remodeling in Virginia and Maryland. Watch a closed-off kitchen become an open one with an island, step by step, and get a price range for yours.',
+    phases: {
+      before: { label: 'Before', text: 'Orange oak, a low soffit, and a wall between the cook and everyone else.' },
+      design: { label: 'Design', text: 'Cabinets, island and walkways drawn to size in your own kitchen.' },
+      demolition: { label: 'Demolition', text: 'Cabinets, soffit and floor come out. The wall opens up once the structure is taken care of.' },
+      construction: { label: 'Construction', text: 'New wiring and plumbing, drywall and floor. Then cabinets, stone and tile.' },
+      finished: { label: 'Finished', text: 'White shaker, warm wood, quartz and gold, with an island everyone ends up at.' },
+    },
+    styles: [
+      { id: 'warm', name: 'White, wood and gold', about: 'Oak island, marble-look quartz', tier: 'best', layout: 'open' },
+      { id: 'classic', name: 'Classic white', about: 'Shaker doors, white quartz, nickel', tier: 'better' },
+      { id: 'navy', name: 'Navy and white', about: 'Navy base cabinets, brass pulls', tier: 'better' },
+    ],
+    scope: ['Cabinets and islands', 'Quartz, quartzite and granite counters', 'Tile and full-height backsplashes', 'Wall removal and beams', 'Plumbing, electrical and lighting', 'Floors and paint'],
+  },
+  {
+    id: 'bathroom', name: 'Bathroom remodeling', title: 'Stone, wood, gold, and a tub that stands on its own',
+    lead: 'This is the look we build most often: large marble-look tile, a glass shower with a lit niche, warm wood and brushed gold.',
+    metaDescription: 'Bathroom remodeling in Virginia and Maryland. See a dated bathroom become a walk-in shower and freestanding tub, then get a price range for your own.',
+    phases: {
+      before: { label: 'Before', text: 'A corner tub nobody fills, a tight shower stall and a row of globe lights.' },
+      design: { label: 'Design', text: 'Shower, tub and vanity placed to the inch, with the drains in mind.' },
+      demolition: { label: 'Demolition', text: 'Tile, tub and vanity come out, down to the studs and joists.' },
+      construction: { label: 'Construction', text: 'New plumbing, waterproofing on every wet wall, then large tile set one piece at a time.' },
+      finished: { label: 'Finished', text: 'A walk-in shower, a lit niche and a freestanding tub under the window.' },
+    },
+    styles: [
+      { id: 'woodland', name: 'Stone, wood and gold', about: 'Marble-look tile, oak vanity', tier: 'best', layout: 'primary' },
+      { id: 'classic', name: 'Classic white', about: 'Subway tile, marble floor, nickel', tier: 'better' },
+      { id: 'dark', name: 'Dark and warm', about: 'Charcoal stone, walnut, black', tier: 'best' },
+    ],
+    scope: ['Walk-in showers and glass', 'Freestanding tubs', 'Large-format tile and stone', 'Niches and layered lighting', 'Vanities and fixtures', 'Waterproofing and plumbing'],
+  },
+  {
+    id: 'decking', name: 'Decks', title: 'One more room, and it has the best view',
+    lead: 'A deck built on proper footings, with boards that stay straight, railings that stay tight and stairs you trust.',
+    metaDescription: 'Deck building in Virginia and Maryland. Follow a deck from footings to furniture, compare wood, cedar and composite, and see a price range for your size.',
+    phases: {
+      before: { label: 'Before', text: 'Gray, cupped boards, loose balusters, and posts that lean.' },
+      design: { label: 'Design', text: 'Size, stairs and railing drawn in place, one storey up, before we order a board.' },
+      demolition: { label: 'Demolition', text: 'The old deck comes apart board by board and leaves the yard.' },
+      construction: { label: 'Construction', text: 'Footings, posts, beam and joists. Then boards, stairs and railing.' },
+      finished: { label: 'Finished', text: 'Room to cook, eat and sit out until the lights come on.' },
+    },
+    styles: [
+      { id: 'composite', name: 'Composite', about: 'Warm gray-brown boards, white railing', tier: 'better', layout: 'raised' },
+      { id: 'cedar', name: 'Cedar', about: 'Real wood, black balusters', tier: 'good', extras: { cedar: 1 } },
+      { id: 'premium', name: 'Premium', about: 'Dark boards, pergola, fire feature', tier: 'best', layout: 'multi' },
+      { id: 'classic', name: 'Pressure-treated', about: 'Stained wood, simple rail', tier: 'good' },
+    ],
+    scope: ['Composite, PVC, cedar and pressure-treated', 'Raised and multi-level decks', 'Stairs, railings and lighting', 'Pergolas and benches', 'Old deck removal', 'Footings and permits'],
+  },
+]
+export const chapter = (id: string) => CHAPTERS.find((c) => c.id === id)
+
+export interface AddOn { id: string; service: Extract<ServiceId, 'sanding' | 'powerwash' | 'epoxy'>; scene: 'hardwood' | 'powerwash' | 'garage'; name: string; title: string; text: string; before: string; after: string }
+export const ADDONS: AddOn[] = [
+  { id: 'floor-sanding', service: 'sanding', scene: 'hardwood', name: 'Floor sanding', title: 'Sand it back to new', text: 'Scratches, gray traffic paths and old orange finish come off. The wood underneath is usually in good shape.', before: 'Worn oak floor with scratches and gray traffic paths', after: 'The same oak floor after sanding, with an even satin finish' },
+  { id: 'power-washing', service: 'powerwash', scene: 'powerwash', name: 'Power washing', title: 'Wash years off the outside', text: 'Low pressure on siding, higher pressure on concrete. Green algae and black stains go in an afternoon.', before: 'Siding and concrete stained with algae and dirt', after: 'The same siding and concrete after washing' },
+  { id: 'garage-epoxy', service: 'epoxy', scene: 'garage', name: 'Garage floor epoxy', title: 'Give the garage a real floor', text: 'We grind the slab, fill the cracks and lay a flake floor that wipes clean.', before: 'Bare garage slab with oil stains and cracks', after: 'The same garage with a gray flake epoxy floor' },
+]
+export const VISUAL_NOTE = 'Pictures on this site are 3D visualizations of the kind of work we do. They are not photos of finished projects.'

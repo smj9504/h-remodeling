@@ -4,6 +4,9 @@ import { SCENES } from '../src/three/scenes/index'
 import { placeOf } from '../src/three/scenes/house-plan'
 import type { SceneId } from '../src/three/engine/types'
 import type { V3 } from '../src/three/kit/geo'
+import { exportScene } from './export'
+import { scenesFor, showStrip } from '../src/three/tour-world'
+import { Vector3 } from 'three'
 
 let engine: Engine
 const canvas = document.querySelector('canvas')!
@@ -32,6 +35,21 @@ const api = {
     engine.view({ room, p, cam }); engine.render(0.016); engine.render(0.016)
     engine.renderer.getContext().finish()
     return canvas.toDataURL('image/png')
+  },
+  scenesFor,
+  /** One frame of a scroll strip, plus where each tape label sits in it (0..1, null = hidden) */
+  frame(o: { strip: string; p: number; order: string[]; quality: number }) {
+    showStrip(engine, o.strip, o.p, o.order); engine.render(0.016); engine.render(0.016); engine.renderer.getContext().finish()
+    const room = o.strip.includes('-') ? null : engine.rooms.get(o.strip), v = new Vector3()
+    const notes = (room?.inst.notes ?? []).map((n) => { if (o.p < n.p[0] || o.p > n.p[1]) return null; v.set(...n.at).add(room!.origin).project(engine.camera); return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? [+(v.x / 2 + 0.5).toFixed(4), +(0.5 - v.y / 2).toFixed(4)] : null })
+    return { url: canvas.toDataURL('image/png'), notes, texts: (room?.inst.notes ?? []).map((n) => n.text) }
+  },
+  /** Freeze the scene as a still camera sees it and download it for tools/pathtrace.py */
+  async export(o: { id: SceneId; still?: string; p?: number }) {
+    const room = engine.rooms.get(o.id) as Room, st = o.still ? room.inst.stills?.[o.still] : undefined, p = st?.p ?? o.p ?? 1, base = room.path.at(p)
+    const cam = st ? { ...base, ...st, focus: st.focus ?? Math.hypot(st.pos[0] - st.look[0], st.pos[1] - st.look[1], st.pos[2] - st.look[2]), blur: st.blur ?? 0, exposure: st.exposure ?? base.exposure } : base
+    engine.view({ room, p, cam }); engine.render()
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine, room, p, cam)); a.download = 'scene.bin'; a.click()
   },
   engine: () => engine,
 }

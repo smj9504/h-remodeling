@@ -61,7 +61,7 @@ export class MaterialSet {
     const { cA, cB, cC, k, seed } = o
     const over: SurfaceOverrides = {}
     if (cA) over.cA = cA; if (cB) over.cB = cB; if (cC) over.cC = cC; if (k) over.k = k; if (seed !== undefined) over.seed = seed
-    const t = this.baker.get(name, over)
+    const t = this.baker.get(name, over, this)
     const s = o.scale ?? 1
     const fit = (tex: THREE.Texture) => this.baker.view(tex, [1 / (t.size[0] * s), 1 / (t.size[1] * s)], o.turn)
     const map = fit(t.map), normalMap = fit(t.normalMap), orm = fit(t.orm)
@@ -133,5 +133,5 @@ export class MaterialSet {
     this.all.forEach((m) => { m.defines = { ...m.defines, USE_BOXENV: '' }; m.needsUpdate = true })
   }
 
-  dispose() { this.all.forEach((m) => m.dispose()); this.all.clear(); this.cache.clear() }
+  dispose() { this.all.forEach((m) => m.dispose()); this.all.clear(); this.cache.clear(); this.baker.release(this) }
 }

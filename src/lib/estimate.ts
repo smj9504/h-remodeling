@@ -1,0 +1,77 @@
+import { PRICING, type Extra, type Layout, type Pair, type ServiceId, type Tier, type TierId } from './pricing.ts'
+
+/** Everything a visitor can choose. `extras` maps an option id to its count (1 for plain yes/no options). */
+export interface Selection { service: ServiceId; style?: string; tier: TierId; layout?: string; size: number; extras: Record<string, number> }
+
+export const isService = (v: unknown): v is ServiceId => typeof v === 'string' && Object.hasOwn(PRICING, v)
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+
+export function available(x: Extra, s: Pick<Selection, 'tier' | 'layout'>): boolean {
+  if (x.tiers && !x.tiers.includes(s.tier)) return false
+  if (x.onlyLayouts && !x.onlyLayouts.includes(s.layout ?? '')) return false
+  return !(x.notLayouts && x.notLayouts.includes(s.layout ?? ''))
+}
+
+export function defaults(service: ServiceId): Selection {
+  const m = PRICING[service]
+  return { service, tier: 'better', layout: m.layouts.find((l) => (l.factor ?? 1) === 1)?.id, size: m.size.start, extras: {} }
+}
+
+/** Turn anything (a URL, a form post) into a valid selection. Unknown or unavailable choices are dropped. */
+export function normalize(raw: { service: ServiceId } & Partial<Record<keyof Selection, unknown>>): Selection {
+  const m = PRICING[raw.service], d = defaults(raw.service), size = Number(raw.size)
+  const s: Selection = {
+    service: raw.service, tier: m.tiers.find((t) => t.id === raw.tier)?.id ?? d.tier, layout: m.layouts.find((l) => l.id === raw.layout)?.id ?? d.layout,
+    size: Number.isFinite(size) && size > 0 ? clamp(Math.round(size), m.size.min, m.size.max) : d.size, extras: {},
+  }
+  if (typeof raw.style === 'string' && /^[a-z]{1,20}$/.test(raw.style)) s.style = raw.style
+  const picked = raw.extras && typeof raw.extras === 'object' ? (raw.extras as Record<string, unknown>) : {}
+  for (const x of m.extras) {
+    if (!Object.hasOwn(picked, x.id) || !available(x, s)) continue
+    const n = Number(picked[x.id]); if (!(n > 0)) continue
+    s.extras[x.id] = x.count ? clamp(Math.round(n), x.count.min, x.count.max) : 1
+  }
+  return s
+}
+
+export interface Line { label: string; range: Pair }
+export interface Estimate { low: number; high: number; /** Before rounding */ exact: Pair; lines: Line[]; tier: Tier; layout?: Layout }
+
+export function estimate(input: Selection): Estimate {
+  const s = normalize(input), m = PRICING[s.service], tier = m.tiers.find((t) => t.id === s.tier)!, layout = m.layouts.find((l) => l.id === s.layout)
+  const chosen = m.extras.filter((x) => s.extras[x.id]), lines: Line[] = []
+  let factor = layout?.factor ?? 1
+  for (const x of chosen) if (x.per === 'factor') factor *= x.price[0]
+  const total = [0, 1].map((i) => (tier.base[i] + tier.rate[i] * s.size) * factor) as [number, number]
+  lines.push({ label: tier.name, range: [...total] })
+  const add = (label: string, r: Pair) => { total[0] += r[0]; total[1] += r[1]; lines.push({ label, range: r }) }
+  const la = layout?.add?.[s.tier]; if (layout && la) add(layout.name, la)
+  for (const x of chosen) { if (x.per === 'factor') continue; const k = x.per === 'sqft' ? s.size : x.per === 'count' ? s.extras[x.id] : 1; add(x.name, [x.price[0] * k, x.price[1] * k]) }
+  const r = (v: number) => Math.round(v / m.round) * m.round
+  return { low: r(total[0]), high: r(total[1]), exact: total, lines, tier, layout }
+}
+
+export const usd = (n: number) => '$' + Math.round(n).toLocaleString('en-US')
+
+/** Selection <-> query string, so an estimate can be shared and handed to the quote form. */
+export function toQuery(s: Selection): string {
+  const q = new URLSearchParams({ service: s.service, tier: s.tier, size: String(s.size) })
+  if (s.layout) q.set('layout', s.layout)
+  if (s.style) q.set('style', s.style)
+  const x = Object.entries(s.extras).filter(([, n]) => n > 0).map(([k, n]) => (n === 1 ? k : `${k}.${n}`)); if (x.length) q.set('extras', x.join('_'))
+  return q.toString()
+}
+export function fromQuery(q: URLSearchParams): Selection | null {
+  const service = q.get('service'); if (!isService(service)) return null
+  const extras = Object.fromEntries((q.get('extras') ?? '').split('_').filter(Boolean).map((e) => { const [k, n] = e.split('.'); return [k, n === undefined ? 1 : Number(n)] }))
+  return normalize({ service, tier: q.get('tier'), layout: q.get('layout'), style: q.get('style') ?? undefined, size: q.get('size') ?? undefined, extras })
+}
+
+/** Plain-text summary for the quote request e-mail. */
+export function describe(s: Selection): string[] {
+  const n = normalize(s), m = PRICING[n.service], e = estimate(n)
+  return [
+    `Range shown: ${usd(e.low)} - ${usd(e.high)}`, `Finish level: ${e.tier.name}`, ...(n.style ? [`Style: ${n.style}`] : []), ...(e.layout ? [`Layout: ${e.layout.name}`] : []), `${m.size.what}: ${n.size.toLocaleString('en-US')} sq ft`,
+    ...m.extras.filter((x) => n.extras[x.id]).map((x) => `Extra: ${x.name}${x.count ? ` (${n.extras[x.id]} ${x.count.unit})` : ''}`),
+  ]
+}

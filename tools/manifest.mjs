@@ -1,0 +1,19 @@
+/** Collect what has been rendered into src/content/render-manifest.json and src/content/note-tracks.json */
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import sharp from 'sharp'
+const frames = {}, images = {}, tracks = {}, hash = createHash('sha1'), ls = (d) => (existsSync(d) ? readdir(d) : [])
+for (const set of await ls('public/frames')) for (const strip of await ls(`public/frames/${set}`)) {
+  const files = (await readdir(`public/frames/${set}/${strip}`)).sort(), pics = files.filter((f) => f.endsWith('.webp')); if (!pics.length) continue
+  if (+pics.at(-1).slice(0, 3) !== pics.length - 1) { console.log(`skipped ${set}/${strip}: frames are missing`); continue }
+  frames[`${set}/${strip}`] = pics.length; for (const f of pics) hash.update(f + (await stat(`public/frames/${set}/${strip}/${f}`)).size)
+  const notes = []; for (const f of files.filter((q) => q.endsWith('.json'))) notes.push(JSON.parse(await readFile(`public/frames/${set}/${strip}/${f}`)))
+  if (set === 'wide' && notes.length === pics.length) tracks[strip] = notes[0].texts.map((text, i) => ({ text, at: notes.map((q) => q.notes[i]) }))
+}
+for (const f of (await ls('public/renders')).filter((q) => q.endsWith('.webp'))) {
+  const p = `public/renders/${f}`, m = await sharp(p).metadata(), blur = await sharp(p).resize(16, 16, { fit: 'inside' }).webp({ quality: 40 }).toBuffer()
+  images[f.slice(0, -5)] = { w: m.width, h: m.height, blur: `data:image/webp;base64,${blur.toString('base64')}` }; hash.update(await readFile(p))
+}
+await writeFile('src/content/render-manifest.json', JSON.stringify({ v: hash.digest('hex').slice(0, 8), frames, images }) + '\n'); await writeFile('src/content/note-tracks.json', JSON.stringify(tracks) + '\n')
+console.log(Object.keys(frames).length, 'strips,', Object.keys(images).length, 'pictures,', Object.keys(tracks).length, 'label tracks')

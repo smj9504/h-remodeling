@@ -1,0 +1,88 @@
+import { frameUrl, RENDERS, type FrameSet } from '../../content/renders.ts'
+
+interface Strip { n: number; blobs: (Blob | null)[]; asked: Uint8Array }
+const KEEP = 14
+
+/**
+ * Plays pre-rendered frame strips on a 2D canvas, scrubbed by scroll. Compressed frames stay in memory;
+ * only the few around the playhead are decoded. Loads coarse first, so a strip is usable after a few files.
+ */
+export class FramePlayer {
+  private strips = new Map<string, Strip>()
+  private decoded = new Map<string, ImageBitmap>()
+  private decoding = new Set<string>()
+  private queue: { key: string; i: number }[] = []
+  private busy = 0
+  private dead = false
+  private ctx: CanvasRenderingContext2D | null
+  private last = ''
+
+  constructor(private canvas: HTMLCanvasElement, private set: FrameSet, private changed: () => void) { this.ctx = canvas.getContext('2d', { alpha: false }) }
+
+  has(key: string) { return !!RENDERS.frames[`${this.set}/${key}`] }
+  private strip(key: string): Strip | null {
+    const n = RENDERS.frames[`${this.set}/${key}`]; if (!n) return null
+    let s = this.strips.get(key); if (!s) this.strips.set(key, (s = { n, blobs: new Array(n).fill(null), asked: new Uint8Array(n) }))
+    return s
+  }
+
+  /** Strips in order of need: the first is loaded fully, the others coarsely. */
+  want(keys: string[], p: number) {
+    const q: typeof this.queue = []
+    keys.forEach((key, rank) => {
+      const s = this.strip(key); if (!s) return
+      const add = (step: number) => { const L: number[] = []; for (let i = 0; i < s.n; i += step) if (!s.asked[i]) L.push(i); if (!rank) L.sort((a, b) => Math.abs(a / s.n - p) - Math.abs(b / s.n - p)); L.forEach((i) => q.push({ key, i })) }
+      add(8); if (!rank) { add(3); add(1) } else if (rank === 1) add(3)
+    })
+    const seen = new Set<string>(); this.queue = q.filter((e) => { const k = e.key + e.i; if (seen.has(k)) return false; seen.add(k); return true })
+    this.pump()
+  }
+  private pump() {
+    while (!this.dead && this.busy < 6 && this.queue.length) {
+      const { key, i } = this.queue.shift()!, s = this.strips.get(key)!; if (s.asked[i]) continue
+      s.asked[i] = 1; this.busy++
+      fetch(frameUrl(this.set, key, i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then((b) => { s.blobs[i] = b; this.last = ''; this.changed() }, () => { s.asked[i] = 0 }).finally(() => { this.busy--; this.pump() })
+    }
+  }
+
+  private bitmap(key: string, i: number): ImageBitmap | null {
+    const id = key + ':' + i, hit = this.decoded.get(id)
+    if (hit) { this.decoded.delete(id); this.decoded.set(id, hit); return hit }
+    const blob = this.strips.get(key)?.blobs[i]
+    if (blob && !this.decoding.has(id)) {
+      this.decoding.add(id)
+      createImageBitmap(blob).then((b) => {
+        if (this.dead) return b.close()
+        this.decoded.set(id, b); while (this.decoded.size > KEEP) { const [k, v] = this.decoded.entries().next().value!; v.close(); this.decoded.delete(k) }
+        this.last = ''; this.changed()
+      }, () => {}).finally(() => this.decoding.delete(id))
+    }
+    return null
+  }
+  private nearest(key: string, f: number): ImageBitmap | null {
+    const s = this.strips.get(key); if (!s) return null
+    let best = -1; for (let d = 0; d < s.n && best < 0; d++) for (const i of [Math.round(f) - d, Math.round(f) + d]) if (s.blobs[i]) { best = i; break }
+    if (best >= 0) { const b = this.bitmap(key, best); if (b) return b }
+    let near: ImageBitmap | null = null, dist = 1e9
+    for (const [k, v] of this.decoded) { const c = k.lastIndexOf(':'); if (k.slice(0, c) !== key) continue; const d = Math.abs(+k.slice(c + 1) - f); if (d < dist) { dist = d; near = v } }
+    return near
+  }
+
+  /** Draw the strip at p. Returns false when nothing is ready yet. */
+  draw(key: string, p: number): boolean {
+    const s = this.strip(key), x = this.ctx; if (!s || !x) return false
+    const f = p * (s.n - 1), i = Math.min(s.n - 1, Math.floor(f)), t = f - i
+    const id = `${key}|${f.toFixed(2)}|${this.canvas.width}x${this.canvas.height}`; if (id === this.last) return true
+    const a = s.blobs[i] && this.bitmap(key, i), b = t > 0.02 && i + 1 < s.n && s.blobs[i + 1] ? this.bitmap(key, i + 1) : null
+    const base = a || this.nearest(key, f); if (!base) return false
+    this.put(base, 1); if (a && b) this.put(b, t)
+    if (a && (b || t <= 0.02 || !s.blobs[i + 1])) this.last = id
+    return true
+  }
+  private put(b: ImageBitmap, alpha: number) {
+    const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), w = b.width * k, h = b.height * k
+    this.ctx!.globalAlpha = alpha; this.ctx!.drawImage(b, (W - w) / 2, (H - h) / 2, w, h); this.ctx!.globalAlpha = 1
+  }
+  invalidate() { this.last = '' }
+  dispose() { this.dead = true; this.queue = []; this.decoded.forEach((b) => b.close()); this.decoded.clear(); this.strips.clear() }
+}

@@ -1,0 +1,107 @@
+import { CHAPTERS } from '../../content/site.ts'
+import tracks from '../../content/note-tracks.json'
+import { FramePlayer } from './frames.ts'
+import { canGoLive, LiveView } from './live.ts'
+import { buildTimeline, momentAt, offsetOf, type Moment, type Segment } from './timeline.ts'
+
+/** Tape labels: where each one sits in every frame, as fractions of the picture (null = hidden). */
+type Tracks = Record<string, { text: string; at: ([number, number] | null)[] }[]>
+const NOTES = tracks as unknown as Tracks
+
+/** Connects page scroll to the pictures, the copy and the progress rail. No React state changes per frame. */
+export class TourPlayer {
+  private segments: Segment[]
+  private frames: FramePlayer
+  private live: LiveView | null = null
+  private y = 0
+  private goal = 0
+  private raf = 0
+  private prev = 0
+  private h = 1
+  /** Height of the site header the stage sticks below */
+  private bar = 0
+  private activeKey = ''
+  private chapter = ''
+  private strip = ''
+  private notes = new Map<string, HTMLElement[]>()
+  private off = new AbortController()
+  private seen = true
+
+  constructor(private root: HTMLElement, private stage: HTMLElement, frameCanvas: HTMLCanvasElement, private glCanvas: HTMLCanvasElement, private noteLayer: HTMLElement, private chapters: string[], withHouse: boolean) {
+    this.segments = buildTimeline(chapters, withHouse).segments
+    const tall = innerWidth / innerHeight < 0.8
+    this.frames = new FramePlayer(frameCanvas, tall ? 'tall' : 'wide', () => this.wake())
+    const signal = this.off.signal, resize = () => {
+      const r = stage.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, tall ? 2 : 1.5); this.h = r.height || 1; this.bar = parseFloat(getComputedStyle(stage).top) || 0
+      const w = Math.round(r.width * d), h = Math.round(r.height * d); if (frameCanvas.width !== w || frameCanvas.height !== h) { frameCanvas.width = w; frameCanvas.height = h; this.frames.invalidate() }
+      this.live?.resize(r.width, r.height); this.wake()
+    }
+    addEventListener('resize', resize, { signal }); addEventListener('scroll', () => this.wake(), { signal, passive: true })
+    const io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; this.live?.pause(!this.seen); this.wake() }, { rootMargin: '20%' }); io.observe(root); signal.addEventListener('abort', () => io.disconnect())
+    resize(); this.y = this.read(); this.wake()
+    if (!tall && canGoLive()) this.goLive(resize)
+  }
+
+  private goLive(resize: () => void) {
+    const start = () => { if (this.off.signal.aborted) return; try { this.live = new LiveView(this.glCanvas, () => this.wake(), () => { this.stage.dataset.live = ''; this.live = null; this.frames.invalidate(); this.wake() }); resize(); this.strip = ''; this.wake() } catch { this.live = null } }
+    // Let the first frames and the page settle before starting the heavy work
+    const idle = (window as Partial<Window>).requestIdleCallback; setTimeout(() => (idle ? idle(start, { timeout: 3000 }) : start()), 1200)
+  }
+
+  private read() { return Math.max(0, (this.bar - this.root.getBoundingClientRect().top) / this.h) }
+  private wake() { if (!this.raf && this.seen && !this.off.signal.aborted) { this.prev = performance.now(); this.raf = requestAnimationFrame(this.tick) } }
+
+  private tick = (now: number) => {
+    this.raf = 0; const dt = Math.min(0.05, (now - this.prev) / 1000); this.prev = now
+    this.goal = this.read()
+    const d = this.goal - this.y; this.y = Math.abs(d) > 2.5 || Math.abs(d) < 0.0006 ? this.goal : this.y + d * (1 - Math.exp(-dt * 10))
+    const m = momentAt(this.segments, this.y); this.show(m)
+    if (this.y !== this.goal) this.raf = requestAnimationFrame(this.tick)
+  }
+
+  private show(m: Moment) {
+    if (m.strip !== this.strip) { this.strip = m.strip; const order = this.order(m); this.frames.want(order, m.p); this.live?.want(order) }
+    const live = !!this.live?.show(m)
+    this.stage.dataset.live = live ? 'on' : ''
+    if (!live && this.frames.draw(m.strip, m.p)) this.stage.dataset.ready = 'on'
+    if (live) this.stage.dataset.ready = 'on'
+    this.placeNotes(m)
+    // Copy: a link shows the heading of the chapter it leads to
+    const s = m.seg, chapter = s.kind === 'phase' ? s.chapter : s.kind === 'link' ? (m.t > 0.45 ? s.to : s.from) : '', key = s.kind === 'opening' ? (m.t < 0.42 ? 'opening' : '') : s.kind === 'link' ? (m.t > 0.45 ? `${s.to}.title` : '') : s.key
+    if (key !== this.activeKey) {
+      this.activeKey = key
+      this.stage.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) => { const on = el.dataset.copy!.split(' ').includes(key); el.toggleAttribute('data-on', on); el.inert = !on })
+      this.stage.querySelectorAll<HTMLElement>('[data-step]').forEach((el) => el.toggleAttribute('data-on', el.dataset.step === key))
+    }
+    if (chapter !== this.chapter) { this.chapter = chapter; this.stage.dataset.chapter = chapter; this.stage.querySelectorAll<HTMLElement>('[data-jump]').forEach((el) => { if (el.dataset.jump === chapter) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current') }) }
+    this.stage.style.setProperty('--p', s.kind === 'phase' ? m.p.toFixed(4) : '0')
+  }
+  /** What to load: this strip, the next two, then the previous one. */
+  private order(m: Moment) {
+    const list = [...new Set(this.segments.map((s) => (s.kind === 'phase' ? s.chapter : s.key)))], i = list.indexOf(m.strip)
+    return [list[i], list[i + 1], list[i + 2], list[i - 1]].filter(Boolean)
+  }
+
+  private placeNotes(m: Moment) {
+    const list = this.root.clientWidth >= 900 ? NOTES[m.strip] : undefined
+    for (const [k, els] of this.notes) if (k !== m.strip || !list) els.forEach((e) => (e.hidden = true))
+    if (!list) return
+    let els = this.notes.get(m.strip)
+    if (!els) { els = list.map((n) => { const e = document.createElement('span'); e.className = 'tape'; e.textContent = n.text; e.hidden = true; this.noteLayer.append(e); return e }); this.notes.set(m.strip, els) }
+    const W = this.stage.clientWidth, H = this.stage.clientHeight, k = Math.max(W / 16, H / 9), w = 16 * k, h = 9 * k
+    list.forEach((n, i) => {
+      const f = m.p * (n.at.length - 1), a = n.at[Math.floor(f)], b = n.at[Math.min(n.at.length - 1, Math.ceil(f))], e = els![i], t = f % 1
+      if (!a || !b) { e.hidden = true; return }
+      const x = (W - w) / 2 + (a[0] + (b[0] - a[0]) * t) * w, y = (H - h) / 2 + (a[1] + (b[1] - a[1]) * t) * h
+      e.hidden = x < 24 || x > W - 150 || y < 84 || y > H * 0.62; e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${i % 2 ? 1.6 : -2.2}deg)`
+    })
+  }
+
+  /** Scroll to a phase, or to the start of a chapter. */
+  jump(key: string) {
+    const k = key.includes('.') || key === 'exterior' ? key : `${key}.before`, top = this.root.getBoundingClientRect().top + scrollY - this.bar + offsetOf(this.segments, k) * this.h
+    scrollTo({ top, behavior: 'instant' }); this.y = this.read(); this.wake()
+  }
+  get names() { return this.chapters.map((c) => CHAPTERS.find((q) => q.id === c)!.name) }
+  dispose() { this.off.abort(); cancelAnimationFrame(this.raf); this.frames.dispose(); this.live?.dispose(); this.notes.forEach((l) => l.forEach((e) => e.remove())) }
+}

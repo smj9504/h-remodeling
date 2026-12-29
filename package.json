@@ -14,7 +14,9 @@
     "test": "node --test --experimental-strip-types \"src/**/*.test.ts\"",
     "e2e": "playwright test",
     "shot": "node tools/shot.mjs",
-    "bake": "node tools/bake-gi.mjs"
+    "bake": "node tools/bake-gi.mjs",
+    "frames": "node tools/frames.mjs",
+    "manifest": "node tools/manifest.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.1",

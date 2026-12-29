@@ -46,9 +46,9 @@ export function blueprint(stage: Stage, o: BlueprintOptions) {
 }
 
 function label(text: string, color: string): THREE.Mesh {
-  const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = 512; c.height = 128
+  const c = typeof document === 'undefined' ? new OffscreenCanvas(512, 128) : Object.assign(document.createElement('canvas'), { width: 512, height: 128 }), x = c.getContext('2d') as CanvasRenderingContext2D
   x.font = '600 84px Archivo Variable, Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = color; x.fillText(text, 256, 68)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+  const t = new THREE.CanvasTexture(c as HTMLCanvasElement); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.18), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, color: new THREE.Color(2.2, 2.2, 2.2), side: THREE.DoubleSide }))
   m.userData.overlay = true
   return m

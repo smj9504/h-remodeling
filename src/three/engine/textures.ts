@@ -24,6 +24,7 @@ export class TextureBaker {
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private cache = new Map<string, SurfaceMaps>()
   private targets: THREE.WebGLRenderTarget[] = []
+  private owned = new Map<string, { targets: THREE.WebGLRenderTarget[]; users: Set<object> }>()
   private aniso: number
 
   constructor(private renderer: THREE.WebGLRenderer, public scale = 1) {
@@ -32,11 +33,17 @@ export class TextureBaker {
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   }
 
-  get(name: RecipeName, o: SurfaceOverrides = {}): SurfaceMaps {
+  /** `user` is whoever keeps the maps alive; see release(). */
+  get(name: RecipeName, o: SurfaceOverrides = {}, user: object = this): SurfaceMaps {
     const key = name + JSON.stringify(o)
     let m = this.cache.get(key)
-    if (!m) this.cache.set(key, (m = this.bake(RECIPES[name] as Recipe, o)))
+    if (!m) { const from = this.targets.length; this.cache.set(key, (m = this.bake(RECIPES[name] as Recipe, o))); this.owned.set(key, { targets: this.targets.slice(from), users: new Set() }) }
+    this.owned.get(key)!.users.add(user)
     return m
+  }
+  /** Free every texture that only `user` was still using. */
+  release(user: object) {
+    for (const [key, { targets, users }] of this.owned) if (users.delete(user) && !users.size) { targets.forEach((t) => t.dispose()); this.targets = this.targets.filter((t) => !targets.includes(t)); this.owned.delete(key); this.cache.delete(key) }
   }
 
   private bake(r: Recipe, o: SurfaceOverrides): SurfaceMaps {
