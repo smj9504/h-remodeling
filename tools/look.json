@@ -50,19 +50,23 @@
     },
     "linen": {
       "set": "Fabric062",
-      "size": 0.3
+      "size": 0.3,
+      "tint": 1
     },
     "boucle": {
       "set": "Fabric045",
-      "size": 0.3
+      "size": 0.3,
+      "tint": 1
     },
     "terry": {
       "set": "Fabric084",
-      "size": 0.3
+      "size": 0.3,
+      "tint": 1
     },
     "leather": {
       "set": "Leather035D",
-      "size": 0.3
+      "size": 0.3,
+      "tint": 1
     },
     "quartzVein": {
       "contrast": 0.45

@@ -465,7 +465,7 @@ function seat(h: number, backTop: number, foot: boolean) {
 }
 
 function furniture(k: Kit) {
-  const { m } = k, fabric = m.surface('linen', { color: k.look.seat, scale: 1.4 }), g = seat(0.665, 0.95, true)
+  const { m } = k, fabric = k.look.island === 'oak' ? m.surface('leather', { cA: '#bb8656', cB: '#a26f42' }) : m.surface('linen', { color: k.look.seat, scale: 1.4 }), g = seat(0.665, 0.95, true)
   ;[IX - 0.8, IX + 0.02, IX + 0.83].forEach((x, i) => k.put(k.mesh(g, [k.oak, fabric, k.metal], [x, 0, 0.62 + [0.02, 0.05, 0][i]], [0, [0.05, -0.04, 0.16][i], 0]), { in: [0.846 + i * 0.006, 0.864 + i * 0.006], from: [0, 0, 1.6] }))
   k.put(k.mesh(box(2.6, 0.007, 0.8, { bevel: 0.002, uv: [1.3, 0.4] }), m.surface('runner', { turn: false }), [-0.45, 0.0035, -1.33]), { in: [0.846, 0.862], from: [0, 0.4, 0] })
 }
