@@ -102,13 +102,13 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     id: 'decking', round: 1000,
     size: { min: 100, max: 800, start: 320, step: 10, what: 'Deck area', marks: [{ size: 140, label: 'Table for four' }, { size: 320, label: '16 × 20 ft' }, { size: 500, label: 'Dining + lounge' }] },
     tiers: [
-      { id: 'good', name: 'Pressure-treated wood', includes: 'Footings, frame, pressure-treated boards, wood railing, one short stair, permit.', base: [2800, 4500], rate: [48, 70] },
+      { id: 'good', name: 'Wood', includes: 'Footings, frame, pressure-treated boards (cedar is an option below), wood railing, one short stair, permit.', base: [2800, 4500], rate: [48, 70] },
       { id: 'better', name: 'Composite', includes: 'Pressure-treated frame, mid-range composite boards, composite or aluminum railing, one stair, permit.', base: [5000, 7000], rate: [64, 95] },
       { id: 'best', name: 'Premium composite or PVC', includes: 'Top-line boards with hidden fasteners and a border, aluminum or cable railing, one stair, permit.', base: [4500, 6800], rate: [98, 138] },
     ],
     layouts: [
       { id: 'ground', name: 'Near the ground', about: 'Up to about 4 ft high', factor: 1 },
-      { id: 'raised', name: 'One storey up', about: 'Over a walkout basement', factor: 1.28 },
+      { id: 'raised', name: 'One story up', about: 'Over a walkout basement', factor: 1.28 },
       { id: 'multi', name: 'Two levels', about: 'Lounge on one, dining on the other', factor: 1.35, typical: 450 },
     ],
     extras: [
@@ -146,9 +146,9 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
       { id: 'best', name: 'Whole exterior', includes: 'Siding, driveway, walks and one deck or patio in a single visit.', base: [380, 560], rate: [0.135, 0.195] },
     ],
     layouts: [
-      { id: 'two', name: 'Two storeys', about: 'Most colonials', factor: 1 },
-      { id: 'one', name: 'One storey', about: 'Rambler or cottage', factor: 0.8 },
-      { id: 'three', name: 'Three storeys', about: 'Including a walkout level', factor: 1.25 },
+      { id: 'two', name: 'Two stories', about: 'Most colonials', factor: 1 },
+      { id: 'one', name: 'One story', about: 'Rambler or cottage', factor: 0.8 },
+      { id: 'three', name: 'Three stories', about: 'Including a walkout level', factor: 1.25 },
       { id: 'town', name: 'Townhouse', about: 'Front and back only', factor: 0.65 },
     ],
     extras: [

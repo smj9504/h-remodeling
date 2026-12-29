@@ -1,6 +1,6 @@
 import data from './render-manifest.json'
 
-/** Written by tools/manifest.mjs. Files are cached forever, so `v` changes with every render. */
+/** Written by tools/manifest.mjs. Frames are cached forever, so `v` changes with every render. */
 interface Manifest { v?: string; frames: Record<string, number>; images: Record<string, { w: number; h: number; blur: string }> }
 export const RENDERS = data as Manifest
 const q = RENDERS.v ? `?v=${RENDERS.v}` : ''

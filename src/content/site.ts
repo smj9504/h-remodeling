@@ -8,7 +8,10 @@ export const BUSINESS = {
   phoneHref: 'tel:+17035859517',
   email: 'hremodeling05@gmail.com',
   instagram: 'https://www.instagram.com/hremodeling05',
-  hours: [['Monday to Friday', '8 am to 6 pm'], ['Saturday', '9 am to 5 pm']] as const,
+  /** Day, hours as shown, hours as search engines read them */
+  hours: [['Monday to Friday', '8 am to 6 pm', 'Mo-Fr 08:00-18:00'], ['Saturday', '9 am to 5 pm', 'Sa 09:00-17:00']] as const,
+  /** Business address for search engines, same as on the Google Business Profile. Left out of the page until it is filled in. */
+  address: null as { town: string; state: 'VA' | 'MD'; zip?: string } | null,
   /** License line shown in the footer. Maryland requires the MHIC number in advertising: fill these in before launch. */
   licenses: [] as { label: string; number: string }[],
 }
@@ -22,7 +25,7 @@ export type ChapterId = 'basement' | 'bathroom' | 'kitchen' | 'decking'
 export type PhaseId = 'before' | 'design' | 'demolition' | 'construction' | 'finished'
 export const PHASE_IDS: PhaseId[] = ['before', 'design', 'demolition', 'construction', 'finished']
 
-export interface Style { id: string; name: string; about: string; /** Finish level the picture shows */ tier: TierId; extras?: Record<string, number>; layout?: string }
+export interface Style { id: string; name: string; about: string; /** Finish level and layout the picture shows */ tier: TierId; layout: string; extras?: Record<string, number>; /** What the picture shows but the price leaves out */ apart?: string }
 export interface Chapter {
   id: ChapterId; name: string; title: string; lead: string; metaDescription: string
   phases: Record<PhaseId, { label: string; text: string; /** What the crew is doing, from which point of the story clock on (0..1, the same clock as the 3D scenes) */ steps?: [number, string][] }>
@@ -45,9 +48,9 @@ export const CHAPTERS: Chapter[] = [
       finished: { label: 'Finished', text: 'A media wall, a bar and room for everyone, on a floor you already owned.' },
     },
     styles: [
-      { id: 'lounge', name: 'Family lounge', about: 'Media wall, warm wood, soft light', tier: 'best' },
+      { id: 'lounge', name: 'Family lounge', about: 'Media wall, warm wood, soft light', tier: 'best', layout: 'open' },
       { id: 'bar', name: 'Bar and games', about: 'Wet bar, darker walls, brass', tier: 'best', layout: 'suite' },
-      { id: 'gym', name: 'Home gym', about: 'Mirror wall, rubber floor, wood accents', tier: 'better' },
+      { id: 'gym', name: 'Home gym', about: 'Mirror wall, rubber floor, wood accents', tier: 'better', layout: 'open', apart: 'Mirrors, rubber floor and sauna are priced separately.' },
     ],
     scope: ['Framing, insulation and drywall', 'Bathrooms, wet bars and bedrooms', 'Egress windows', 'Electrical, lighting and media walls', 'Plank, tile or carpet floors', 'Moisture checks and drainage'],
   },
@@ -59,19 +62,19 @@ export const CHAPTERS: Chapter[] = [
       before: { label: 'Before', text: 'Orange oak, a low soffit, and a wall between the cook and everyone else.' },
       design: { label: 'Design', text: 'Cabinets, island and walkways drawn to size in your own kitchen.' },
       demolition: { label: 'Demolition', text: 'Cabinets and floor come out and the walls are opened, so old pipes and wiring can be seen and dealt with. The wall comes down once the ceiling is held up.', steps: [[0, 'Appliances and cabinets out'], [0.344, 'Soffit and walls opened'], [0.376, 'Drywall off the dividing wall'], [0.4085, 'Ceiling held up, studs cut out'], [0.431, 'Cleared to the studs']] },
-      construction: { label: 'Construction', text: 'New drains, water lines and wiring first. Then drywall, paint and floor, cabinets, stone, and tile last.', steps: [[0, 'New beam in the ceiling'], [0.459, 'Drains, water lines and wiring'], [0.505, 'Insulation'], [0.527, 'Drywall'], [0.556, 'Joints taped and finished'], [0.579, 'Paint'], [0.6215, 'Floor'], [0.675, 'Cabinet boxes, set level'], [0.7475, 'Counters measured and set'], [0.7755, 'Tile'], [0.799, 'Doors, appliances and lights']] },
+      construction: { label: 'Construction', text: 'New drains, water lines and wiring go in first and are tested. Then drywall, paint and floor, cabinets, stone, and tile last.', steps: [[0, 'Floor opened for plumbing'], [0.4485, 'New drain under the floor'], [0.4645, 'Water, gas and wiring'], [0.4805, 'Pipes tested and inspected'], [0.4885, 'New subfloor over the pipes'], [0.504, 'Insulation'], [0.527, 'Drywall'], [0.556, 'Joints taped and finished'], [0.579, 'Paint'], [0.6155, 'Floor scraped, felt rolled out'], [0.6315, 'Oak floor'], [0.675, 'Cabinet boxes, set level'], [0.7475, 'Counters measured and set'], [0.7755, 'Tile'], [0.7895, 'Sink connected, doors hung'], [0.8075, 'Appliances and lights']] },
       finished: { label: 'Finished', text: 'White shaker, warm wood, quartz and gold, with an island everyone ends up at.' },
     },
     styles: [
       { id: 'warm', name: 'White, wood and gold', about: 'Oak island, marble-look quartz', tier: 'best', layout: 'open' },
-      { id: 'classic', name: 'Classic white', about: 'Shaker doors, white quartz, nickel', tier: 'better' },
-      { id: 'navy', name: 'Navy and white', about: 'Navy base cabinets, brass pulls', tier: 'better' },
+      { id: 'classic', name: 'Classic white', about: 'Shaker doors, white quartz, nickel', tier: 'better', layout: 'open' },
+      { id: 'navy', name: 'Navy and white', about: 'Navy base cabinets, brass pulls', tier: 'better', layout: 'open' },
     ],
     scope: ['Cabinets and islands', 'Quartz, quartzite and granite counters', 'Tile and full-height backsplashes', 'Wall removal and beams', 'Plumbing, electrical and lighting', 'Floors and paint'],
   },
   {
     id: 'bathroom', name: 'Bathroom remodeling', title: 'Stone, wood, gold, and a tub that stands on its own',
-    lead: 'This is the look we build most often: large marble-look tile, a glass shower with a lit niche, warm wood and brushed gold.',
+    lead: 'A look many homeowners ask for: large marble-look tile, a glass shower with a lit niche, warm wood and brushed gold.',
     metaDescription: 'Bathroom remodeling in Virginia and Maryland. See a dated bathroom become a walk-in shower and freestanding tub, then get a price range for your own.',
     phases: {
       before: { label: 'Before', text: 'A corner tub nobody fills, a tight shower stall and a row of globe lights.' },
@@ -82,27 +85,27 @@ export const CHAPTERS: Chapter[] = [
     },
     styles: [
       { id: 'woodland', name: 'Stone, wood and gold', about: 'Marble-look tile, oak vanity', tier: 'best', layout: 'primary' },
-      { id: 'classic', name: 'Classic white', about: 'Subway tile, marble floor, nickel', tier: 'better' },
-      { id: 'dark', name: 'Dark and warm', about: 'Charcoal stone, walnut, black', tier: 'best' },
+      { id: 'classic', name: 'Classic white', about: 'Subway tile, marble floor, nickel', tier: 'better', layout: 'primary' },
+      { id: 'dark', name: 'Dark and warm', about: 'Charcoal stone, walnut, black', tier: 'best', layout: 'primary' },
     ],
     scope: ['Walk-in showers and glass', 'Freestanding tubs', 'Large-format tile and stone', 'Niches and layered lighting', 'Vanities and fixtures', 'Waterproofing and plumbing'],
   },
   {
     id: 'decking', name: 'Decks', title: 'One more room, and it has the best view',
-    lead: 'A deck built on proper footings, with boards that stay straight, railings that stay tight and stairs you trust.',
+    lead: 'A deck built on proper footings, with a solid frame, tight railings and stairs you trust.',
     metaDescription: 'Deck building in Virginia and Maryland. Follow a deck from footings to furniture, compare wood, cedar and composite, and see a price range for your size.',
     phases: {
       before: { label: 'Before', text: 'Gray, cupped boards, loose balusters, and posts that lean.' },
-      design: { label: 'Design', text: 'Size, stairs and railing drawn in place, one storey up, before we order a board.' },
+      design: { label: 'Design', text: 'Size, stairs and railing drawn in place, one story up, before we order a board.' },
       demolition: { label: 'Demolition', text: 'The old deck comes apart board by board and leaves the yard.' },
       construction: { label: 'Construction', text: 'Footings, posts, beam and joists. Then boards, stairs and railing.' },
       finished: { label: 'Finished', text: 'Room to cook, eat and sit out until the lights come on.' },
     },
     styles: [
       { id: 'composite', name: 'Composite', about: 'Warm gray-brown boards, white railing', tier: 'better', layout: 'raised' },
-      { id: 'cedar', name: 'Cedar', about: 'Real wood, black balusters', tier: 'good', extras: { cedar: 1 } },
-      { id: 'premium', name: 'Premium', about: 'Dark boards, pergola, fire feature', tier: 'best', layout: 'multi' },
-      { id: 'classic', name: 'Pressure-treated', about: 'Stained wood, simple rail', tier: 'good' },
+      { id: 'cedar', name: 'Cedar', about: 'Real wood, black balusters', tier: 'good', layout: 'raised', extras: { cedar: 1 } },
+      { id: 'premium', name: 'Premium', about: 'Dark boards, pergola, fire pit', tier: 'best', layout: 'multi', apart: 'Pergola and fire pit are priced separately.' },
+      { id: 'classic', name: 'Pressure-treated', about: 'Stained wood, simple rail', tier: 'good', layout: 'raised' },
     ],
     scope: ['Composite, PVC, cedar and pressure-treated', 'Raised and multi-level decks', 'Stairs, railings and lighting', 'Pergolas and benches', 'Old deck removal', 'Footings and permits'],
   },
@@ -111,9 +114,11 @@ export const chapter = (id: string) => CHAPTERS.find((c) => c.id === id)
 
 export interface AddOn { id: string; service: Extract<ServiceId, 'sanding' | 'powerwash' | 'epoxy'>; scene: 'hardwood' | 'powerwash' | 'garage'; name: string; title: string; text: string; before: string; after: string }
 export const ADDONS: AddOn[] = [
-  { id: 'floor-sanding', service: 'sanding', scene: 'hardwood', name: 'Floor sanding', title: 'Sand it back to new', text: 'Scratches, gray traffic paths and old orange finish come off. The wood underneath is usually in good shape.', before: 'Worn oak floor with scratches and gray traffic paths', after: 'The same oak floor after sanding, with an even satin finish' },
-  { id: 'power-washing', service: 'powerwash', scene: 'powerwash', name: 'Power washing', title: 'Wash years off the outside', text: 'Low pressure on siding, higher pressure on concrete. Green algae and black stains go in an afternoon.', before: 'Siding and concrete stained with algae and dirt', after: 'The same siding and concrete after washing' },
+  { id: 'floor-sanding', service: 'sanding', scene: 'hardwood', name: 'Hardwood floor sanding and refinishing', title: 'Sand it back to new', text: 'Scratches, gray traffic paths and old orange finish come off. The wood underneath is usually in good shape.', before: 'Worn oak floor with scratches and gray traffic paths', after: 'The same oak floor after sanding, with an even satin finish' },
+  { id: 'power-washing', service: 'powerwash', scene: 'powerwash', name: 'Power washing', title: 'Wash years off the outside', text: 'Low pressure on siding, higher pressure on concrete. Most green algae and dirt come off in one visit. Old black stains can take more work.', before: 'Siding and concrete stained with algae and dirt', after: 'The same siding and concrete after washing' },
   { id: 'garage-epoxy', service: 'epoxy', scene: 'garage', name: 'Garage floor epoxy', title: 'Give the garage a real floor', text: 'We grind the slab, fill the cracks and lay a flake floor that wipes clean.', before: 'Bare garage slab with oil stains and cracks', after: 'The same garage with a gray flake epoxy floor' },
 ]
 export const SERVICE_NAMES: Record<ServiceId, string> = { basement: 'Basement', bathroom: 'Bathroom', kitchen: 'Kitchen', decking: 'Deck', sanding: 'Floor sanding', powerwash: 'Power washing', epoxy: 'Garage epoxy' }
-export const VISUAL_NOTE = 'Pictures on this site are computer visualizations made with 3D models and AI. They show the kind of work we do. They are not photos of finished projects.'
+export const VISUAL_NOTE = 'Pictures on this site are 3D renderings. They show the kind of work we do. They are not photos of finished projects.'
+/** Part of every page's preview card */
+export const PREVIEW = { type: 'website', siteName: BUSINESS.name, locale: 'en_US' } as const

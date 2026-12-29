@@ -26,7 +26,7 @@ test('estimator: pictures, layout, size and extras all move the range, and the l
   const step = async (f: () => Promise<unknown>) => { await f(); await expect.poll(read).not.toBe(last); last = await read() }
   await step(() => page.getByRole('radio', { name: /Classic white/ }).check()); await step(() => page.getByRole('radio', { name: /U-shape/ }).check())
   await step(() => page.getByRole('button', { name: /Large eat-in/ }).click()); await step(() => page.getByLabel('Island with sink and dishwasher').check()); await step(() => page.getByRole('radio', { name: /^Essential/ }).check())
-  await page.goto('/kitchen?service=kitchen&tier=better&size=80&layout=l#estimate'); await expect(range).toHaveText('$46,000 to $68,000')
+  await page.goto('/kitchen?service=kitchen&tier=better&size=80&layout=l#estimate'); await expect(range).toContainText('$46,000 to $68,000')
 })
 
 test('quote form explains what is missing and never claims a failed send worked', async ({ page }) => {
@@ -34,7 +34,37 @@ test('quote form explains what is missing and never claims a failed send worked'
   await page.getByLabel('Name').fill('Test Person'); await page.getByLabel('Phone').fill('703 555 0134')
   await page.route('**/api/quote', (r) => r.fulfill({ status: 502, json: { error: 'Your request was not sent. Please call us.' } })); await page.getByRole('button', { name: 'Request a quote' }).click(); await expect(page.getByRole('alert').filter({ hasText: 'not sent' })).toBeVisible()
   let sent: { selection?: { service: string } } = {}; await page.unroute('**/api/quote'); await page.route('**/api/quote', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }) })
-  await page.getByRole('button', { name: 'Request a quote' }).click(); await expect(page.getByText('Your request is on its way.')).toBeVisible(); expect(sent.selection?.service).toBe('basement')
+  await page.getByRole('button', { name: 'Request a quote' }).click(); await expect(page.getByText('Your request is on its way.')).toBeInViewport(); expect(sent.selection).toBeUndefined()
+})
+
+test('the quote form carries the price range only once the visitor has chosen something', async ({ page }) => {
+  await page.goto('/#estimate'); await expect(page.locator('.est-range')).toContainText('$'); await expect(page.locator('.attach')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Garage epoxy' }).click(); await expect(page.locator('.attach')).toContainText('Garage epoxy')
+  await page.goto('/kitchen'); await expect(page.locator('.attach')).toHaveCount(0); await page.getByRole('link', { name: 'Ask for a real quote' }).click(); await expect(page.locator('.attach')).toContainText('Kitchen')
+})
+
+test('own answers survive another picture, and a typed count is corrected to what is priced', async ({ page }) => {
+  await page.goto('/decking#estimate'); const size = page.locator('.size-now output'), radio = (name: RegExp) => page.getByRole('radio', { name })
+  await page.getByRole('button', { name: /Table for four/ }).click(); await radio(/^Premium Dark/).check(); await expect(size).toHaveText('140'); await expect(page.getByText('Pergola and fire pit are priced separately.')).toBeVisible()
+  await radio(/^Composite Warm/).check(); await page.getByLabel('Glass railing').check(); const count = page.getByRole('spinbutton'); await count.fill('900'); await count.blur(); await expect(count).toHaveValue('120')
+})
+
+test('a price link works twice, and every page keeps "See prices" on its own tool', async ({ page }) => {
+  await page.goto('/'); const pressed = page.locator('.est-services [aria-pressed=true]'), link = page.locator('.addons').getByRole('link', { name: 'Floor sanding prices' })
+  await link.click(); await expect(pressed).toHaveText('Floor sanding'); await page.getByRole('button', { name: 'Kitchen', exact: true }).click(); await expect(pressed).toHaveText('Kitchen'); await link.click(); await expect(pressed).toHaveText('Floor sanding')
+  await page.goto('/kitchen'); await page.getByRole('link', { name: 'See prices' }).click(); await expect(page).toHaveURL(/\/kitchen#estimate$/)
+})
+
+test('small screens reach every service from the menu', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the header shows the links'); await page.goto('/kitchen'); await page.getByText('Menu', { exact: true }).click()
+  await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Garage epoxy' }).click(); await expect(page).toHaveURL(/\/#garage-epoxy$/); await expect(page.getByRole('navigation', { name: 'Menu' })).toBeHidden()
+})
+
+test('turning the phone keeps the moment on screen, and nothing downloads in full before the first scroll', async ({ page }) => {
+  let frames = 0; page.on('request', (r) => { if (/\/frames\/.*webp/.test(r.url())) frames++ })
+  await page.goto('/kitchen'); await page.waitForTimeout(1500); expect(frames).toBeLessThan(25)
+  await page.locator('[data-step="kitchen.construction"]').click(); const on = page.locator('.phase[data-on]'); await expect(on).toHaveAttribute('data-copy', 'kitchen.construction')
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(400); await expect(on).toHaveAttribute('data-copy', 'kitchen.construction')
 })
 
 test('works as a normal page with reduced motion', async ({ browser }) => {

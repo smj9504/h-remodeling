@@ -20,37 +20,45 @@ export class TourPlayer {
   private h = 1
   /** Height of the site header the stage sticks below */
   private bar = 0
-  private activeKey = ''
+  /** Null until the first drawing, which sets every block of copy to on or off */
+  private activeKey: string | null = null
   /** Steps of the phase on screen, and which one is under way */
   private steps: HTMLElement[] = []
   private step: HTMLElement | undefined
   private chapter = ''
-  private strip = ''
+  /** Strip and rough position the pictures were last asked for */
+  private asked = ''
+  private moved = false
   private notes = new Map<string, HTMLElement[]>()
   private off = new AbortController()
   private seen = true
 
   constructor(private root: HTMLElement, private stage: HTMLElement, frameCanvas: HTMLCanvasElement, private glCanvas: HTMLCanvasElement, private noteLayer: HTMLElement, private chapters: string[], withHouse: boolean) {
     this.segments = buildTimeline(chapters, withHouse).segments
-    const tall = innerWidth / innerHeight < 0.8
-    this.frames = new FramePlayer(frameCanvas, tall ? 'tall' : 'wide', () => this.wake())
+    const upright = () => innerWidth / innerHeight < 0.8, player = () => new FramePlayer(frameCanvas, tall ? 'tall' : 'wide', () => this.wake())
+    let tall = upright(); this.frames = player()
     const signal = this.off.signal, resize = () => {
+      const was = this.h, y = this.y; if (tall !== upright()) { tall = !tall; this.frames.dispose(); this.frames = player(); this.asked = ''; stage.dataset.ready = '' }
       const r = stage.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, tall ? 2 : 1.5); this.h = r.height || 1; this.bar = parseFloat(getComputedStyle(stage).top) || 0
       const w = Math.round(r.width * d), h = Math.round(r.height * d); if (frameCanvas.width !== w || frameCanvas.height !== h) { frameCanvas.width = w; frameCanvas.height = h; this.frames.invalidate() }
+      // Turning the phone changes how long the film is on the page: stay at the same moment
+      if (was > 1 && was !== this.h && y > 0 && y <= this.end) { scrollTo({ top: root.getBoundingClientRect().top + scrollY - this.bar + y * this.h, behavior: 'instant' }); this.y = this.read() }
       this.live?.resize(r.width, r.height); this.wake()
     }
-    addEventListener('resize', resize, { signal }); addEventListener('scroll', () => this.wake(), { signal, passive: true })
+    addEventListener('resize', resize, { signal }); addEventListener('scroll', () => this.wake(), { signal, passive: true }); addEventListener('online', () => { this.asked = ''; this.wake() }, { signal })
     const io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; this.live?.pause(!this.seen); this.wake() }, { rootMargin: '20%' }); io.observe(root); signal.addEventListener('abort', () => io.disconnect())
     resize(); this.y = this.read(); this.wake()
     if (!tall && canGoLive()) this.goLive(resize)
   }
 
   private goLive(resize: () => void) {
-    const start = () => { if (this.off.signal.aborted) return; try { this.live = new LiveView(this.glCanvas, () => this.wake(), () => { this.stage.dataset.live = ''; this.live = null; this.frames.invalidate(); this.wake() }); resize(); this.strip = ''; this.wake() } catch { this.live = null } }
+    const start = () => { if (this.off.signal.aborted) return; try { this.live = new LiveView(this.glCanvas, () => this.wake(), () => { this.stage.dataset.live = ''; this.live = null; this.frames.invalidate(); this.wake() }); resize(); this.asked = ''; this.wake() } catch { this.live = null } }
     // Let the first frames and the page settle before starting the heavy work
     const idle = (window as Partial<Window>).requestIdleCallback; setTimeout(() => (idle ? idle(start, { timeout: 3000 }) : start()), 1200)
   }
 
+  /** Length of the film in screens */
+  private get end() { return this.segments[this.segments.length - 1].end }
   private read() { return Math.max(0, (this.bar - this.root.getBoundingClientRect().top) / this.h) }
   private wake() { if (!this.raf && this.seen && !this.off.signal.aborted) { this.prev = performance.now(); this.raf = requestAnimationFrame(this.tick) } }
 
@@ -63,10 +71,12 @@ export class TourPlayer {
   }
 
   private show(m: Moment, still: boolean) {
-    if (m.strip !== this.strip) { this.strip = m.strip; const order = this.order(m); this.frames.want(order, m.p); this.live?.want(order) }
+    // Scrolled past: fetch no more pictures, but keep the copy and the rail in step
+    const gone = this.goal > this.end + 0.98, ask = `${m.strip}:${Math.floor(m.p * 12)}:${(this.moved ||= this.y > 0.02)}`
+    if (gone) { this.frames.stop(); this.asked = '' } else if (ask !== this.asked) { this.asked = ask; const order = this.order(m); this.frames.want(order, m.p, this.moved); this.live?.want(order) }
     const live = !!this.live?.show(m)
     this.stage.dataset.live = live ? 'on' : ''
-    if (!live && this.frames.draw(m.strip, m.p, still)) this.stage.dataset.ready = 'on'
+    if (!live && !gone && this.frames.draw(m.strip, m.p, still)) this.stage.dataset.ready = 'on'
     if (live) this.stage.dataset.ready = 'on'
     this.placeNotes(m)
     // Copy: a link shows the heading of the chapter it leads to
@@ -74,7 +84,7 @@ export class TourPlayer {
     if (key !== this.activeKey) {
       this.activeKey = key
       this.stage.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) => { const on = el.dataset.copy!.split(' ').includes(key); el.toggleAttribute('data-on', on); el.inert = !on })
-      this.stage.querySelectorAll<HTMLElement>('[data-step]').forEach((el) => el.toggleAttribute('data-on', el.dataset.step === key))
+      this.stage.querySelectorAll<HTMLElement>('[data-step]').forEach((el) => { const on = el.dataset.step === key; el.toggleAttribute('data-on', on); if (on) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current') })
       this.steps = [...this.stage.querySelectorAll<HTMLElement>(`[data-copy="${key}"] [data-at]`)]; this.step = undefined
     }
     const now = this.steps.findLast((el) => m.p >= +el.dataset.at!); if (now !== this.step) { this.steps.forEach((el) => el.toggleAttribute('data-on', el === now)); this.step = now }

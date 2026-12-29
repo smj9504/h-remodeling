@@ -10,12 +10,13 @@ export const QuoteSchema = z.object({
   message: z.string().trim().max(4000),
   selection: z.unknown().optional(),
   /** Hidden field. People leave it empty. */
-  website: z.string().max(200).optional(),
+  hr_check: z.string().optional(),
 }).refine((v) => v.phone || v.email, { path: ['phone'], message: 'Please leave a phone number or an email address.' })
 export type Quote = z.infer<typeof QuoteSchema>
 
 export function quoteEmail(q: Quote): { subject: string; text: string } {
   const raw = q.selection as { service?: unknown } | null | undefined, s = raw && typeof raw === 'object' && isService(raw.service) ? normalize(raw as { service: 'basement' }) : null
-  const text = [`Name: ${q.name}`, `Phone: ${q.phone || '-'}`, `Email: ${q.email || '-'}`, `ZIP: ${q.zip || '-'}`, '', q.message || '(no message)', ...(s ? ['', `--- From the price tool: ${s.service} ---`, ...describe(s)] : [])].join('\n')
+  // Gmail ignores Reply-To on mail an account sends to itself, so the address to answer comes first
+  const text = [...(q.email ? [`To answer, write to ${q.email}`, ''] : []), `Name: ${q.name}`, `Phone: ${q.phone || '-'}`, `Email: ${q.email || '-'}`, `ZIP: ${q.zip || '-'}`, '', q.message || '(no message)', ...(s ? ['', `--- From the price tool: ${s.service} ---`, ...describe(s)] : [])].join('\n')
   return { subject: `Quote request${s ? ` (${s.service})` : ''} from ${q.name}`, text }
 }

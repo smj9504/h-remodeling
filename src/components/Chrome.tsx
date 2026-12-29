@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ADDONS, AREAS, BUSINESS, CHAPTERS, VISUAL_NOTE } from '@/content/site'
+import { Menu, PricesButton } from './Menu'
 
 export function Mark() { return <span className="mark" aria-hidden="true" /> }
 
@@ -11,8 +12,9 @@ export function Header() {
         {CHAPTERS.map((c) => <Link key={c.id} href={`/${c.id}`}>{{ basement: 'Basement', kitchen: 'Kitchen', bathroom: 'Bathroom', decking: 'Decks' }[c.id]}</Link>)}
         <Link href="/#services">More</Link>
       </nav>
-      <a className="call" href={BUSINESS.phoneHref}>{BUSINESS.phone}</a>
-      <Link className="btn" href="/#estimate">See prices</Link>
+      <a className="call" href={BUSINESS.phoneHref} aria-label={`Call ${BUSINESS.phone}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 10 8 7.6 10.2a13 13 0 0 0 6.2 6.2L16 14l5 3v3.2a1 1 0 0 1-1.1 1A17.5 17.5 0 0 1 2.8 4.1 1 1 0 0 1 3.8 3z" /></svg><span>{BUSINESS.phone}</span></a>
+      <PricesButton />
+      <Menu />
     </header>
   )
 }

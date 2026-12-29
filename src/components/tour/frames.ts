@@ -26,6 +26,10 @@ export class FramePlayer {
   private ctx: CanvasRenderingContext2D | null
   private last = ''
   private before = 0
+  /** The last request, repeated after a failed download */
+  private asking: [keys: string[], p: number, moved: boolean] = [[], 0, false]
+  private again: ReturnType<typeof setTimeout> | undefined
+  private tries = 0
   /** On a metered or slow line every third picture is enough */
   private light = (() => { const c = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection; return !!c && (!!c.saveData || /2g|3g/.test(c.effectiveType ?? '')) })()
 
@@ -43,22 +47,29 @@ export class FramePlayer {
     return s
   }
 
-  /** Strips in order of need: the first is loaded fully, the others coarsely. */
-  want(keys: string[], p: number) {
+  /**
+   * Strips in order of need. Until the visitor scrolls (`moved`) a few pictures of the first one are enough. After that
+   * it is loaded coarsely, then fully around the playhead, and the strips that follow get a coarse set.
+   */
+  want(keys: string[], p: number, moved: boolean) {
+    this.asking = [keys, p, moved]; clearTimeout(this.again); this.again = undefined
     const q: typeof this.queue = []
     keys.forEach((key, rank) => {
-      const s = this.strip(key); if (!s) return
-      const add = (step: number) => { const L: number[] = []; for (let i = 0; i < s.n; i += step) if (!s.asked[i]) L.push(i); if (!rank) L.sort((a, b) => Math.abs(a / s.n - p) - Math.abs(b / s.n - p)); L.forEach((i) => q.push({ key, i })) }
-      add(8); if (!rank) { add(3); if (!this.light) add(1) } else if (rank === 1 && !this.light) add(3)
+      const s = rank && !moved ? null : this.strip(key); if (!s) return
+      const at = Math.round(p * (s.n - 1)), add = (step: number, from = 0, to = s.n - 1) => { const L: number[] = []; for (let i = Math.max(0, from); i <= Math.min(to, s.n - 1); i += step) if (!s.asked[i]) L.push(i); if (!rank) L.sort((a, b) => Math.abs(a / s.n - p) - Math.abs(b / s.n - p)); L.forEach((i) => q.push({ key, i })) }
+      add(8); if (!moved) return
+      if (!rank) { add(3); if (!this.light) add(1, at - 10, at + 30) } else if (rank === 1 && !this.light) add(3)
     })
     const seen = new Set<string>(); this.queue = q.filter((e) => { const k = e.key + e.i; if (seen.has(k)) return false; seen.add(k); return true })
     this.pump()
   }
+  /** The film is out of sight: finish what is under way and fetch nothing more */
+  stop() { this.queue = []; clearTimeout(this.again); this.again = undefined }
   private pump() {
     while (!this.dead && this.busy < 6 && this.queue.length) {
       const { key, i } = this.queue.shift()!, s = this.strips.get(key)!; if (s.asked[i]) continue
       s.asked[i] = 1; this.busy++
-      fetch(frameUrl(s.set, key, i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then((b) => { s.blobs[i] = b; this.last = ''; this.changed() }, () => { s.asked[i] = 0 }).finally(() => { this.busy--; this.pump() })
+      fetch(frameUrl(s.set, key, i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then((b) => { s.blobs[i] = b; this.tries = 0; this.last = ''; this.changed() }, () => { s.asked[i] = 0; if (!this.dead && !this.again && this.tries++ < 20) this.again = setTimeout(() => this.want(...this.asking), 3000) }).finally(() => { this.busy--; this.pump() })
     }
   }
 
@@ -109,5 +120,5 @@ export class FramePlayer {
     x.globalAlpha = alpha; x.setTransform(m[0] * w, m[1] * h, m[2] * w, m[3] * h, (W - w) / 2 + m[4] * w, (H - h) / 2 + m[5] * h); x.drawImage(b, 0, 0, 1, 1); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1
   }
   invalidate() { this.last = '' }
-  dispose() { this.dead = true; this.queue = []; this.decoded.forEach((b) => b.close()); this.decoded.clear(); this.strips.clear() }
+  dispose() { this.dead = true; this.stop(); this.decoded.forEach((b) => b.close()); this.decoded.clear(); this.strips.clear() }
 }

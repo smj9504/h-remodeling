@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { frameAt } from '@/content/renders'
-import { CHAPTERS, PHASE_IDS, type ChapterId } from '@/content/site'
+import { CHAPTERS, PHASE_IDS, type ChapterId, type PhaseId } from '@/content/site'
 import { TourPlayer } from './player'
 import { buildTimeline, offsetOf } from './timeline'
 
@@ -14,11 +14,11 @@ const MOMENT = { before: 0.04, design: 0.25, demolition: 0.4, construction: 0.62
  * each phase is a picture with its text. With motion on, CSS pins the stage and TourPlayer drives it.
  */
 export function Tour({ chapters, house = false, opening }: { chapters: ChapterId[]; house?: boolean; opening?: ReactNode }) {
-  const root = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), frames = useRef<HTMLCanvasElement>(null), gl = useRef<HTMLDivElement>(null), notes = useRef<HTMLDivElement>(null), player = useRef<TourPlayer>(null)
+  const root = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), frames = useRef<HTMLCanvasElement>(null), gl = useRef<HTMLDivElement>(null), notes = useRef<HTMLDivElement>(null), status = useRef<HTMLParagraphElement>(null), player = useRef<TourPlayer>(null)
   const { segments, length } = buildTimeline(chapters, house), first = house ? 'exterior' : chapters[0], poster = frameAt('wide', first, 0), key = chapters.join()
 
   useEffect(() => {
-    if (document.documentElement.dataset.motion !== 'on') return
+    if (document.documentElement.dataset.motion !== 'on') { const i = key.split(',').indexOf(location.hash.slice(1)); if (i >= 0) root.current!.querySelectorAll('.story')[i].scrollIntoView(); return }
     // A canvas handed to a worker cannot be reused, so each run gets its own
     const c = document.createElement('canvas'); c.className = 'gl'; gl.current!.append(c)
     const p = (player.current = new TourPlayer(root.current!, stage.current!, frames.current!, c, notes.current!, key.split(','), house))
@@ -28,7 +28,12 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
     return () => { removeEventListener('hashchange', onHash); p.dispose(); c.remove(); player.current = null }
   }, [key, house])
 
-  const jump = (k: string) => (e: React.MouseEvent) => { if (player.current) { e.preventDefault(); player.current.jump(k) } }
+  const jump = (k: string) => (e: React.MouseEvent) => {
+    if (!player.current) return
+    e.preventDefault(); player.current.jump(k)
+    // Read the new step out; plain scrolling stays quiet
+    const [id, ph = 'before'] = k.split('.'), c = CHAPTERS.find((q) => q.id === id)!, p = c.phases[ph as PhaseId]; status.current!.textContent = `${c.name}. ${p.label}. ${p.text}`
+  }
   return (
     <section ref={root} className="tour" style={{ '--len': length } as CSSProperties} aria-label="How a remodel goes, step by step">
       <div ref={stage} className="tour-stage">
@@ -36,12 +41,13 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
           {poster && <picture><source media="(max-aspect-ratio: 4/5)" srcSet={frameAt('tall', first, 0)} /><img src={poster} alt="" width={1440} height={810} fetchPriority="high" /></picture>}
           <canvas ref={frames} className="frames" /><div ref={gl} /><div ref={notes} className="notes" />
         </div>
+        <p className="tour-label">3D rendering, not a real project</p><p ref={status} className="vh" role="status" />
         {opening && <div className="opening" data-copy="opening" data-on="">{opening}</div>}
         {chapters.map((id, i) => {
           const c = CHAPTERS.find((q) => q.id === id)!, Title = house ? 'h2' : 'h1'
           return (
             <article key={id} className="story">
-              <header data-copy={`${id}.title ${id}.before`} {...(!house && i === 0 ? { 'data-on': '' } : {})}><Title>{c.title}</Title><p>{c.name}</p></header>
+              <header data-copy={`${id}.title ${id}.before`} {...(!house && i === 0 ? { 'data-on': '' } : {})}><Title>{c.title} <small>{c.name}</small></Title></header>
               {PHASE_IDS.map((ph) => {
                 const still = frameAt('wide', id, MOMENT[ph])
                 return (

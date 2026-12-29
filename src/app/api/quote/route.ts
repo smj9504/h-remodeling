@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   let body: unknown; try { body = await req.json() } catch { return reply(400, { error: 'The form did not arrive in one piece. Please try again.' }) }
   const parsed = QuoteSchema.safeParse(body)
   if (!parsed.success) return reply(422, { error: 'Please check the marked fields.', fields: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) })
-  if (parsed.data.website) return reply(200, { ok: true })
+  if (parsed.data.hr_check) return reply(400, { error: `Your request was not sent. ${CALL}` })
   if (tooMany(req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'local')) return reply(429, { error: `That is a lot of requests at once. ${CALL}` })
   const user = process.env.GMAIL_USER || BUSINESS.email, pass = process.env.GMAIL_APP_PASSWORD
   if (!pass) { console.error('Quote form: GMAIL_APP_PASSWORD is not set'); return reply(503, { error: `Your request was not sent, because our mail is not working. ${CALL}` }) }

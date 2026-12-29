@@ -17,11 +17,11 @@ npm run build && npm run e2e
 | Phone, email, hours, license numbers, towns, all page copy | `src/content/site.ts` |
 | Rooms and finishes in 3D | `src/three/scenes/*` (read `src/three/README.md` first) |
 
-The quote form sends mail through Gmail. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (see `.env.example`). Without them the form tells visitors to call instead.
+The quote form sends mail through Gmail. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (see `.env.example`). Use a separate Gmail account for sending: when it is the same as the inbox that receives the requests, Reply goes back to yourself. Without the password the form tells visitors to call instead.
 
 ## Pictures
 
-Nothing on the site is a photo of a real job. Every picture is made from the 3D scenes in this repository, and the site says so in the footer.
+Nothing on the site is a photo of a real job. Every picture is made from the 3D scenes in this repository, and the site says so next to the pictures and in the footer.
 
 1. **Scroll frames** (`public/frames`): `node tools/film.mjs kitchen` makes one strip. Quick live pictures first tell which moments need a real render; those go to a path tracer (Blender Cycles), which follows light the way a camera sees it. The calm moments between them are laid out from their rendered neighbours, using the exact movement of every point in the 3D scene. In the work phases of a room every moment is rendered, because parts appear there. At the end `tools/moves.py` measures how the camera moves from picture to picture, so the site can glide between them instead of dissolving. Add `--set tall` for phones. A strip takes about 40 minutes on four cores, and a stopped run picks up where it left off.
 2. **Stills** (`public/renders`) for the price tool and add-ons: `node tools/stills.mjs`, also path traced.

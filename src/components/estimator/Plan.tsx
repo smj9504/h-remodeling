@@ -66,7 +66,7 @@ function rooms(service: ServiceId, layout: string | undefined, size: number): { 
 function House({ layout = 'two' }: { layout?: string }) {
   const n = { one: 1, two: 2, three: 3, town: 3 }[layout] ?? 2, w = layout === 'town' ? 20 : 40, H = n * 9.5, x = (48 - w) / 2, top = 42 - H, bays = layout === 'town' ? 2 : 5
   return (
-    <svg viewBox="0 0 48 46" className="plan" role="img" aria-label={`Front view of a ${n}-storey ${layout === 'town' ? 'townhouse' : 'house'}`}>
+    <svg viewBox="0 0 48 46" className="plan" role="img" aria-label={`Front view of a ${n}-story ${layout === 'town' ? 'townhouse' : 'house'}`}>
       <path d="M1 42H47" className="ln" /><rect x={x} y={top} width={w} height={H} className="room hi" />
       <path d={layout === 'town' ? `M${x - 0.8} ${top}h${w + 1.6}v-1.6h-${w + 1.6}z` : `M${x - 1.6} ${top}L${x + 3} ${top - 7}H${x + w - 3}L${x + w + 1.6} ${top}z`} className="fx" />
       {Array.from({ length: Math.floor(H / 1.1) }, (_, i) => <path key={i} d={`M${x} ${top + (i + 1) * 1.1}h${w}`} className="ln faint" />)}

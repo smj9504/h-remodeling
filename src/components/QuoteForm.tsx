@@ -5,6 +5,9 @@ import { estimate, usd } from '@/lib/estimate'
 import { PRICING } from '@/lib/pricing'
 import { readSelection, watchSelection } from './estimator/selection'
 
+/** The confirmation is much shorter than the form it replaces, so bring it to the visitor */
+const reveal = (el: HTMLDivElement | null) => { el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'center' }) }
+
 export function QuoteForm() {
   const sel = useSyncExternalStore(watchSelection, readSelection, () => null), [attach, setAttach] = useState(true)
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle'), [error, setError] = useState(''), [fields, setFields] = useState<Record<string, string>>({})
@@ -20,7 +23,7 @@ export function QuoteForm() {
     } catch { setError(`Your request was not sent. Check your connection, or call ${BUSINESS.phone}.`) }
     setState('idle')
   }
-  if (state === 'sent') return <div className="quote-done" role="status"><h3>Your request is on its way.</h3><p>We will get back to you to talk it over and set up a visit. In a hurry? Call <a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a>.</p></div>
+  if (state === 'sent') return <div ref={reveal} tabIndex={-1} className="quote-done" role="status"><h3>Your request is on its way.</h3><p>We will get back to you to talk it over and set up a visit. In a hurry? Call <a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a>.</p></div>
 
   const field = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
     <label className="field">{label}<input name={name} aria-invalid={!!fields[name]} aria-describedby={fields[name] ? `${name}-err` : undefined} {...props} />{fields[name] && <small id={`${name}-err`} className="err">{fields[name]}</small>}</label>)
@@ -30,7 +33,7 @@ export function QuoteForm() {
       <div className="two">{field('phone', 'Phone', { type: 'tel', autoComplete: 'tel', maxLength: 40 })}{field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 200 })}</div>
       {field('zip', 'ZIP code of the home', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 5 })}
       <label className="field">What would you like done?<textarea name="message" rows={4} maxLength={4000} /></label>
-      <label className="hp" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+      <label className="hp" aria-hidden="true">Leave this empty<input name="hr_check" tabIndex={-1} autoComplete="off" /></label>
       {sel && e && <label className="attach"><input type="checkbox" name="attach" checked={attach} onChange={() => setAttach(!attach)} /><span>Include my price range: {SERVICE_NAMES[sel.service]}, {sel.size.toLocaleString('en-US')} sq ft, {PRICING[sel.service].tiers.find((t) => t.id === sel.tier)?.name.toLowerCase()}, {usd(e.low)} to {usd(e.high)}</span></label>}
       {error && <p className="err" role="alert">{error}</p>}
       <button className="btn" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Request a quote'}</button>
