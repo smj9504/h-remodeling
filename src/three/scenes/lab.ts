@@ -4,6 +4,7 @@ import type { BuildContext, SceneDef, SceneInstance } from '../engine/types'
 import { batts, casing, ceilingSkin, canLight, drywallSheets, floorSkin, jamb, panel, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, doorSlab, plate, type Opening, type Room6 } from '../kit/envelope'
 import { blueprint } from '../kit/blueprint'
 import * as job from '../kit/jobsite'
+import * as demo from '../kit/demolition'
 import { RECIPES, type RecipeName } from '../engine/recipes'
 
 /** Small test room used to judge materials and lighting while developing. Not shown on the site. */
@@ -12,6 +13,7 @@ export const lab: SceneDef = {
   room: [-2.5, 0, -2, 2.5, 2.6, 2],
   build({ mats, stage, style }) {
     if (style === 'story') return story(mats, stage)
+    if (style === 'demo') return wreck(mats, stage)
     if (style) return swatches(mats, stage, +style)
     const m = mats
     const paint = m.surface('drywall', { color: '#dcd8cf' })
@@ -75,4 +77,29 @@ function story(m: BuildContext['mats'], stage: BuildContext['stage']): SceneInst
     lamps: (p) => [{ pos: [0, 2.55, 0], target: [0, 0, -0.4], intensity: p > 0.86 ? 16 : 5, shadow: true, angle: 1.15, color: p > 0.86 ? '#ffe8cf' : '#ffd9a8' }, { pos: [1.85, 1.5, -1.3], target: [-1.5, 1, -0.8], intensity: p > 0.4 && p < 0.88 ? 14 : 0, shadow: true, angle: 1.1 }],
     sun: () => ({ dir: [0.35, 0.55, -0.75], day: 0.8 }), gi: [{ id: 'before', p: 0.1 }, { id: 'mid', p: 0.6 }, { id: 'after', p: 1 }],
   }
+}
+
+/** Shared-kit check: everything a torn-out room can show, in one corner. */
+function wreck(m: BuildContext['mats'], stage: BuildContext['stage']): SceneInstance {
+  const R: Room6 = [-2.5, 0, -2, 2.5, 2.6, 2], win: Opening = [2.6, 1.05, 3.8, 2.2], paint = m.surface('drywall', { color: '#d5c8a4' }), old = m.surface('pineOld'), xs = (w: number) => Array.from({ length: Math.ceil(w / 0.4064) }, (_, i) => 0.019 + i * 0.4064)
+  stage.add(floorSkin(stage, R, m.surface('subfloorOld'), 0)); stage.add(ceilingSkin(stage, R, m.surface('drywall', { color: '#d9d3c1' })))
+  for (const side of ['n', 'w', 'e', 's'] as const) {
+    const f = wallFrame(stage, R, side), ops = side === 'n' ? [win] : []; sheathing(stage, f, side === 'n' ? m.surface('osb', { color: '#a59a88' }) : m.surface('kraft', { color: '#8f8c86' }), ops)
+    if (side === 'e' || side === 's') { f.g.add(skin(stage, panel(f.w, f.h), paint)); continue }
+    studs(stage, f, { openings: ops, material: old }); f.g.add(demo.scars(stage, xs(f.w), f.h, { openings: ops, seed: side === 'n' ? 3 : 4 }))
+    demo.torn(stage, f, { openings: ops, seed: side === 'n' ? 5 : 9, front: paint, moments: [-1, 2], gone: (x, y, r) => (y > 2.1 - r * 0.4 && x < 4.4 ? 3 : side === 'n' ? (x > 3.9 && y < 1.4 + r * 0.3 ? 3 : 0) - 1.5 : y < 0.5 + 0.5 * r && x < 1.6 ? 3 : -1.5), patches: [{ at: [0, 1.4, 2.5, 2.2], m: m.surface('drywall', { color: '#b9c4a8' }) }] })
+    if (side === 'n') f.g.add(windowUnit(stage, win))
+    const g = f.g, P = -0.057
+    if (side === 'n') {
+      g.add(demo.copper(stage, [[[2.95, 0, P], [2.95, 0.5, P], [2.95, 0.5, 0.0]], [[3.2, 0, P], [3.2, 0.5, P], [3.2, 0.5, 0.0]]], { joints: [[2.95, 0.25, P], [3.2, 0.33, P]] }), demo.drain(stage, [[[3.07, 0, P], [3.07, 0.42, P], [3.07, 0.42, 0.09]], [[3.07, 0.42, P], [3.07, 0.8, P], [2.45, 0.86, P], [2.45, 2.6, P]]], { joints: [[3.07, 0.2, P]], dirty: true }), demo.oldBatts(stage, [{ x: 0.22, y1: 2.4 }, { x: 0.63, y1: 1.3 }, { x: 1.85, y1: 2.45 }, { x: 4.3, y1: 0.9 }], { seed: 2 }))
+      for (const x of [2.95, 3.2]) { const v = demo.stopValve(stage, { hose: 0.3, seed: x * 10 }); v.position.set(x, 0.5, 0); g.add(v) } const r = demo.rag(stage, 0.03); r.position.set(3.07, 0.42, 0.1); g.add(r)
+    } else {
+      g.add(demo.stack(stage, 1.0, P, 0, 2.6, { hubs: [0.3, 1.7] }), demo.cable(stage, [[[2.1, 2.55, P], [2.1, 1.3, P], [2.06, 1.2, P + 0.01]], [[0, 1.05, P], [0.6, 1.08, P], [1.24, 1.05, P], [2.03, 1.1, P]], [[3.4, 2.6, P], [3.42, 1.9, P], [3.36, 1.4, 0], [3.5, 1.0, 0.08]]], { ends: [[3.5, 1.0, 0.08]], staples: [[2.1, 2.0, P + 0.004]] })); const b = demo.steelBox(stage); b.position.set(2.05, 1.15, 0); g.add(b)
+    }
+  }
+  const put = (o: Parameters<typeof stage.add>[0], p: V3, r: V3 = [0, 0, 0]) => { o.position.set(...p); o.rotation.set(...r); stage.add(o) }
+  put(demo.heap(stage, { r: [0.65, 0.5], h: 0.42, n: 260, seed: 4, mix: { drywall: 6, stud: 1, lath: 1.2, oak: 0.8, vinyl: 0.8, fluff: 0.35 } }), [-0.9, 0, -1.0]); put(demo.heap(stage, { r: [0.4, 0.35], h: 0.25, n: 150, seed: 8, mix: { tile: 5, concrete: 1 } }), [0.75, 0, -0.2])
+  put(demo.bag(stage, 2), [1.7, 0, -1.4]); put(demo.bag(stage, 5, 1.1), [2.1, 0, -0.9], [0, 1, 0]); put(demo.wheelbarrow(stage, demo.heap(stage, { r: [0.3, 0.36], h: 0.25, n: 70, mix: { drywall: 5, stud: 1 }, dust: false, crumbs: 60 })), [0.4, 0, -1.25], [0, 0.9, 0]); put(demo.wasteCan(stage), [-2.05, 0, -0.3])
+  put(demo.shovel(stage), [-0.35, 0, -1.72], [-0.2, 0.3, 0.12]); put(demo.sledge(stage), [1.25, 0.09, 0.3], [0, 0.6, Math.PI / 2]); put(demo.pryBar(stage), [0.1, 0.02, 0.35], [Math.PI / 2, 0, 1.1]); put(demo.recipSaw(stage), [-0.55, 0.0, 0.35], [0, 2.2, 0]); put(demo.flange(stage), [1.75, 0.0, 0.2])
+  return { camera: [{ p: 0, pos: [1.75, 1.6, 1.8], look: [-0.45, 0.75, -1.2], fov: 62, blur: 0, exposure: 2.3 }], lamps: () => [{ pos: [2.2, 2.2, 1.6], target: [-1, 0.6, -1.2], intensity: 24, shadow: true, angle: 1.1, color: '#ffe9cc' }, { pos: [0, 2.55, 0.4], target: [0, 0, -0.4], intensity: 5, angle: 1.3 }], sun: () => ({ dir: [0.35, 0.55, -0.75], day: 0.85 }), stills: { pipes: { p: 0, pos: [1.3, 0.9, -0.35], look: [0.55, 0.55, -2], fov: 50, exposure: 2.3 }, west: { p: 0, pos: [-0.6, 1.1, 0.5], look: [-2.5, 0.9, 0.4], fov: 60, exposure: 2.3 } } }
 }

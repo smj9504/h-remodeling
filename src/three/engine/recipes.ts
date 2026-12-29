@@ -53,11 +53,33 @@ float a=fbm(uv,ivec2(70,70),4,S); float b=fbm(uv,ivec2(6,6),4,S+3); col=cA*(.975
 float n=fbm(uv,ivec2(5,5),5,S)-.5; float seam=1.-ss(.05,.075,abs(uv.y-.5)+n*.03); float sv=1.-ss(.05,.075,min(uv.x,1.-uv.x)+n*.03);
 vec2 g=fract(vec2(uv.x*6.,uv.y*8.)+.5)-.5; float scr=1.-ss(.05,.075,length(g*vec2(.4066,.305))+n*.012);
 float mud=max(max(seam,sv),scr); float fine=fbm(uv,ivec2(160,160),3,S+5); col=mix(cA,cB,mud*.92)*(.96+.06*fine); h=.45+.12*mud+.08*fine; rough=.92; metal=0.;` },
-  osb: { size: [1.22, 1.22], res: [1024, 1024], relief: 0.0012, cA: '#c39b62', cB: '#9a723f', cC: '#dfc08c', seed: 87, glsl: /* glsl */ `
-vec2 p=warp(uv,ivec2(6,6),.03,S); vec3 a=worley(p,ivec2(24,11),S+1),b=worley(p+.37,ivec2(12,26),S+2); float w=step(a.x,b.x); float id=mix(b.z,a.z,w); float ed=mix(b.y-b.x,a.y-a.x,w);
-float gr=fbm(w>.5?uv:uv.yx,ivec2(20,300),3,S+4); col=mix(cA,mix(cB,cC,id),.75); col*=.78+.4*gr; col*=.72+.28*ss(0.,.16,ed); h=id*.7+.3*ss(0.,.15,ed); rough=.82; metal=0.;` },
+  /** Framing that has been in a wall for forty years: darker, water-marked, dusty */
+  pineOld: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0007, cA: '#b08d60', cB: '#94703f', cC: '#6b4a2a', k: [6, 0.06, 0.7, 1], seed: 23, glsl: WOOD + /* glsl */ `
+float d=fbm(uv,ivec2(6,2),5,S+50); col*=mix(vec3(1.),vec3(.56,.5,.43),ss(.42,.7,d)); col=mix(col,vec3(.09,.06,.04),ss(.64,.76,fbm(uv,ivec2(3,8),5,S+51))*.5);
+col=mix(col,vec3(.56,.53,.48),ss(.5,.82,fbm(uv,ivec2(36,9),5,S+52))*.4); h-=.25*ss(.6,.75,fbm(uv,ivec2(5,60),3,S+53)); rough=.88;` },
+  /** Plywood subfloor after the old finish is scraped off: seams, glue swirls, water stains, trodden plaster dust */
+  subfloorOld: { size: [4.88, 4.88], res: [2048, 2048], relief: 0.0016, cA: '#b3946a', cB: '#93734a', cC: '#5f4327', seed: 91, k: [5, 0.08, 0.9, 1], glsl: `vec2 w0=uv; vec2 sh=vec2(uv.x*2.+.5*mod(floor(uv.y*4.),2.),uv.y*4.); uv=fract(sh);` + WOOD + /* glsl */ `
+uv=w0; vec2 id=mod(floor(sh),vec2(2.,4.)); col*=.82+.3*h3(ivec2(id),S+70).x; vec2 q2=fract(sh); float e=min(min(q2.x,1.-q2.x)*2.44,min(q2.y,1.-q2.y)*1.22); col*=.2+.8*ss(.0012,.005,e); h*=ss(.0,.006,e);
+vec2 nl=vec2(fract(q2.y*1.22/.15)-.5,(fract(q2.x*2.44/.4064)-.5)*2.7); float nail=1.-ss(.03,.045,length(nl)); col=mix(col,vec3(.08,.07,.065),nail*.8);
+vec2 g=warp(uv,ivec2(6,6),.05,S+20)*9.; float arc=abs(fract(length(fract(g)-vec2(.5,1.15))*17.)-.5)*2.; float glue=ss(.5,.6,fbm(uv,ivec2(5,5),5,S+21)); col=mix(col,vec3(.21,.145,.07),glue*ss(.25,.75,arc)*.85); h+=glue*ss(.25,.75,arc)*.5; rough=mix(.85,.6,glue*arc);
+vec3 wl=worley(warp(uv,ivec2(5,5),.05,S+25),ivec2(3,3),S+26); float st=step(.5,wl.z), rim=ss(.2,.27,wl.x)*(1.-ss(.27,.31,wl.x)); col*=1.-st*(.45*(1.-ss(.2,.3,wl.x))+.3*rim);
+float du=fbm(uv,ivec2(4,4),6,S+30)+.3*(fbm(uv,ivec2(70,70),3,S+31)-.5); col=mix(col,vec3(.6,.57,.52),ss(.44,.72,du)*.72); rough=mix(rough,.95,ss(.44,.72,du));` },
+  /** Combed mortar bed left on floor or wall after the tile is chiselled off, with the print of every tile */
+  thinset: { size: [1.624, 1.624], res: [2048, 2048], relief: 0.005, cA: '#a9a59c', cB: '#7f7a70', cC: '#c9c3b6', seed: 95, k: [8, 0, 0, 0], glsl: /* glsl */ `
+vec2 t=uv*floor(k.x); ivec2 c=ivec2(floor(t)); vec2 f=fract(t); vec3 rn=h3(c,S); float an=rn.x*3.14; float n=fbm(uv,ivec2(9,9),6,S+2), f2=fbm(uv,ivec2(110,110),3,S+3);
+float comb=abs(fract(dot(uv,vec2(cos(an),sin(an)))*120.+n*1.6)-.5)*2.; float keepb=ss(.36,.5,fbm(uv,ivec2(7,7),5,S+4)+rn.y*.16-.04); float joint=min(min(f.x,1.-f.x),min(f.y,1.-f.y)); float ridge=1.-ss(.02,.045,joint+n*.02);
+h=.25+keepb*(.3+.35*ss(.2,.8,comb))+.4*ridge*ss(.45,.55,n+.05)+.12*(f2-.5); col=mix(cB,cA,ss(.2,.8,h)); col=mix(col,cC,ridge*.5); col=mix(vec3(.2,.15,.1),col,ss(.18,.34,h+.1*n)); col*=.8+.4*f2; col=mix(col,vec3(.62,.6,.56),ss(.55,.8,fbm(uv,ivec2(5,5),5,S+7))*.5); rough=.93; metal=0.;` },
+  /** Strand board: thin overlapping flakes, whichever lies on top hides the others */
+  osb: { size: [1.22, 1.22], res: [2048, 2048], relief: 0.0008, cA: '#c8a874', cB: '#b08c58', cC: '#d9bf91', seed: 87, glsl: /* glsl */ `
+vec2 p=warp(uv,ivec2(7,7),.012,S); vec3 best=vec3(1.); float top=-1.,ed=0.,along=0.;
+for(int k=0;k<4;k++){ ivec2 g=k==0?ivec2(52,12):k==1?ivec2(13,46):k==2?ivec2(38,17):ivec2(18,58); vec3 w=worley(p+.23*float(k),g,S+k*3); float r=fract(w.z*17.31+float(k)*.37); if(r>top){ top=r; best=w; ed=w.y-w.x; along=(k==0||k==2)?0.:1.; } }
+float gr=fbm(along<.5?uv:uv.yx,ivec2(260,14),4,S+14); float t=fract(best.z*9.7); col=mix(cA,t<.5?cB:cC,abs(t-.5)*1.5); col*=.86+.26*gr; col*=.8+.2*ss(0.,.09,ed); col=mix(col,cB*.55,ss(.93,.99,fract(best.z*31.))*.5); h=top*.7+.2*gr*ss(0.,.1,ed); rough=.84; metal=0.;` },
   subfloor: { size: [2.44, 1.22], res: [1024, 512], relief: 0.0007, cA: '#c8a877', cB: '#a98656', cC: '#7a5c36', seed: 90, k: [5, 0.08, 0.9, 1], glsl: WOOD + /* glsl */ `
 float dirt=ss(.5,.8,fbm(uv,ivec2(5,3),6,S+12)); col=mix(col,vec3(.26,.22,.17),dirt*.45); float e=min(min(uv.x,1.-uv.x)*2.44,min(uv.y,1.-uv.y)*1.22); col*=.25+.75*ss(.0008,.003,e); h*=ss(.0,.004,e); rough=.86;` },
+  /** Fresh thinset combed with a notched trowel in arm-length sweeps */
+  mortarComb: { size: [1.22, 1.22], res: [2048, 2048], relief: 0.0042, cA: '#d9d6cd', cB: '#bdb9af', cC: '#c9c3b6', seed: 96, glsl: /* glsl */ `
+vec3 w=worley(warp(uv,ivec2(3,3),.05,S),ivec2(3,4),S+1); float an=(w.z-.5)*1.5; vec2 q=uv+.004*(vec2(fbm(uv,ivec2(7,7),3,S+2),fbm(uv,ivec2(7,7),3,S+3))-.5); float x=dot(q,vec2(cos(an),sin(an)))*108.+sin(dot(q,vec2(-sin(an),cos(an)))*7.)*1.3;
+float t=abs(fract(x)-.5)*2.; h=ss(.28,.72,t)*.8+.1*fbm(uv,ivec2(90,90),3,S+4); float seam=1.-ss(0.,.05,w.y-w.x); h=mix(h,.55,seam*.5); col=mix(cB,cA,ss(.1,.8,h)); col*=.93+.1*fbm(uv,ivec2(60,60),3,S+5); rough=.62; metal=0.;` },
   brick: { size: [1.624, 1.6], res: [2048, 2048], relief: 0.006, cA: '#8c4433', cB: '#6d2f25', cC: '#b9ada0', seed: 93, glsl: /* glsl */ `
 vec2 g=vec2(8.,24.); vec2 w=uv+.0009*(vec2(gnoise(uv*90.,ivec2(90),S),gnoise(uv*90.,ivec2(90),S+1))-.5); vec2 p=w*g; float row=floor(p.y); p.x+=.5*mod(row,2.); vec2 c=floor(p),f=fract(p); vec3 r=h3(pmod(ivec2(c),ivec2(g)),S+2);
 vec2 e=min(f,1.-f)*vec2(1.624/8.,1.6/24.); float m=ss(.0035,.0075,min(e.x,e.y)); float f1=fbm(uv,ivec2(110,110),4,S+3); float f2=fbm(uv,ivec2(24,24),4,S+8);

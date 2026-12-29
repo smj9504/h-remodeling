@@ -76,7 +76,7 @@ const api = {
   /** Only the drawn-on things, cut off where the scene hides them */
   overlay(w: number, h: number): string | null {
     const r = engine.renderer, on: THREE.Object3D[] = [], off: THREE.Object3D[] = [], was = new Map<THREE.Material, boolean>()
-    engine.scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (!m.isMesh && !(o as THREE.Points).isPoints) return; if (o.userData.overlay) on.push(o); else if (o.name === 'sky') off.push(o); else for (const q of [m.material].flat()) if (!was.has(q)) { if (q.transparent) off.push(o); else { was.set(q, q.colorWrite); q.colorWrite = false } } })
+    engine.scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (!m.isMesh && !(o as THREE.Points).isPoints) return; if (o.userData.overlay && !o.userData.wash) on.push(o); else if (o.name === 'sky') off.push(o); else for (const q of [m.material].flat()) if (!was.has(q)) { if (q.transparent) off.push(o); else { was.set(q, q.colorWrite); q.colorWrite = false } } })
     if (!on.length) { was.forEach((v, m) => (m.colorWrite = v)); return null }
     const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace }), a = r.getClearAlpha(); off.forEach((o) => (o.visible = false)); r.setClearAlpha(0); r.setRenderTarget(rt); r.clear(); r.render(engine.scene, engine.camera)
     const px = new Uint8Array(w * h * 4); r.readRenderTargetPixels(rt, 0, 0, w, h, px); r.setRenderTarget(null); r.setClearAlpha(a); rt.dispose(); off.forEach((o) => (o.visible = true)); was.forEach((v, m) => (m.colorWrite = v))

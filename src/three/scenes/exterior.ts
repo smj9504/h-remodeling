@@ -42,6 +42,7 @@ function grass(x: number, z: number): number | null {
 export const exterior: SceneDef = {
   id: 'exterior',
   build({ stage, style, density }: BuildContext): SceneInstance {
+    stage.lapse = false
     const dusk = style === 'dusk', house = buildHouse(stage), m = house.mats
     // Dozens of large textures are baked here: let the driver free its scratch targets between steps, or late ones (and the first sky light) can come out black
     const drain = () => stage.mats.baker.finish()

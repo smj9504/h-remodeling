@@ -68,6 +68,11 @@ export class Stage {
   readonly standIns = new Map<string, THREE.Group>()
   /** True while the scene is being written out for the path tracer, so heavy stand-ins can take over */
   exporting = false
+  /**
+   * Work on site is a time-lapse: every part is either not there yet or in its place, never on its way through the air.
+   * Only the cutaway of the house (exterior scene) moves parts, because that is a drawing device and not work.
+   */
+  lapse = true
   private updates: ((p: number) => void)[] = []
 
   constructor(readonly mats: MaterialSet, private uP = mats.uniforms.uP) { this.yard.name = 'own-yard'; this.group.add(this.yard) }
@@ -91,6 +96,7 @@ export class Stage {
   add<T extends THREE.Object3D>(o: T, t: PartTiming = {}, parent: THREE.Object3D = this.group): T {
     if (o.parent !== parent) parent.add(o)
     if (!t.in && !t.out) return o
+    if (this.lapse) { this.show(o, t.in ? (t.in[0] + t.in[1]) / 2 : -9, t.out ? (t.out[0] + t.out[1]) / 2 : 9); return o }
     const P = o.position.clone(), R = o.rotation.clone(), S = o.scale.clone()
     const { from = [0, 0, 0], to = [0, 0, 0], fromRot = [0, 0, 0], toRot = [0, 0, 0], grow } = t
     const [a, b] = t.in ?? ALWAYS, [c, d] = t.out ?? NEVER
@@ -121,13 +127,13 @@ export class Stage {
     const mesh = new THREE.InstancedMesh(geo, mat, n)
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color()
     const colored = items.some((i) => i.color !== undefined)
+    const cut = ([a, b]: [number, number]): [number, number] => (this.lapse && b > -1 && a < 9 ? [(a + b) / 2, (a + b) / 2 + 1e-5] : [a, b]), still: V3 = [0, 0, 0]
     items.forEach((it, i) => {
       E.set(...(it.r ?? [0, 0, 0])); const s = it.s ?? 1
       M.compose(P.set(...it.p), Q.setFromEuler(E), typeof s === 'number' ? S.setScalar(s) : S.set(...s))
       mesh.setMatrixAt(i, M)
-      life.set([...(it.in ?? o.in ?? ALWAYS), ...(it.out ?? o.out ?? NEVER)], i * 4)
-      from.set([...(it.from ?? o.from ?? [0, 0, 0]), it.spin ?? o.spin ?? 0], i * 4)
-      to.set([...(it.to ?? o.to ?? [0, 0, 0]), it.toSpin ?? o.toSpin ?? 0], i * 4)
+      life.set([...cut(it.in ?? o.in ?? ALWAYS), ...cut(it.out ?? o.out ?? NEVER)], i * 4)
+      if (!this.lapse) { from.set([...(it.from ?? o.from ?? still), it.spin ?? o.spin ?? 0], i * 4); to.set([...(it.to ?? o.to ?? still), it.toSpin ?? o.toSpin ?? 0], i * 4) }
       const h = Math.sin(i * 127.1 + 11.7) * 43758.5453, h2 = Math.sin(i * 269.5 + 3.1) * 24634.6345
       const [jx, jy] = o.uvJitter ?? [0, 0]
       const w = it.uv ?? [(h - Math.floor(h)) * jx, (h2 - Math.floor(h2)) * jy]

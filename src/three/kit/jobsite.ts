@@ -6,7 +6,7 @@ import type { Stage } from '../engine/stage'
 const M = (s: Stage) => s.mats
 
 export function ladder(s: Stage, h = 1.8): THREE.Group {
-  const g = new THREE.Group(), fg = M(s).plain({ color: '#d8622a', rough: 0.55 }), al = M(s).surface('brushed', { color: '#c9ccce', rough: 1.4 }), n = Math.round(h / 0.3), a = 0.22
+  const g = new THREE.Group(), fg = M(s).plain({ color: '#b94b1c', rough: 0.62 }), al = M(s).surface('brushed', { color: '#c9ccce', rough: 1.4 }), n = Math.round(h / 0.3), a = 0.22
   const rail = (side: number, z: number, rot: number, w0: number) => at(box(0.07, h, 0.028, { bevel: 0.003 }), side * w0, h / 2, z, rot, 0, side * 0.045)
   g.add(s.mesh(merge([rail(1, 0.22, -a * 0.55, 0.24), rail(-1, 0.22, -a * 0.55, 0.24), rail(1, -0.24, a * 0.6, 0.23), rail(-1, -0.24, a * 0.6, 0.23)]), fg))
   const st: THREE.BufferGeometry[] = []
@@ -51,7 +51,7 @@ export function floorPaper(s: Stage, w: number, d: number): THREE.Group {
 }
 export function tapeStrip(s: Stage, len = 0.18, w = 0.048): THREE.Mesh { return s.mesh(box(len, w, 0.0006, { bevel: 0 }), M(s).plain({ color: '#2f6fc4', rough: 0.75 })) }
 export function drill(s: Stage): THREE.Group {
-  const g = new THREE.Group(), k = M(s).plain({ color: '#24262a', rough: 0.55 }), c = M(s).plain({ color: '#1f7a6b', rough: 0.45 })
+  const g = new THREE.Group(), k = M(s).plain({ color: '#24262a', rough: 0.55 }), c = M(s).plain({ color: '#17463f', rough: 0.55 })
   g.add(s.mesh(merge([at(cyl(0.032, 0.034, 0.15, 24, 'x', 0.006), 0, 0.2, 0), at(softBox(0.045, 0.13, 0.04, 0.012), -0.03, 0.11, 0, 0, 0, 0.12)]), c))
   g.add(s.mesh(merge([at(softBox(0.12, 0.055, 0.075, 0.01), -0.035, 0.03, 0), at(cyl(0.012, 0.024, 0.05, 20, 'x'), 0.1, 0.2, 0), at(cyl(0.003, 0.003, 0.08, 8, 'x'), 0.16, 0.2, 0)]), k))
   return g

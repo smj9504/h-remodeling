@@ -167,7 +167,7 @@ export function wash(w: number, h: number, color: THREE.ColorRepresentation, o: 
 /** One additive mesh for any number of placed washes. `on` gives their brightness at progress p. */
 export function glowLayer(s: Stage, washes: G[], on: (p: number) => number): THREE.Mesh {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }), o = new THREE.Mesh(mergeGeometries(washes)!, m)
-  o.renderOrder = 2; o.userData.overlay = true
+  o.renderOrder = 2; o.userData.overlay = o.userData.wash = true; m.name = 'wash'
   s.tween((p) => { const v = on(p); o.visible = v > 0.002; m.color.setScalar(v) })
   return o
 }

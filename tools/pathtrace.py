@@ -55,6 +55,10 @@ def average(t):
 def material(m, i, tinted):
     mt = bpy.data.materials.new(f"{i}-{m['name']}"); mt.use_nodes = True; T = mt.node_tree; T.nodes.clear(); N = T.nodes.new; L = T.links.new
     out = N('ShaderNodeOutputMaterial'); geo = N('ShaderNodeNewGeometry'); lp = N('ShaderNodeLightPath'); clear = N('ShaderNodeBsdfTransparent')
+    if m['name'] == 'wash':
+        # Light of a hidden strip on the surface behind it: added to what is there, seen by the camera only
+        va = N('ShaderNodeVertexColor'); va.layer_name = 'col'; q = N('ShaderNodeMix'); q.data_type = 'RGBA'; q.blend_type = 'MULTIPLY'; q.clamp_result = False; q.inputs[0].default_value = 1; q.inputs[7].default_value = (*m['color'], 1); L(va.outputs[0], q.inputs[6])
+        e = N('ShaderNodeEmission'); L(q.outputs[2], e.inputs[0]); L(lp.outputs['Is Camera Ray'], e.inputs[1]); ad = N('ShaderNodeAddShader'); L(e.outputs[0], ad.inputs[0]); L(clear.outputs[0], ad.inputs[1]); L(ad.outputs[0], out.inputs[0]); return mt
     if m['glass']:
         # Thin pane: tinted see-through plus a mirror film that strengthens at grazing angles
         k = 1 - m['opacity'] * 0.5; clear.inputs[0].default_value = (*[1 - (1 - v) * m['opacity'] * 1.5 for v in m['color']], 1); clear.inputs[0].default_value = tuple(v * (k if j < 3 else 1) for j, v in enumerate(clear.inputs[0].default_value))

@@ -71,7 +71,7 @@ export interface RailLook {
   lamp?: LitMaterial
 }
 /** Post foot on the deck surface */
-export interface RailPost { p: V3; h?: number; in: Win }
+export interface RailPost { p: V3; h?: number; in: Win; /** When the cap (and its lamp) goes on, if later than the post */ capIn?: Win }
 /** Rail between two post feet; the ends may be at different heights (stairs) */
 export interface RailRun { a: V3; b: V3; in: Win; infillIn: Win; lift?: number }
 
@@ -82,12 +82,12 @@ export function railing(stage: Stage, look: RailLook, posts: RailPost[], runs: R
   const H = kind === 'cable' ? 0.96 : 1.02, foot = (q: RailPost, dy = 0): FieldItem => ({ p: [q.p[0], q.p[1] + dy, q.p[2]], in: q.in }), std = posts.filter((q) => !q.h), tall = posts.filter((q) => q.h)
   one(at(box(w, H, w, { bevel: kind === 'cable' ? 0.003 : 0.005, grain: 'y' }), 0, H / 2, 0), look.post, std.map((q) => foot(q)))
   tall.forEach((q) => stage.add(stage.mesh(at(box(w, q.h!, w, { bevel: 0.005, grain: 'y' }), 0, q.h! / 2, 0), look.post, q.p), { in: q.in, from: drop }))
-  const cap = (q: RailPost) => foot(q, q.h ?? H)
+  const cap = (q: RailPost, dy = 0): FieldItem => ({ ...foot(q, (q.h ?? H) + dy), in: q.capIn ?? q.in })
   if (kind === 'vinyl' || kind === 'cedar') {
     const c = w / 2 + 0.014, pyramid = lathe([[0, 0.052], [c * 1.414, 0.024], [c * 1.414, 0.004], [(c - 0.008) * 1.414, 0], [0, 0]], 4, 0.3); pyramid.rotateY(Math.PI / 4)
-    one(merge([at(metricUV(pyramid), 0, 0.022, 0), at(box(w - 0.006, 0.03, w - 0.006, { bevel: 0 }), 0, 0.008, 0)]), look.post, posts.map(cap))
-    if (look.lamp) { const l = stage.field(box(w + 0.002, 0.014, w + 0.002, { bevel: 0.002 }), look.lamp, posts.map((q) => foot(q, (q.h ?? H) + 0.012)), { from: drop, castShadow: false }); l.name = 'caplight' }
-  } else one(box(w + (wood ? 0.02 : 0.006), wood ? 0.03 : 0.008, w + (wood ? 0.02 : 0.006), { bevel: 0.003 }), look.post, posts.map(cap))
+    one(merge([at(metricUV(pyramid), 0, 0.022, 0), at(box(w - 0.006, 0.03, w - 0.006, { bevel: 0 }), 0, 0.008, 0)]), look.post, posts.map((q) => cap(q)))
+    if (look.lamp) { const l = stage.field(box(w + 0.002, 0.014, w + 0.002, { bevel: 0.002 }), look.lamp, posts.map((q) => cap(q, 0.012)), { from: drop, castShadow: false }); l.name = 'caplight' }
+  } else one(box(w + (wood ? 0.02 : 0.006), wood ? 0.03 : 0.008, w + (wood ? 0.02 : 0.006), { bevel: 0.003 }), look.post, posts.map((q) => cap(q)))
   if (kind === 'vinyl') one(merge([at(box(w + 0.034, 0.03, w + 0.034, { bevel: 0.006 }), 0, 0.015, 0), at(box(w + 0.018, 0.024, w + 0.018, { bevel: 0.006 }), 0, 0.04, 0)]), look.post, posts.map((q) => foot(q)))
   if (kind === 'cable') one(box(0.12, 0.012, 0.12, { bevel: 0.002 }), look.post, posts.map((q) => foot(q, 0.006)))
   // rails are unit lengths stretched between post centres

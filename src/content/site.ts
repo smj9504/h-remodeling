@@ -58,8 +58,8 @@ export const CHAPTERS: Chapter[] = [
     phases: {
       before: { label: 'Before', text: 'Orange oak, a low soffit, and a wall between the cook and everyone else.' },
       design: { label: 'Design', text: 'Cabinets, island and walkways drawn to size in your own kitchen.' },
-      demolition: { label: 'Demolition', text: 'Cabinets, soffit and floor come out. The wall opens up once the structure is taken care of.' },
-      construction: { label: 'Construction', text: 'New wiring and plumbing, drywall and floor. Then cabinets, stone and tile.' },
+      demolition: { label: 'Demolition', text: 'Cabinets and floor come out and the walls are opened, so old pipes and wiring can be seen and dealt with. The wall comes down once the ceiling is held up.' },
+      construction: { label: 'Construction', text: 'New drains, water lines and wiring first. Then drywall, paint and floor, cabinets, stone, and tile last.' },
       finished: { label: 'Finished', text: 'White shaker, warm wood, quartz and gold, with an island everyone ends up at.' },
     },
     styles: [
@@ -76,8 +76,8 @@ export const CHAPTERS: Chapter[] = [
     phases: {
       before: { label: 'Before', text: 'A corner tub nobody fills, a tight shower stall and a row of globe lights.' },
       design: { label: 'Design', text: 'Shower, tub and vanity placed to the inch, with the drains in mind.' },
-      demolition: { label: 'Demolition', text: 'Tile, tub and vanity come out, down to the studs and joists.' },
-      construction: { label: 'Construction', text: 'New plumbing, waterproofing on every wet wall, then large tile set one piece at a time.' },
+      demolition: { label: 'Demolition', text: 'Tile, tub and vanity come out, down to the studs, joists and old pipes.' },
+      construction: { label: 'Construction', text: 'New drains and water lines, waterproofing on every wet wall, then large tile set and leveled one piece at a time.' },
       finished: { label: 'Finished', text: 'A walk-in shower, a lit niche and a freestanding tub under the window.' },
     },
     styles: [

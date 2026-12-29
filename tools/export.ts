@@ -58,14 +58,14 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
   engine.scene.updateMatrixWorld(true)
   for (const q of engine.rooms.values()) if (q.stage.group.visible) for (const f of (q.stage.group.userData.scatter ?? []) as { kind: string; items: { p: V3; r: V3; s: V3; color: THREE.Color }[] }[]) for (const i of f.items) plant(f.kind, new THREE.Matrix4().compose(new THREE.Vector3(...i.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...i.r)), new THREE.Vector3(...i.s)).premultiply(q.stage.group.matrixWorld), i.color)
   engine.scene.traverseVisible((o) => {
-    const mesh = o as THREE.InstancedMesh; if (!mesh.isMesh || o.name === 'sky' || o.userData.overlay || !mesh.geometry.attributes.normal) return
+    const mesh = o as THREE.InstancedMesh; if (!mesh.isMesh || o.name === 'sky' || (o.userData.overlay && !o.userData.wash) || !mesh.geometry.attributes.normal) return
     // A mesh with several finishes is exported finish by finish
     if (Array.isArray(mesh.material) && mesh.geometry.groups.length) for (const q of mesh.geometry.groups) one(mesh, mesh.material[q.materialIndex ?? 0], portion(mesh.geometry, q.start, q.count))
     else one(mesh, Array.isArray(mesh.material) ? mesh.material[0] : mesh.material, mesh.geometry)
   })
   function one(mesh: THREE.InstancedMesh, any: THREE.Material, geo: THREE.BufferGeometry) {
     const o = mesh as THREE.Object3D, mat = any as THREE.MeshPhysicalMaterial, shadowOnly = !!o.userData.shadowOnly
-    if (!shadowOnly && !(mat as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial) return
+    if (!shadowOnly && !o.userData.wash && !(mat as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial) return
     if (mesh.userData.scatter && mesh.isInstancedMesh) {
       const I = new THREE.Matrix4(), c = new THREE.Color(), uv = mesh.userData.uvShift as Float32Array
       for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, I); if (Math.abs(I.determinant()) < 1e-12) continue; if (mesh.instanceColor) mesh.getColorAt(i, c); plant(mesh.userData.scatter, I.premultiply(mesh.matrixWorld), c, uv[i * 2 + 1] > 0.25) }

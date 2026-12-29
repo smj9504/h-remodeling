@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { at, box, extrude, merge, metricUV, molding, plane, wall, type V3 } from './geo'
+import { at, box, cyl, extrude, merge, metricUV, molding, plane, wall, type V3 } from './geo'
 import { stagger, type FieldItem, type Stage } from '../engine/stage'
 import type { LitMaterial } from '../engine/materials'
+import { mud } from './install'
 
 /**
  * Room envelope. Every wall, floor and ceiling skin is a ONE-SIDED panel facing into the room, so from
@@ -105,20 +106,23 @@ export function batts(stage: Stage, frame: { g: THREE.Group; w: number; h: numbe
   return cover(stage, stage.field(box(sp - 0.042, h - 0.12, 0.07, { bevel: 0.018, grain: 'y' }), o.material ?? stage.mats.surface('fiberglass'), items, { from: [0, 0, 0.6], uvJitter: [0.8, 0.8] }, g), o.coveredAt)
 }
 
-/** Drywall sheets hung one by one, then taped (raw look), as separate 4x8 pieces cut around openings. */
+/**
+ * Drywall the way it is hung on walls: long boards lying down, upper row first, joints staggered, a screw every foot along
+ * each stud. Bare gypsum board then gets three coats of mud over seams and screws (a custom `material` is left as it is).
+ */
 export function drywallSheets(stage: Stage, frame: { g: THREE.Group; w: number; h: number }, o: { openings?: Opening[]; in: Win; out?: Win; material?: LitMaterial; coveredAt?: number }) {
-  const { w, h, g } = frame, sheet = 1.2192, cols = Math.ceil(w / sheet)
-  const m = o.material ?? stage.mats.surface('drywallRaw')
-  for (let i = 0; i < cols; i++) {
-    const a = i * sheet, b = Math.min(w, a + sheet) - 0.002
-    const ops = (o.openings ?? []).map((q) => [Math.max(0, q[0] - a), q[1], Math.min(b - a, q[2] - a), q[3]] as Opening).filter((q) => q[2] - q[0] > 0.01)
-    if (ops.some((q) => q[0] <= 0.001 && q[2] >= b - a - 0.001 && q[1] < 0.01 && q[3] >= h - 0.01)) continue
-    const geo = wallWithEdges(b - a, h - 0.01, T.drywall, ops)
-    const mesh = stage.mesh(geo, m, [a, 0.005, -T.drywall / 2 - 0.0008])
-    const tw = stagger(i, cols, o.in[0], o.in[1], 0.45)
-    stage.add(mesh, { in: tw, out: o.out && stagger(i, cols, o.out[0], o.out[1], 0.45), from: [0, 0.15, 1.1], fromRot: [0.12, 0, 0], to: [0, -0.8, 0.9], toRot: [0.7, 0, 0.1] }, g)
-    cover(stage, mesh, o.coveredAt)
-  }
+  const { w, h, g } = frame, half = h / 2, L = w > 4.4 ? 3.6576 : 2.4384, ops = o.openings ?? [], m = o.material ?? stage.mats.surface('drywall', { color: '#cbc8bf' }), [a, b] = o.in, end = o.material ? b : a + (b - a) * 0.45
+  const boards: [number, number, number, number][] = [], butts: [number, number, number][] = [], screws: [number, number][] = []
+  for (const [row, y0, y1] of [[0, half, h - 0.004], [1, 0.012, half - 0.0025]] as const) { let x = 0, first = row ? L / 2 : L; while (x < w - 0.01) { let x1 = Math.min(w, x + first); if (w - x1 < 0.35) x1 = w; boards.push([x, y0, x1, y1]); if (x1 < w) butts.push([x1, y0, y1]); x = x1; first = L } }
+  const from = boards.map((_, i) => a + (end - a) * (i / boards.length)), until = o.out ? o.out[0] : o.coveredAt ?? 9
+  boards.forEach(([x0, y0, x1, y1], i) => {
+    const bw = x1 - x0 - 0.0025, cut = ops.map((q) => [Math.max(0, q[0] - x0), Math.max(0, q[1] - y0), Math.min(bw, q[2] - x0), Math.min(y1 - y0, q[3] - y0)] as Opening).filter((q) => q[2] - q[0] > 0.01 && q[3] - q[1] > 0.01)
+    const mesh = stage.mesh(wallWithEdges(bw, y1 - y0, T.drywall, cut), m, [x0 + 0.0012, y0, -T.drywall / 2 - 0.0008]); g.add(mesh); stage.show(mesh, from[i], until)
+  })
+  const when: Win[] = []
+  for (let x = T.studW / 2; x < w; x += 0.4064) for (let i = 0; i < 2 * Math.round(half / 0.3); i++) { const y = 0.05 + (i * (h - 0.1)) / (2 * Math.round(half / 0.3) - 1), k = boards.findIndex((q) => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]); if (k < 0 || ops.some((q) => x > q[0] - 0.03 && x < q[2] + 0.03 && y > q[1] - 0.03 && y < q[3] + 0.03)) continue; screws.push([x, y]); when.push([from[k], from[k]]) }
+  stage.field(cyl(0.0042, 0.0042, 0.0009, 10, 'z'), stage.mats.plain({ color: '#2d2c2b', rough: 0.6, metal: 0.4 }), screws.map(([x, y], i) => ({ p: [x, y, -0.0008] as V3, in: when[i], out: [until, until] as Win })), { castShadow: false }, g)
+  if (!o.material) mud(stage, frame, { openings: ops, rows: [half], butts, screws, coats: [a + (b - a) * 0.6, a + (b - a) * 0.76, a + (b - a) * 0.92], until })
 }
 /** wall() cannot notch an opening that reaches the sheet edge, so build the sheet from strips in that case. */
 function wallWithEdges(w: number, h: number, t: number, ops: Opening[]) {
