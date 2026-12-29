@@ -1,6 +1,6 @@
 /**
  * Render a scroll strip the slow, real way: moments of the 3D scene go to a path tracer, so light, glass and shadows behave as in a photograph.
- *   node tools/film.mjs kitchen [--set wide|tall] [--n 127] [--spp 5] [--work .assets/film] [--out public/frames]
+ *   node tools/film.mjs kitchen [--set wide|tall] [--n 127] [--spp 5] [--quality 80] [--work .assets/film] [--out public/frames]
  *   strips: exterior | basement | kitchen | bathroom | decking | exterior-basement | basement-kitchen | ...
  *   --only 0,20,63   just look at these moments (they land in <work>, nothing is planned or filled)
  * 1. plan: quick live pictures tell which moments have to be rendered, and which can be laid out exactly from their neighbours
@@ -76,7 +76,8 @@ async function main() {
     log(`${n - have.length} moments filled in`)
   }
   await writeFile(from + '/fade.json', JSON.stringify(Object.fromEntries(real.filter(alone).map((i) => [id(i), alone(i).k]))))
-  await run(py, ['tools/film.py', from, `${a.out ?? 'public/frames'}/${set}/${strip}`, ...(a.quality ? ['--quality', a.quality] : [])]).done
+  // Leaves and grass make big files and hide what compression does to them
+  await run(py, ['tools/film.py', from, `${a.out ?? 'public/frames'}/${set}/${strip}`, '--quality', a.quality ?? (move || ['exterior', 'decking'].includes(strip) ? 64 : 80)]).done
   if (!only.length) { await rm(all, { recursive: true, force: true }); await run(py, ['tools/moves.py', `${a.out ?? 'public/frames'}/${set}/${strip}`]).done }
   log('done')
 }
