@@ -22,7 +22,7 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
     const h = t && (props.get(t).__webglTexture as WebGLTexture | undefined); if (!t || !h) return -1
     let i = texIndex.get(h); if (i !== undefined) return i
     const img = t.image as { width: number; height: number }, w = img.width, hh = img.height, px = new Uint8Array(w * hh * 4), fb = gl.createFramebuffer()
-    engine.renderer.setRenderTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, h, 0); gl.readPixels(0, 0, w, hh, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); engine.renderer.resetState()
+    engine.renderer.setRenderTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, h, 0); gl.readPixels(0, 0, w, hh, gl.RGBA, gl.UNSIGNED_BYTE, px); if (!px[3]) console.warn(`texture ${w}x${hh} came back empty: status ${gl.checkFramebufferStatus(gl.FRAMEBUFFER)}, error ${gl.getError()}, alive ${gl.isTexture(h)}`); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); engine.renderer.resetState()
     i = textures.length; textures.push({ ...put(px), w, h: hh }); texIndex.set(h, i); return i
   }
   const material = (m: THREE.MeshPhysicalMaterial): number => {

@@ -33,6 +33,7 @@ export class TextureBaker {
     this.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   }
 
+  private readonly probe = new Uint8Array(4)
   /** `user` is whoever keeps the maps alive; see release(). */
   get(name: RecipeName, o: SurfaceOverrides = {}, user: object = this): SurfaceMaps {
     const key = name + JSON.stringify(o)
@@ -74,6 +75,9 @@ export class TextureBaker {
       void main(){ vec4 d=texture(a,vUvT); float s=0.; for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) s+=texture(a,vUvT+vec2(x,y)*2.5*px).x; float ao=clamp(1.-max(0.,s/25.-d.x)*cav,.35,1.); o=vec4(ao,d.y,d.z,1.); }`,
       { a: { value: raw.textures[1] }, px: { value: new THREE.Vector2(1 / w, 1 / h) }, cav: { value: Math.min(2.2, r.relief * 900) } })
     raw.dispose()
+    // Wait for the picture to exist. With dozens of large textures queued up at once, a slow device silently drops the last ones and those materials turn black.
+    this.renderer.readRenderTargetPixels(orm, 0, 0, 1, 1, this.probe)
+    if (!this.probe[3]) console.warn('A surface texture came back empty')
     return { map: map.texture, normalMap: nrm.texture, orm: orm.texture, size: r.size }
   }
 
