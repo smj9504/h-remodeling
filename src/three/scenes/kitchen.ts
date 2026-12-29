@@ -560,7 +560,7 @@ function cabinets(k: Kit) {
   const riser = 0.11
   const fill = merge([at(box(0.03, 2.63, 0.65), 0.605, 1.315, 0.325), at(box(0.03, 2.63, 0.65), 1.585, 1.315, 0.325), at(box(0.03, 2.63, 0.62), 0.015, 1.315, 0.31), at(box(1.6, riser, 0.66), 0.8, H - riser / 2, 0.33), at(box(RANGE - 2.028, riser, D + 0.02), (1.6 + RANGE - 0.428) / 2, H - riser / 2, D / 2 + 0.01), at(box(5.2 - RANGE - 0.428, riser, D + 0.02), (5.2 + RANGE + 0.428) / 2, H - riser / 2, D / 2 + 0.01)])
   k.put(k.mesh(fill, k.paint), { in: [0.734, 0.736] }, w.g)
-  k.put(k.mesh(merge([at(box(1.0, riser, D + 0.02), 0.86, H - riser / 2, D / 2 + 0.01), at(box(0.02, 0.48, BASE_D + 0.02), 3.93, 0.62, (BASE_D + 0.02) / 2), at(box(0.02, 0.8, BASE_D + 0.02), 3.93, 0.48, (BASE_D + 0.02) / 2)]), k.paint), { in: [0.737, 0.739] }, n.g)
+  k.put(k.mesh(merge([at(box(1.0, riser, D + 0.02), 0.86, H - riser / 2, D / 2 + 0.01), at(box(0.02, 0.8, BASE_D + 0.02), 3.93, 0.48, (BASE_D + 0.02) / 2)]), k.paint), { in: [0.737, 0.739] }, n.g)
 
   // hood
   const hw = 1.16, hd = 0.5, band = look.hood === 'plaster' ? k.oak : k.paint
