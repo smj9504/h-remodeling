@@ -43,12 +43,12 @@ export const CHAPTERS: Chapter[] = [
     phases: {
       before: { label: 'Unfinished', text: 'Bare slab, open joists, pipes and a few bulbs. Plenty of space that nobody uses.' },
       design: { label: 'Design', text: 'We lay the rooms out at full size on your floor, so you can walk the plan before anything is built.' },
-      demolition: { label: 'Clear and prep', text: 'Old insulation comes down, the slab is checked for moisture, and a vapor barrier goes in.' },
-      construction: { label: 'Construction', text: 'Framing, wiring, insulation and drywall. Then paint, floor, trim and built-ins.' },
+      demolition: { label: 'Clear and prep', text: 'Storage and old insulation go out, and the block walls are scrubbed and sealed. Then the slab is cut open so the bar and floor drains can go in below it.', steps: [[0, 'Storage cleared out'], [0.3214, 'Old insulation down'], [0.3452, 'Walls scrubbed and sealed'], [0.369, 'Slab cut for the drains'], [0.4008, 'Trench dug, old main found'], [0.4087, 'New drain pipe laid'], [0.4246, 'Gravel, steel and concrete']] },
+      construction: { label: 'Construction', text: 'Foam board and framing, then pipes and wiring while the walls are open. Then insulation, drywall and paint, floor, trim and built-ins.', steps: [[0, 'New concrete over the drains'], [0.4563, 'Foam board on the block'], [0.4802, 'Walls and ceiling framed'], [0.5198, 'Wiring and pipes'], [0.5595, 'Insulation'], [0.5754, 'Drywall'], [0.631, 'Joints taped and finished'], [0.6786, 'Paint'], [0.6944, 'Slab patched and checked'], [0.7103, 'Underlayment and floor'], [0.7659, 'Trim'], [0.7897, 'Fireplace and cabinets']] },
       finished: { label: 'Finished', text: 'A media wall, a bar and room for everyone, on a floor you already owned.' },
     },
     styles: [
-      { id: 'lounge', name: 'Family lounge', about: 'Media wall, warm wood, soft light', tier: 'best', layout: 'open' },
+      { id: 'lounge', name: 'Family lounge', about: 'Media wall, wet bar, warm wood', tier: 'best', layout: 'open', extras: { bar: 1 } },
       { id: 'bar', name: 'Bar and games', about: 'Wet bar, darker walls, brass', tier: 'best', layout: 'suite' },
       { id: 'gym', name: 'Home gym', about: 'Mirror wall, rubber floor, wood accents', tier: 'better', layout: 'open', apart: 'Mirrors, rubber floor and sauna are priced separately.' },
     ],
@@ -79,8 +79,8 @@ export const CHAPTERS: Chapter[] = [
     phases: {
       before: { label: 'Before', text: 'A corner tub nobody fills, a tight shower stall and a row of globe lights.' },
       design: { label: 'Design', text: 'Shower, tub and vanity placed to the inch, with the drains in mind.' },
-      demolition: { label: 'Demolition', text: 'Tile, tub and vanity come out, down to the studs, joists and old pipes.' },
-      construction: { label: 'Construction', text: 'New drains and water lines, waterproofing on every wet wall, then large tile set and leveled one piece at a time.' },
+      demolition: { label: 'Demolition', text: 'Tile, tub and vanity come out, down to the studs, joists and old pipes. Water damage is easy to miss until the walls are open, so everything rotten goes too.', steps: [[0, 'Vanity, toilet and mirrors out'], [0.3373, 'Shower and tub tile off'], [0.3532, 'Old tub out, walls opened'], [0.3929, 'Rotten subfloor cut out'], [0.4087, 'Down to studs and joists']] },
+      construction: { label: 'Construction', text: 'New drains and water lines, waterproofing on every wet wall, then large tile set and leveled one piece at a time.', steps: [[0, 'Old drains cut out'], [0.4563, 'Joists repaired, new drains'], [0.4643, 'Hot and cold water lines'], [0.4722, 'New subfloor over the pipes'], [0.4881, 'Shower, niche and bench framed'], [0.5119, 'Valves and wiring'], [0.5357, 'Insulation'], [0.5437, 'Cement board'], [0.5754, 'Sloped pan, then waterproofing'], [0.623, 'Large tile, set to a laser line'], [0.6944, 'Floor tile'], [0.75, 'Grout'], [0.7738, 'Tub, wood slats and vanity'], [0.8135, 'Gold fixtures and glass']] },
       finished: { label: 'Finished', text: 'A walk-in shower, a lit niche and a freestanding tub under the window.' },
     },
     styles: [
@@ -97,8 +97,8 @@ export const CHAPTERS: Chapter[] = [
     phases: {
       before: { label: 'Before', text: 'Gray, cupped boards, loose balusters, and posts that lean.' },
       design: { label: 'Design', text: 'Size, stairs and railing drawn in place, one story up, before we order a board.' },
-      demolition: { label: 'Demolition', text: 'The old deck comes apart board by board and leaves the yard.' },
-      construction: { label: 'Construction', text: 'Footings, posts, beam and joists. Then boards, stairs and railing.' },
+      demolition: { label: 'Demolition', text: 'The old deck comes apart board by board and leaves the yard. Then we look at the wall it was fastened to, because that is where the rot hides.', steps: [[0, 'Railing and stairs off'], [0.3294, 'Old boards up'], [0.377, 'Joists and posts down'], [0.4087, 'Ledger off, rot behind it']] },
+      construction: { label: 'Construction', text: 'The wall is repaired and flashed first. Then footings, posts, beam and joists, and after that the boards, stairs and railing.', steps: [[0, 'Wall repaired and flashed'], [0.4563, 'Layout, then footings dug'], [0.4722, 'New ledger, concrete poured'], [0.504, 'Posts and beam'], [0.5278, 'Joists on hangers'], [0.623, 'Joists taped'], [0.631, 'Deck boards'], [0.7183, 'Stairs'], [0.7579, 'Patio underneath'], [0.7738, 'Railing'], [0.8294, 'Lights']] },
       finished: { label: 'Finished', text: 'Room to cook, eat and sit out until the lights come on.' },
     },
     styles: [

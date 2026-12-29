@@ -92,18 +92,24 @@ function shard(seed: number, w: number, d: number, t: number, face: string, core
   for (const [a, c] of parts) { const k = new THREE.Color(c); for (let v = 0; v < a.length / 3; v++) { k.toArray(col, i); i += 3 } }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g.rotateX(-Math.PI / 2)
 }
-export type Rubble = 'drywall' | 'tile' | 'stud' | 'oak' | 'vinyl' | 'lath' | 'concrete' | 'slab' | 'deck' | 'fluff'
+export type Rubble = 'drywall' | 'tile' | 'stud' | 'oak' | 'vinyl' | 'lath' | 'concrete' | 'slab' | 'deck' | 'fluff' | 'mosaic'
 export interface HeapOptions {
   /** Half-lengths of the heap */
   r: V2; h?: number; n?: number; seed?: number; mix: Partial<Record<Rubble, number>>
   /** Colour of the painted side of the drywall and of the glazed side of the tiles */
   paint?: string; glaze?: string; crumbs?: number; dust?: boolean
+  /** Colour of the crumbs, if not that of plaster or concrete */
+  crumb?: string
 }
 /** Piece of broken floor slab, lying flat: old trowelled face on top, rough sides, soil stuck to the underside */
 function chunk(seed: number, w: number, d: number, t: number): Geo {
-  const r = rng(seed), n = 16, k = 4 + Math.floor(r() * 3), off = r() * 6, R = Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283, c = (6.283 / k) * 0.5, q = Math.cos(c) / Math.cos((((a + off) % (2 * c)) + 2 * c) % (2 * c) - c); return 0.5 * q * (0.92 + 0.16 * r()) }), rows = [[1, 0.5], [1.015, 0.44], [1.07, 0.2], [1.04, -0.12], [1.1, -0.34], [0.96, -0.5]]
-  const at0 = rows.map(([q, y], j) => R.map((v, i): V3 => { const a = (i / n) * 6.283, e = j < 1 ? q : q + (r() - 0.5) * 0.09; return [Math.cos(a) * v * w * e, y * t + (j && j < 5 ? (r() - 0.5) * 0.012 : 0), Math.sin(a) * v * d * e] })), pos: number[] = [], col: number[] = [], tri = (c: string, ...p: V3[]) => { const q = new THREE.Color(c); for (const v of p) { pos.push(...v); col.push(q.r, q.g, q.b) } }
-  for (let i = 0; i < n; i++) { const m = (i + 1) % n; tri('#cfc7b8', [0, t / 2, 0], at0[0][m], at0[0][i]); tri('#b59c7c', [0, -t / 2, 0], at0[5][i], at0[5][m]); for (let j = 0; j < 5; j++) { const c = j > 3 ? '#cdb898' : '#ffffff'; tri(c, at0[j][i], at0[j][m], at0[j + 1][m]); tri(c, at0[j][i], at0[j + 1][m], at0[j + 1][i]) } }
+  // four to six straight breaks, with small notches where the hammer bit in; the sides stand almost upright and show the stones in the concrete
+  const r = rng(seed), k = 4 + Math.floor(r() * 3), off = r() * 6.283, step = 6.283 / k, corner = Array.from({ length: k }, (_, i): V2 => { const a = off + (i + (r() - 0.5) * 0.55) * step, q = 0.42 + 0.14 * r(); return [Math.cos(a) * q * w, Math.sin(a) * q * d] }), cuts = 7, edge: V2[] = []
+  corner.forEach((c, i) => { const e = corner[(i + 1) % k], l = Math.hypot(e[0] - c[0], e[1] - c[1]); for (let j = 0; j < cuts; j++) { const u = (j + (j ? (r() - 0.5) * 0.7 : 0)) / cuts, b = j ? (r() - 0.55) * 0.022 : 0; edge.push([c[0] + (e[0] - c[0]) * u + ((e[1] - c[1]) / l) * b, c[1] + (e[1] - c[1]) * u - ((e[0] - c[0]) / l) * b]) } })
+  const n = edge.length, rows = [0.5, 0.42, 0.22, 0.02, -0.18, -0.36, -0.5], last = rows.length - 1
+  const ring = rows.map((y, j) => edge.map(([x, z]): V3 => { const l = Math.hypot(x, z) || 1, b = j < 1 ? -0.003 : (r() - 0.62) * 0.016 - (j === last ? 0.012 : 0); return [x + (x / l) * b, y * t + (j && j < last ? (r() - 0.5) * 0.013 : 0), z + (z / l) * b] })), pos: number[] = [], col: number[] = [], tri = (c: string, ...p: V3[]) => { const q = new THREE.Color(c); for (const v of p) { pos.push(...v); col.push(q.r, q.g, q.b) } }
+  const stone = ['#c9c4ba', '#bdb7ab', '#d6d1c6', '#a7a096', '#c4b8a4', '#8f8b85']
+  for (let i = 0; i < n; i++) { const m = (i + 1) % n; tri('#e9e6df', [0, t / 2, 0], ring[0][m], ring[0][i]); tri('#a58e72', [0, -t / 2, 0], ring[last][i], ring[last][m]); for (let j = 0; j < last; j++) for (const q of [[ring[j][i], ring[j][m], ring[j + 1][m]], [ring[j][i], ring[j + 1][m], ring[j + 1][i]]] as V3[][]) tri(j > last - 2 && r() < 0.6 ? '#b29c80' : stone[Math.floor(r() * 6)], ...q) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return metricUV(g)
 }
 /** A heap of demolition waste: every piece comes to rest on the ones below it, small bits and dust spread around. */
@@ -121,6 +127,7 @@ export function heap(s: Stage, o: HeapOptions): THREE.Group {
     slab: { geo: (i) => chunk(i * 9 + 5, 0.4, 0.33, 0.095), m: s.mats.surface('concrete', { vertexColors: true, scale: 0.35 }), v: 5, size: [0.35, 1.2], long: 0.34, t: 0.095 },
     deck: { geo: (i) => splinter(0.8 + 0.3 * i, 0.032, 0.14, i + 9), m: s.mats.surface('deckWeathered'), v: 3, size: [0.7, 1.3], long: 0.9, t: 0.032 },
     fluff: { geo: (i) => rock(i + 31, 0.2, 0.5), m: s.mats.surface('fiberglass', { color: '#e3a7a5' }), v: 3, size: [0.35, 1.1], t: 0.06 },
+    mosaic: { geo: (i) => clump(i, glaze), m: s.mats.surface('plaster', { vertexColors: true, rough: 0.5 }), v: 8, size: [0.97, 1], long: 0.12, t: 0.012 },
   }
   const kinds = Object.entries(o.mix) as [Rubble, number][], sum = kinds.reduce((q, [, w]) => q + w, 0), bins = new Map<string, { k: Rubble; v: number; items: FieldItem[] }>(), n = o.n ?? 160, tint = ['#ffffff', '#f2eee6', '#e4ded2', '#fbf8f2', '#d9d2c4']
   for (let i = 0; i < n; i++) {
@@ -136,7 +143,7 @@ export function heap(s: Stage, o: HeapOptions): THREE.Group {
   bins.forEach(({ k, v, items }) => s.field(KIND[k].geo(v), KIND[k].m, items, { uvJitter: [1.3, 0.5] }, G))
   // crumbs, thickest near the heap, and the dust they came out of
   const bits: FieldItem[] = Array.from({ length: o.crumbs ?? 420 }, () => { const x = gauss() * rx * 1.7, z = gauss() * rz * 1.7, q = 0.004 + 0.016 * r() ** 3; return { p: [x, look(x, z) + q * 0.4, z] as V3, r: [r() * 6, r() * 6, r() * 6] as V3, s: [q, q * 0.6, q * 0.9] as V3, color: tint[Math.floor(r() * 5)] } })
-  s.field(metricUV(new THREE.DodecahedronGeometry(1, 0)), s.mats.surface(o.mix.concrete && !o.mix.drywall ? 'concrete' : 'plaster', { color: o.mix.concrete && !o.mix.drywall ? '#b9b5ac' : '#e8e4db' }), bits, {}, G)
+  s.field(metricUV(new THREE.DodecahedronGeometry(1, 0)), s.mats.surface(o.mix.concrete && !o.mix.drywall ? 'concrete' : 'plaster', { color: o.crumb ?? (o.mix.concrete && !o.mix.drywall ? '#b9b5ac' : '#e8e4db') }), bits, {}, G)
   if (o.dust !== false) G.add(dust(s, rx * 3.6, rz * 3.6, { seed: (o.seed ?? 1) + 5, color: o.mix.concrete && !o.mix.drywall ? '#a39f96' : undefined }))
   return G
 }
@@ -299,4 +306,25 @@ export function carcass(s: Stage, w: number, h: number, d: number, m: LitMateria
 export function brokenTop(s: Stage, l: number, d: number, face: LitMaterial, seed = 1): THREE.Group {
   const r = rng(seed * 7), o: V2[] = [], n = 7; for (let i = 0; i <= n; i++) o.push([l / 2 + (r() - 0.5) * 0.09, -d / 2 + (d * i) / n]); for (let i = n; i >= 0; i--) o.push([-l / 2 + (r() - 0.5) * 0.09, -d / 2 + (d * i) / n])
   const g = new THREE.Group(); g.add(s.mesh(metricUV(extrude(o, 0.034, { bevel: 0 }).rotateX(-Math.PI / 2)), s.mats.surface('osb', { color: '#c9b28a', scale: 0.25 })), s.mesh(metricUV(at(extrude(o.map(([x, z]): V2 => [x * 0.985, z]), 0.0016, { bevel: 0 }).rotateX(-Math.PI / 2), 0, 0.018, 0)), face)); return g
+}
+/** 2 in. mosaic as it comes off a floor: single squares (0 to 2), or a few still held together by the mortar behind them, some snapped */
+function clump(seed: number, glaze: string): Geo {
+  const r = rng(seed * 23 + 5), [nx, ny] = [[1, 1], [1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [4, 2], [4, 3]][seed % 8], u = 0.0508, g: Geo[] = [], tone: [number, string, string][] = []
+  const put = (q: Geo, top: string, side: string) => { const f = q.index ? q.toNonIndexed() : q; g.push(f); tone.push([f.attributes.position.count, top, side]) }, clay = ['#e4dacb', '#d9cdbb', '#ece4d8']
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const edge = (i === 0 || i === nx - 1) && (j === 0 || j === ny - 1), x = (i - (nx - 1) / 2) * u, z = (j - (ny - 1) / 2) * u; if (edge && nx * ny > 3 && r() < 0.45) continue
+    const a = u * (0.49 + 0.05 * r()), b = u * (0.49 + 0.05 * r()), bed: V2[] = [[-a, -b * 0.8], [-a * 0.7, -b], [a * 0.8, -b], [a, -b * 0.6], [a, b * 0.75], [a * 0.6, b], [-a * 0.75, b], [-a, b * 0.7]]; put(at(extrude(bed, 0.0045, { bevel: 0 }).rotateX(-Math.PI / 2), x, -0.0045, z), '#aba597', '#b9b3a6')
+    const h = 0.0242, cut = (edge || nx * ny < 3) && r() < 0.35 ? -h + 2 * h * (0.3 + 0.5 * r()) : h, piece: V2[] = [[-h, -h], [h, -h], [h, cut], [cut < h ? -h + (cut + h) * r() : -h, h], [-h, h]]
+    put(at(extrude(piece, 0.007, { bevel: 0 }).rotateX(-Math.PI / 2), x, 0.0012, z), glaze, clay[Math.floor(r() * 3)])
+  }
+  const m = merge(g), nor = m.attributes.normal, col = new Float32Array(m.attributes.position.count * 3); let v = 0; for (const [n, top, side] of tone) { const a = new THREE.Color(top), b = new THREE.Color(side); for (let i = 0; i < n; i++, v++) (nor.getY(v) > 0.7 ? a : b).toArray(col, v * 3) }
+  m.setAttribute('color', new THREE.BufferAttribute(col, 3)); return m
+}
+/** What shows at the top of a full waste can: broken board resting on the rim and snapped studs that stand inside it. For a `wasteCan` made with `full` off. `studs`: the directions they lean in. */
+export function canLoad(s: Stage, o: { seed?: number; paint?: string; studs?: number[] } = {}): THREE.Group {
+  const G = new THREE.Group(), r = rng((o.seed ?? 4) * 41), layer = (n: number, y: number, seed: number, mix: HeapOptions['mix'], w: number, h: number) => { const q = heap(s, { r: [w, w], h, n, seed, paint: o.paint, mix, crumbs: 0, dust: false }); q.position.y = y; G.add(q) }
+  G.add(s.mesh(cyl(0.285, 0.285, 0.01, 36), s.mats.surface('plaster', { color: '#6f6a61' }), [0, 0.66, 0])); layer(70, 0.665, (o.seed ?? 4) + 9, { mosaic: 1 }, 0.08, 0.05); layer(46, 0.782, o.seed ?? 4, { drywall: 1 }, 0.12, 0.13)
+  // snapped where the grain gave way: fine teeth and one long splinter
+  const snapped = (l: number, w: number): Geo => { const n = 17, long = 3 + Math.floor(r() * 11), tilt = (r() - 0.5) * 0.09, e: V2[] = Array.from({ length: n + 1 }, (_, i) => [l / 2 - 0.05 + tilt * (i / n - 0.5) + 0.022 * r() ** 2 + 0.07 * Math.exp(-((i - long) ** 2) / 1.6) + 0.03 * Math.exp(-((i - long - 5) ** 2) / 3), -w / 2 + (w * i) / n]); return metricUV(extrude([[-l / 2, -w / 2], ...e, [-l / 2, w / 2]], 0.038, { bevel: 0 }).rotateX(-Math.PI / 2), 'x', [r(), r() * 0.4]) }
+  ;(o.studs ?? [0.3, -0.8, 1.1]).forEach((a) => { const l = 0.7 + 0.3 * r(), q = 0.46 + 0.14 * r(), g = new THREE.Group(), m = s.mesh(snapped(l, 0.089), s.mats.surface('pineOld')); g.rotation.y = -a; m.rotation.z = Math.PI / 2 - q; m.position.set(0.264 + (l / 2 - 0.5) * Math.sin(q), 0.79 + (l / 2 - 0.5) * Math.cos(q), 0); g.add(m); G.add(g) }); return G
 }

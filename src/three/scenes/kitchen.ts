@@ -373,7 +373,7 @@ function tearOut(k: Kit) {
   show(demo.carcass(stage, 0.6, 0.76, 0.32, m.surface('oakBuilder', { rough: 1 })), [1.35, 0, 0.62], 0.5, 0.33, 0.367)
   // tools and what carries it all out
   show(job.ladder(stage), [-2.05, 0, 0.35], 1.1, 0.33, 0.3985); show(demo.pryBar(stage), [0.35, 0.012, -1.72], [Math.PI / 2, 0, 0.7], 0.334, 0.424)
-  show(demo.sledge(stage), [-0.02, 0.03, -2.42], [-0.13, 0.4, 0], 0.3595, 0.424); show(demo.shovel(stage), [-0.32, 0.02, -0.5], [0.45, 0.8, -0.95], 0.3715, 0.4245); show(demo.shovel(stage), [1.18, 0.0, -2.42], [-0.12, 0, 0.04], 0.4245, SWEPT)
+  show(demo.sledge(stage), [-0.02, 0.03, -2.42], [-0.13, 0.4, 0], 0.3595, 0.424); show(demo.shovel(stage), [0.79, 0.03, -1.36], [-0.515, 0, -0.152], 0.3715, 0.4245) /* leans on the rim of the can */; show(demo.shovel(stage), [1.18, 0.0, -2.42], [-0.12, 0, 0.04], 0.4245, SWEPT)
   show(demo.wasteCan(stage, '#6d7274', true, 4), [1.02, 0, -2.1], 0.5, 0.3635, 0.4305); show(demo.wasteCan(stage, '#7a4a32', true, 6), [-0.05, 0, 0.35], 1.2, 0.379, 0.4385)
   show(demo.wheelbarrow(stage, demo.heap(stage, { r: [0.3, 0.38], h: 0.3, n: 110, seed: 18, crumbs: 60, dust: false, mix: { drywall: 6, stud: 0.6, lath: 1 } })), [1.55, 0, -0.55], 2.5, 0.3865, SWEPT)
   show(demo.recipSaw(stage), [1.3, 0.03, 0.55], [0, 2.4, 0], 0.411, 0.4305); for (const [i, x, z, a] of [[1, 2.5, 0.75, 0.394], [2, 2.05, 0.85, 0.4015], [3, 2.45, 0.2, 0.4085], [4, 2.6, -0.45, 0.4245], [5, 2.12, 0.35, 0.4305], [6, 1.6, 0.95, 0.4305]]) show(demo.bag(stage, i, 0.92 + 0.06 * (i % 3)), [x, 0, z], i * 1.9, a, SWEPT)

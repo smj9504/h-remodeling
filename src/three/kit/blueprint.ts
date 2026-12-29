@@ -12,6 +12,8 @@ export interface BlueprintOptions {
   dims?: { a: V3; b: V3; text: string; at?: V3 }[]
   /** Labels without a line of their own */
   tags?: { at: V3; text: string }[]
+  /** Other times for the fade at the end */
+  fade?: [number, number]
   thickness?: number
   color?: string
 }
@@ -21,7 +23,7 @@ export interface BlueprintOptions {
  * Lines are instanced emissive bars that grow from their midpoints.
  */
 export function blueprint(stage: Stage, o: BlueprintOptions) {
-  const [a, d] = o.window, len = d - a, drawIn: [number, number] = [a, a + len * 0.6], fade: [number, number] = [a + len * 0.82, d]
+  const [a, d] = o.window, len = d - a, drawIn: [number, number] = [a, a + len * 0.6], fade: [number, number] = o.fade ?? [a + len * 0.82, d]
   const t = o.thickness ?? 0.006, items: FieldItem[] = [], color = o.color ?? '#6fb6ff'
   const line = (p: V3, q: V3, k: number, s = 1) => {
     const v = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), L = v.length(); if (L < 1e-3) return

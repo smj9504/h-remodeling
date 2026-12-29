@@ -2,15 +2,21 @@ import type { Recipe } from '../engine/recipe-types'
 
 /** Surfaces used only by this scene. Same format as engine/recipes.ts. */
 export const basementRecipes = {
-  /** Forty-year-old slab: tide marks, efflorescence, oil, paint drips, hairline cracks */
+  /** Forty-year-old slab: tide marks, efflorescence, oil, paint drips, hairline cracks. k: how strong the marks and the open cracks are, and repair mortar pressed into the cracks */
   slabOld: { size: [4.2, 4.2], res: [2048, 2048], relief: 0.0016, cA: '#98938a', cB: '#757067', cC: '#474139', seed: 201, glsl: /* glsl */ `
 float c=fbm(warp(uv,ivec2(3,3),.12,S),ivec2(3,3),6,S+1); float f=fbm(uv,ivec2(80,80),4,S+7); float tr=fbm(warp(uv,ivec2(2,2),.35,S+80),ivec2(6,30),3,S+81);
-float w=fbm(warp(uv,ivec2(4,4),.18,S+4),ivec2(2,3),5,S+13); float wet=ss(.55,.60,w); float rim=ss(.525,.553,w)*(1.-ss(.556,.60,w)); float inner=ss(.62,.68,w)*(1.-ss(.69,.75,w));
-vec3 cw=worley(warp(uv,ivec2(8,8),.07,S+44),ivec2(2,2),S+45); float cr=(1.-ss(.0,.0042,cw.y-cw.x))*ss(.42,.55,fbm(uv,ivec2(2,2),3,S+46));
-float oil=ss(.66,.76,fbm(warp(uv,ivec2(9,9),.08,S+61),ivec2(6,6),4,S+62)); vec3 dr=worley(uv,ivec2(22,22),S+70); float drip=(1.-ss(.05,.09,dr.x*(.8+.5*f)))*step(.86,dr.z); float pit=ss(.79,.88,fbm(uv,ivec2(230,230),2,S+23));
+float w=fbm(warp(uv,ivec2(4,4),.18,S+4),ivec2(2,3),5,S+13); float wet=ss(.55,.60,w)*k.x; float rim=ss(.525,.553,w)*(1.-ss(.556,.60,w))*k.x; float inner=ss(.62,.68,w)*(1.-ss(.69,.75,w))*k.x;
+vec3 cw=worley(warp(uv,ivec2(8,8),.07,S+44),ivec2(2,2),S+45); float cm=ss(.42,.55,fbm(uv,ivec2(2,2),3,S+46)); float cr=(1.-ss(.0,.0042,cw.y-cw.x))*cm*k.y;
+float oil=ss(.66,.76,fbm(warp(uv,ivec2(9,9),.08,S+61),ivec2(6,6),4,S+62))*(.35+.65*k.x); vec3 dr=worley(uv,ivec2(22,22),S+70); float drip=(1.-ss(.05,.09,dr.x*(.8+.5*f)))*step(.86,dr.z); float pit=ss(.79,.88,fbm(uv,ivec2(230,230),2,S+23));
 col=mix(cB,cA,ss(.25,.75,c)); col*=.86+.28*f; col*=.94+.12*tr; col=mix(col,col*vec3(.70,.66,.60),wet); col=mix(col,cC*.75,rim*.5+inner*.22); col=mix(col,vec3(.52,.50,.46),rim*ss(.5,.8,f)*.55);
 col=mix(col,vec3(.055,.045,.035),oil*.55); col=mix(col,vec3(.62,.61,.57),drip*.75); col=mix(col,vec3(.05,.045,.04),cr*.8); col*=1.-.3*pit;
-h=.55+.2*(f-.5)-.3*pit-.6*cr+.12*tr+.1*drip; rough=.82+.1*f-.24*wet*(1.-oil)-.2*oil+.05*tr; metal=0.;` },
+float fx=fbm(uv,ivec2(34,34),4,S+90); float fill=(1.-ss(.004,.0135,cw.y-cw.x+.014*(fx-.5)))*cm*k.z; col=mix(col,vec3(.50,.493,.472)*(.9+.2*fx),fill*.88);
+h=.55+.2*(f-.5)-.3*pit*(1.-fill)-.6*cr+.12*tr+.1*drip+.12*fill; rough=.82+.1*f-.24*wet*(1.-oil)-.2*oil+.05*tr; metal=0.;`, k: [1, 1, 0, 0] },
+  /** Concrete just floated by hand: overlapping arcs of the trowel, fine grit, no cracks */
+  concreteNew: { size: [2.4, 2.4], res: [1024, 1024], relief: 0.0022, cA: '#a3a29d', cB: '#8f8e8a', seed: 235, glsl: /* glsl */ `
+float c=fbm(warp(uv,ivec2(4,4),.1,S),ivec2(4,4),5,S+1); float f=fbm(uv,ivec2(90,90),4,S+7); float arc=.5, top=-1., rim=0.; vec2 p=uv*6.; ivec2 b=ivec2(floor(p));
+for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=b+ivec2(i,j); vec3 r=h3(pmod(q,ivec2(6)),S+11); vec2 d=p-vec2(q)-r.xy; float l=length(d); if(l<1.05&&r.z>top){ top=r.z; arc=.5+.5*sin(l*34.+5.*r.x+2.*(c-.5)); rim=ss(.93,1.03,l); } }
+col=mix(cB,cA,ss(.3,.7,c)); col*=.95+.1*f; col*=.965+.05*arc; col*=1.-.07*rim; h=.5+.16*(arc-.5)+.12*(f-.5)+.18*rim; rough=.86+.1*f-.12*arc; metal=0.;` },
   /** Foil-faced vinyl insulation blanket: creases fan out from the fastener lines */
   foilBlanket: { size: [1.22, 1.3], res: [1024, 1024], relief: 0.02, cA: '#dfe0df', cB: '#a9abaa', seed: 205, glsl: /* glsl */ `
 vec2 q=warp(uv,ivec2(5,5),.035,S); float e=min(uv.x,1.-uv.x); vec2 pin=vec2(min(uv.x,1.-uv.x)*1.22,(fract(uv.y*3.)-.5)*.433); float ang=atan(pin.y,pin.x+.02); float rr=length(pin);

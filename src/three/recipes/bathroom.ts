@@ -10,13 +10,9 @@ float br=ss(.51,.78,f1*.8+mot*.2)*pa+ss(.51,.78,f2*.8+mot*.2)*pb; float dk=ss(.5
 float v=pow(ridged(warp(r,ivec2(4,4),.17,S+31),ivec2(2,5),5,S+33),11.)*ss(.46,.62,fbm(uv,ivec2(3,3),3,S+36)); float hv=pow(ridged(warp(t,ivec2(5,5),.13,S+41),ivec2(3,8),4,S+43),18.)*ss(.45,.6,fbm(uv,ivec2(4,3),3,S+46));
 col=mix(cB,cA,sat(.02+ss(.28,.70,cloud*.7+mot*.3))); col=mix(col,cC,sat(br*.40)); col*=1.-.20*sat(dk); col=mix(col,cC*1.02,sat(hv*.22)*k.y); col=mix(col,vec3(.20,.125,.075),sat(v*.8)*k.y); col*=.97+.06*fbm(uv,ivec2(180,180),2,S+50);
 h=.5; rough=k.x+.03*mot; metal=0.;` },
-  /** Combed thinset */
-  thinset: { size: [1.2, 1.2], res: [512, 512], relief: 0.006, cA: '#a9a49b', cB: '#8b867d', seed: 321, glsl: /* glsl */ `
-float b=fbm(uv,ivec2(3,2),2,S); float l=uv.y*46.+uv.x*4.+3.4*sin(6.28318*(uv.x+b*.5))+1.2*sin(6.28318*(uv.x*3.+uv.y*2.)); float rg=ss(.1,.55,abs(fract(l)-.5)*2.); float n=fbm(uv,ivec2(70,70),3,S+3); float bare=ss(.60,.72,fbm(uv,ivec2(5,5),4,S+7));
-col=mix(cB,cA,rg)*(.84+.28*n); h=rg*(1.-.6*bare)*.8+.2*n; rough=.93; metal=0.;` },
-  /** Cement backer board with taped, thinset-filled seams (3x5 ft sheets on the short side) */
-  cementBoard: { size: [1.524, 0.9144], res: [1024, 512], relief: 0.0012, cA: '#9b9a95', cB: '#86857f', cC: '#b9b6ae', seed: 323, glsl: /* glsl */ `
-float n=fbm(uv,ivec2(5,4),5,S)-.5,f=fbm(uv,ivec2(150,90),3,S+3); vec2 e=min(uv,1.-uv)*vec2(1.524,.9144); float sm=1.-ss(.03,.042,min(e.x,e.y)+n*.02); vec2 g=fract(uv*vec2(5.,3.)+.5)-.5; float sc=1.-ss(.012,.016,length(g*vec2(.305,.305)));
+  /** Cement backer board. k.x = taped, thinset-filled seams and screws of 3x5 ft sheets */
+  cementBoard: { size: [1.524, 0.9144], res: [1024, 512], relief: 0.0012, cA: '#9b9a95', cB: '#86857f', cC: '#b9b6ae', seed: 323, k: [1, 0, 0, 0], glsl: /* glsl */ `
+float n=fbm(uv,ivec2(5,4),5,S)-.5,f=fbm(uv,ivec2(150,90),3,S+3); vec2 e=min(uv,1.-uv)*vec2(1.524,.9144); float sm=1.-ss(.03,.042,min(e.x,e.y)+n*.02); vec2 g=fract(uv*vec2(5.,3.)+.5)-.5; float sc=1.-ss(.012,.016,length(g*vec2(.305,.305))); sm*=k.x; sc*=k.x;
 vec2 m=abs(fract(uv*vec2(280.,168.))-.5); float mesh=ss(.36,.46,max(m.x,m.y)); col=mix(cB,cA,ss(.3,.7,n+.5))*(.88+.24*f); col*=1.-.04*mesh*(1.-sm); col=mix(col,cC*(.92+.14*f),sm*.55); col=mix(col,vec3(.12),sc*(1.-sm)*.8); h=.5+.2*sm+.18*f-.05*mesh; rough=.94; metal=0.;` },
   /** Roller-applied liquid waterproofing */
   membrane: { size: [1.2, 1.2], res: [512, 512], relief: 0.0012, cA: '#3f8f8b', cB: '#2f7472', seed: 325, glsl: /* glsl */ `
