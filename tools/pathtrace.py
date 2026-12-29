@@ -6,7 +6,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out')
-for k, d in dict(w=1600, h=1200, spp=96, threads=0, exposure=1.0).items(): ap.add_argument('--' + k, type=type(d), default=d)
+for k, d in dict(w=1600, h=1200, spp=96, threads=0, exposure=1.0, lo=0.42, hi=0.6).items(): ap.add_argument('--' + k, type=type(d), default=d)
 a = ap.parse_args()
 raw = np.memmap(a.src, dtype=np.uint8, mode='r'); n = int(raw[:4].view('<u4')[0]); H = json.loads(bytes(raw[4:4 + n])); base = 4 + n
 buf = lambda b, t: np.array(raw[base + b['off']:base + b['off'] + b['len']]).view(t)
@@ -84,7 +84,14 @@ e = w.node_tree.nodes.new('ShaderNodeTexEnvironment'); e.image = im; w.node_tree
 def light(kind, pos, d, rgb, k):
     l = bpy.data.lights.new(kind, kind); m = max(rgb) or 1; l.color = [v / m for v in rgb]; l.energy = m * k; o = bpy.data.objects.new(kind, l); o.location = zup(pos); o.rotation_euler = zup(d).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o); return l
 if max(H['sun']['color']) > 0: light('SUN', (0, 0, 0), [-v for v in H['sun']['dir']], H['sun']['color'], 1).angle = 0.012
-for q in H['lamps']: l = light('SPOT', q['pos'], [t - p for t, p in zip(q['target'], q['pos'])], q['color'], 4 * math.pi ** 2); l.spot_size = min(math.pi, 2 * q['angle']); l.spot_blend = q['penumbra']; l.shadow_soft_size = 0.045
+for q in H['lamps']: l = light('SPOT', q['pos'], [t - p for t, p in zip(q['target'], q['pos'])], q['color'], 4 * math.pi); l.spot_size = min(math.pi, 2 * q['angle']); l.spot_blend = q['penumbra']; l.shadow_soft_size = 0.045
+
+for q in H.get('strips', []):
+    A, B = zup(q['a']), zup(q['b']); L_ = (B - A).length; l = bpy.data.lights.new('led', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = L_, 0.008; m = max(q['color']) or 1; l.color = [v / m for v in q['color']]
+    # The live shader adds irradiance color * (view factor of a line), i.e. radiant intensity `color` per metre
+    f = zup(q['face']) if q.get('face') and any(q['face']) else None; l.energy = m * math.pi * L_ * (1 if f else 1.57)
+    for d in ([f] if f else [Vector((0, 0, -1)), Vector((0, 0, 1))] if abs((B - A).normalized().z) < 0.9 else [Vector((1, 0, 0)), Vector((-1, 0, 0))]):
+        o = bpy.data.objects.new('led', l); X = (B - A).normalized(); Z = -(d - X * d.dot(X)).normalized(); Y = Z.cross(X); o.matrix_world = Matrix.Translation((A + B) / 2) @ Matrix((X, Y, Z)).transposed().to_4x4(); o.visible_camera = False; sc.collection.objects.link(o)
 
 C = H['camera']; cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 24; cam.angle_y = math.radians(C['fov']); cam.clip_start = 0.03; cam.clip_end = 500
 co.location = zup(C['pos']); co.rotation_euler = (zup(C['look']) - zup(C['pos'])).to_track_quat('-Z', 'Y').to_euler()
@@ -98,13 +105,25 @@ def blur(v, r):
     for ax in (0, 1):
         k = np.exp(-np.arange(-2 * r, 2 * r + 1) ** 2 / (2 * r * r)); k /= k.sum(); v = np.apply_along_axis(lambda q: np.convolve(np.pad(q, 2 * r, mode='edge'), k, 'valid'), ax, v)
     return v
-ex = C['exposure'] * a.exposure; small = x[:a.h // 8 * 8, :a.w // 8 * 8].reshape(a.h // 8, 8, a.w // 8, 8, 3).mean((1, 3)); hot = np.clip(small - 1.6 / ex, 0, 12 / ex); glow = np.stack([blur(hot[..., i], 3) * .6 + blur(hot[..., i], 11) * .4 for i in range(3)], -1); yy = np.clip((np.arange(a.h) + .5) / 8 - .5, 0, glow.shape[0] - 1); xx = np.clip((np.arange(a.w) + .5) / 8 - .5, 0, glow.shape[1] - 1)
-y0 = np.floor(yy).astype(int); x0 = np.floor(xx).astype(int); y1 = np.minimum(y0 + 1, glow.shape[0] - 1); x1 = np.minimum(x0 + 1, glow.shape[1] - 1); fy = (yy - y0)[:, None, None]; fx = (xx - x0)[None, :, None]
-x += .16 * ((glow[y0][:, x0] * (1 - fx) + glow[y0][:, x1] * fx) * (1 - fy) + (glow[y1][:, x0] * (1 - fx) + glow[y1][:, x1] * fx) * fy)
-v, u = np.mgrid[0:a.h, 0:a.w]; q = np.hypot(((u + .5) / a.w - .5) * min(a.w / a.h, 1.8) / 1.6, (v + .5) / a.h - .5) * 1.25; t = np.clip((q - .25) / .7, 0, 1); x *= (1 - .2 * t * t * (3 - 2 * t))[..., None]
-R = np.array([[.6274, .3293, .0433], [.0691, .9195, .0113], [.0164, .0880, .8956]]); Ri = np.array([[1.6605, -.5876, -.0728], [-.1246, 1.1329, -.0083], [-.0182, -.1006, 1.1187]])
-AI = np.array([[.856627153315983, .0951212405381588, .0482516061458583], [.137318972929847, .761241990602591, .101439036467562], [.11189821299995, .0767994186031903, .811302368396859]]); AO = np.array([[1.1271005818144368, -.11060664309660323, -.016493938717834573], [-.1413297634984383, 1.157823702216272, -.016493938717834257], [-.14132976349843826, -.11060664309660294, 1.2519364065950405]])
-x = np.maximum((x * ex * (.955, 1, 1.085)) @ R.T, 0) @ AI.T; x = np.clip((np.log2(np.maximum(x, 1e-10)) + 12.47393) / 16.5, 0, 1); x2 = x * x; x4 = x2 * x2; x = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232
-x = np.maximum(x, 0) ** 1.16; l = (x @ (.2126, .7152, .0722))[..., None]; x = l + (x - l) * 1.1; x = np.clip(np.maximum(x @ AO.T, 0) ** 2.2 @ Ri.T, 0, 1); x = np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
+def grade(x, ex):
+    small = x[:a.h // 8 * 8, :a.w // 8 * 8].reshape(a.h // 8, 8, a.w // 8, 8, 3).mean((1, 3)); hot = np.clip(small - 1.6 / ex, 0, 12 / ex); glow = np.stack([blur(hot[..., i], 3) * .6 + blur(hot[..., i], 11) * .4 for i in range(3)], -1); yy = np.clip((np.arange(a.h) + .5) / 8 - .5, 0, glow.shape[0] - 1); xx = np.clip((np.arange(a.w) + .5) / 8 - .5, 0, glow.shape[1] - 1)
+    y0 = np.floor(yy).astype(int); x0 = np.floor(xx).astype(int); y1 = np.minimum(y0 + 1, glow.shape[0] - 1); x1 = np.minimum(x0 + 1, glow.shape[1] - 1); fy = (yy - y0)[:, None, None]; fx = (xx - x0)[None, :, None]
+    x += .16 * ((glow[y0][:, x0] * (1 - fx) + glow[y0][:, x1] * fx) * (1 - fy) + (glow[y1][:, x0] * (1 - fx) + glow[y1][:, x1] * fx) * fy)
+    v, u = np.mgrid[0:a.h, 0:a.w]; q = np.hypot(((u + .5) / a.w - .5) * min(a.w / a.h, 1.8) / 1.6, (v + .5) / a.h - .5) * 1.25; t = np.clip((q - .25) / .7, 0, 1); x *= (1 - .2 * t * t * (3 - 2 * t))[..., None]
+    R = np.array([[.6274, .3293, .0433], [.0691, .9195, .0113], [.0164, .0880, .8956]]); Ri = np.array([[1.6605, -.5876, -.0728], [-.1246, 1.1329, -.0083], [-.0182, -.1006, 1.1187]])
+    AI = np.array([[.856627153315983, .0951212405381588, .0482516061458583], [.137318972929847, .761241990602591, .101439036467562], [.11189821299995, .0767994186031903, .811302368396859]]); AO = np.array([[1.1271005818144368, -.11060664309660323, -.016493938717834573], [-.1413297634984383, 1.157823702216272, -.016493938717834257], [-.14132976349843826, -.11060664309660294, 1.2519364065950405]])
+    x = np.maximum((x * ex * (.955, 1, 1.085)) @ R.T, 0) @ AI.T; x = np.clip((np.log2(np.maximum(x, 1e-10)) + 12.47393) / 16.5, 0, 1); x2 = x * x; x4 = x2 * x2; x = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232
+    x = np.maximum(x, 0) ** 1.16; l = (x @ (.2126, .7152, .0722))[..., None]; x = l + (x - l) * 1.1; x = np.clip(np.maximum(x @ AO.T, 0) ** 2.2 @ Ri.T, 0, 1); x = np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
+    return x
+
+# Real bounce light can come out brighter or darker than the live view: hold the picture's mean brightness in a photographer's range
+ex = C['exposure'] * a.exposure; tiny = x[:a.h // 8 * 8, :a.w // 8 * 8].reshape(a.h // 8, 8, a.w // 8, 8, 3).mean((1, 3)); full = (a.w, a.h); a.h, a.w = tiny.shape[:2]
+if a.h >= 24:
+    mean = lambda e: float((grade(tiny.copy(), e) @ (.2126, .7152, .0722)).mean()); m0 = mean(ex); goal = min(max(m0, a.lo), a.hi)
+    if goal != m0:
+        lo, hi = ex / 12, ex * 12
+        for _ in range(18): mid = math.sqrt(lo * hi); lo, hi = (mid, hi) if mean(mid) < goal else (lo, mid)
+        print(f'exposure {ex:.2f} -> {mid:.2f} (mean {m0:.2f} -> {goal:.2f})', flush=True); ex = mid
+a.w, a.h = full; x = grade(x, ex)
 o = bpy.data.images.new('o', a.w, a.h, alpha=False); o.colorspace_settings.name = 'Non-Color'; o.pixels.foreach_set(np.dstack([x[::-1], np.ones((a.h, a.w))]).astype(np.float32).ravel()); o.filepath_raw = a.out; o.file_format = 'PNG'; o.save()
 import os; os.remove(a.out + '.exr'); print('saved', a.out, flush=True)

@@ -80,6 +80,7 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
   const o = room.origin, sun = engine.sun, header = {
     camera: { ...camera, pos: [camera.pos[0] + o.x, camera.pos[1] + o.y, camera.pos[2] + o.z], look: [camera.look[0] + o.x, camera.look[1] + o.y, camera.look[2] + o.z] }, materials, textures, groups, sky: { ...put(sky), w: W, h: H },
     sun: { dir: sun.position.clone().sub(sun.target.position).normalize().toArray(), color: sun.color.toArray().map((c) => c * sun.intensity) },
+    strips: ((room.stage.group.userData.strips ?? []) as { a: V3; b: V3; color: THREE.ColorRepresentation; power: number; face?: V3; on: (p: number) => number }[]).map((q) => ({ a: q.a.map((c, i) => c + o.getComponent(i)), b: q.b.map((c, i) => c + o.getComponent(i)), face: q.face, color: new THREE.Color(q.color).multiplyScalar(q.power * q.on(p)).toArray() })).filter((q) => Math.max(...q.color) > 1e-4),
     lamps: room.inst.lamps(p).filter((l) => l.intensity > 0).map((l) => ({ pos: l.pos.map((c, i) => c + o.getComponent(i)), target: l.target.map((c, i) => c + o.getComponent(i)), color: new THREE.Color(l.color ?? '#ffe8cf').toArray().map((c) => c * l.intensity), angle: l.angle ?? 0.85, penumbra: l.penumbra ?? 0.8 })),
   }
   let json = new TextEncoder().encode(JSON.stringify(header)); json = new Uint8Array([...json, ...new Uint8Array((4 - (json.length % 4)) % 4).fill(32)])
