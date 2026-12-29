@@ -53,3 +53,6 @@ public/frames/**/*.json
 __pycache__/
 *.t~
 *.tmp~
+
+# downloaded scans for path-traced pictures
+/.assets/

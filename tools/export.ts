@@ -28,7 +28,7 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
   const material = (m: THREE.MeshPhysicalMaterial): number => {
     const e = m.emissive ?? new THREE.Color(0), d = {
       name: m.name, color: m.color?.toArray() ?? [1, 1, 1], map: texture(m.map ?? null), normalMap: texture(m.normalMap ?? null), orm: texture(m.roughnessMap ?? null), rough: m.roughness ?? 1, metal: m.metalness ?? 0, normal: m.normalScale?.x ?? 1,
-      emissive: e.toArray().map((v) => v * (m.emissiveIntensity ?? 1)), coat: m.clearcoat ?? 0, coatRough: m.clearcoatRoughness ?? 0, sheen: m.sheen ?? 0, sheenColor: m.sheenColor?.toArray(), glass: !!m.userData.glass, opacity: m.transparent ? m.opacity : 1, doubleSided: m.side === THREE.DoubleSide,
+      emissive: e.toArray().map((v) => v * (m.emissiveIntensity ?? 1)), coat: m.clearcoat ?? 0, coatRough: m.clearcoatRoughness ?? 0, sheen: m.sheen ?? 0, sheenColor: m.sheenColor?.toArray(), glass: !!m.userData.glass, opacity: m.transparent ? m.opacity : 1, tile: m.map ? [1 / m.map.repeat.x, 1 / m.map.repeat.y] : null, doubleSided: m.side === THREE.DoubleSide,
     }, key = JSON.stringify(d); let i = matIndex.get(key); if (i === undefined) { i = materials.length; materials.push(d); matIndex.set(key, i) } return i
   }
 

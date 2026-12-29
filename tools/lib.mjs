@@ -33,7 +33,7 @@ const onlyScenes = (ids) => ({ name: 'only', setup(b) {
 } })
 
 /** At most two software-rendered browsers at once: more would just starve each other. */
-async function slot(n = 2) {
+async function slot(n = +(process.env.HR_SLOTS ?? 2)) {
   for (let t = 0; ; t++) {
     for (let i = 0; i < n; i++) {
       const d = join(tmpdir(), `hr-slot-${i}`)

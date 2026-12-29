@@ -1,0 +1,77 @@
+{
+  "about": "Scanned CC0 materials (ambientCG) and a photographed CC0 sky (Poly Haven) for the path-traced pictures. size = metres covered by one picture. Fetch with tools/assets.mjs.",
+  "env": {
+    "file": "meadow_2.hdr",
+    "share": 0.5
+  },
+  "skip": [
+    "yardView"
+  ],
+  "soft": [
+    "linen",
+    "boucle",
+    "terry",
+    "teaTowel",
+    "rug",
+    "runner",
+    "rugTrellis",
+    "leaf",
+    "grass",
+    "turf",
+    "bark"
+  ],
+  "painted": [
+    "plain",
+    "drywall",
+    "plaster"
+  ],
+  "materials": {
+    "oakPlank": {
+      "set": "Wood058",
+      "size": 0.9,
+      "turn": true,
+      "tint": 0.7
+    },
+    "oakNatural": {
+      "set": "Wood094",
+      "size": 0.9
+    },
+    "oakWhite": {
+      "set": "Wood094",
+      "size": 0.8
+    },
+    "oakVeneer": {
+      "set": "Wood094",
+      "size": 0.9
+    },
+    "walnut": {
+      "set": "Wood060",
+      "size": 0.8
+    },
+    "linen": {
+      "set": "Fabric062",
+      "size": 0.3
+    },
+    "boucle": {
+      "set": "Fabric045",
+      "size": 0.3
+    },
+    "terry": {
+      "set": "Fabric084",
+      "size": 0.3
+    },
+    "leather": {
+      "set": "Leather035D",
+      "size": 0.3
+    },
+    "quartzVein": {
+      "contrast": 0.45
+    }
+  },
+  "lamps": 0.55,
+  "white": [
+    0.92,
+    1,
+    1.13
+  ]
+}
