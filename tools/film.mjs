@@ -1,36 +1,77 @@
 /**
- * Render a scroll strip the slow, real way: every moment of the 3D scene goes to the path tracer, so light, glass and shadows behave as in a photograph.
- *   node tools/film.mjs kitchen [--set wide|tall] [--n 64] [--only 0,20,63] [--spp 8] [--work .assets/film] [--out public/frames]
+ * Render a scroll strip the slow, real way: moments of the 3D scene go to a path tracer, so light, glass and shadows behave as in a photograph.
+ *   node tools/film.mjs kitchen [--set wide|tall] [--n 127] [--spp 5] [--work .assets/film] [--out public/frames]
  *   strips: exterior | basement | kitchen | bathroom | decking | exterior-basement | basement-kitchen | ...
- * Needs BPY_PYTHON (Python with bpy) and PHOTO_PYTHON (Python with numpy and Pillow). Finished moments are kept, so a stopped run can simply be started again. Then run tools/manifest.mjs.
+ *   --only 0,20,63   just look at these moments (they land in <work>, nothing is planned or filled)
+ * 1. plan: quick live pictures tell which moments have to be rendered, and which can be laid out exactly from their neighbours
+ * 2. render those   3. fill in the rest   4. develop
+ * Needs BPY_PYTHON (Python with bpy) and PHOTO_PYTHON (numpy, scipy, opencv, Pillow). Finished moments are kept: a stopped run can simply be started again. Then run tools/manifest.mjs.
  */
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { link, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { args, openStudio } from './lib.mjs'
 
-const a = args(), strip = a._[0], set = a.set ?? 'wide', link = strip.includes('-'), ORDER = ['exterior', 'basement', 'kitchen', 'bathroom', 'decking']
-const n = +(a.n ?? (link ? 16 : strip === 'exterior' ? 32 : 64)), [w, h] = set === 'tall' ? [720, 1280] : [1440, 810], only = String(a.only ?? '').split(',').filter(Boolean).map(Number)
-const dir = `${a.work ?? '.assets/film'}/${set}/${strip}`, inbox = dir + '/in', raw = dir + '/raw', id = (i) => String(i).padStart(3, '0'), t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${m}`)
-await rm(inbox, { recursive: true, force: true }); await mkdir(inbox, { recursive: true }); await mkdir(raw, { recursive: true })
-const todo = (only.length ? only : Array.from({ length: n }, (_, i) => i)).filter((i) => a.force || !existsSync(`${raw}/${id(i)}.npy`))
-const run = (cmd, argv) => new Promise((ok, no) => { const c = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; const see = (d) => { for (const l of String(d).split('\n')) if (/^frame|Error|error/.test(l)) log(`${strip} ${l}`) }; c.stdout.on('data', see); c.stderr.on('data', (d) => { err = (err + d).slice(-1500) }); c.on('close', (k) => (k ? no(new Error(`${cmd} stopped (${k}): ${err}`)) : ok())) })
-if (todo.length) {
-  const need = link || strip === 'exterior' ? ORDER : strip === 'decking' ? ['decking', 'exterior', 'kitchen'] : [strip]
-  const tracer = run(process.env.BPY_PYTHON ?? 'python3', ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--w', w, '--h', h, '--spp', a.spp ?? 8, '--look', 'tools/look.json'].map(String)); let dead = null; tracer.catch((e) => { dead = e })
-  const { page, close } = await openStudio({ only: need, w: Math.round(w / 3), h: Math.round(h / 3), tex: +(a.tex ?? 0.5) })
-  try {
-    for (const s of need) await page.evaluate(([i, gi]) => window.studio.load(i, { place: true, gi }).then(() => 0), [s, existsSync(`public/gi/${s}.bin`) ? [...(await readFile(`public/gi/${s}.bin`))] : null])
-    log(`${strip} ${set}: ${todo.length} moments to render`)
-    for (const i of todo) {
-      while (!dead && (await readdir(inbox)).filter((f) => f.endsWith('.bin')).length >= 2) await new Promise((k) => setTimeout(k, 300))
-      if (dead) throw dead
-      const [file, r] = await Promise.all([page.waitForEvent('download'), page.evaluate((o) => window.studio.exportStrip(o), { strip, p: i / (n - 1), order: ORDER, w, h })])
-      const { overlay, ...info } = r; if (overlay) await writeFile(`${raw}/${id(i)}-over.png`, Buffer.from(overlay.split(',')[1], 'base64')); else await rm(`${raw}/${id(i)}-over.png`, { force: true })
-      await writeFile(`${raw}/${id(i)}.json`, JSON.stringify(info)); await file.saveAs(`${inbox}/part`); await rename(`${inbox}/part`, `${inbox}/${id(i)}.bin`)
-    }
-  } finally { await writeFile(`${inbox}/end`, ''); await close() }
-  await tracer
+const a = args(), strip = a._[0], set = a.set ?? 'wide', move = strip.includes('-'), ORDER = ['exterior', 'basement', 'kitchen', 'bathroom', 'decking'], skip = JSON.parse(await readFile('tools/look.json', 'utf8')).skip ?? []
+const n = +(a.n ?? (move ? 31 : strip === 'exterior' ? 63 : 127)), [w, h] = set === 'tall' ? [720, 1280] : [1440, 810], only = String(a.only ?? '').split(',').filter(Boolean).map(Number)
+const dir = `${a.work ?? '.assets/film'}/${set}/${strip}`, inbox = dir + '/in', raw = dir + '/raw', all = dir + '/all', id = (i) => String(i).padStart(3, '0'), t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${strip} ${set}: ${m}`)
+const bpy = process.env.BPY_PYTHON ?? 'python3', py = process.env.PHOTO_PYTHON ?? 'python3'
+const run = (cmd, argv) => { const s = { dead: null }; s.done = new Promise((ok, no) => { const c = spawn(cmd, argv.map(String), { stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; const see = (d) => { for (const l of String(d).split('\n')) if (/^frame|^plan|Error|error/.test(l)) log(l) }; c.stdout.on('data', see); c.stderr.on('data', (d) => { err = (err + d).slice(-1500) }); c.on('close', (k) => (k ? no(new Error(`${argv[0]} stopped (${k}): ${err}`)) : ok())) }); s.done.catch((e) => { s.dead = e }); return s }
+
+let studio = null
+const page = async () => {
+  if (studio) return studio.page
+  const need = move || strip === 'exterior' ? ORDER : strip === 'decking' ? ['decking', 'exterior', 'kitchen'] : [strip]
+  studio = await openStudio({ only: need, w: Math.round(w / 3), h: Math.round(h / 3), tex: +(a.tex ?? 0.5) })
+  for (const s of need) await studio.page.evaluate(([i, gi]) => window.studio.load(i, { place: true, gi }).then(() => 0), [s, existsSync(`public/gi/${s}.bin`) ? [...(await readFile(`public/gi/${s}.bin`))] : null])
+  log('scene ready'); return studio.page
 }
-await run(process.env.PHOTO_PYTHON ?? 'python3', ['tools/film.py', raw, `${a.out ?? 'public/frames'}/${set}/${strip}`])
-log(`${strip} ${set}: done`)
+/** A worker reads files from the inbox while we write them */
+const feed = async (worker, ext, most, work) => {
+  let c = 0; const room = async () => { while (!worker.dead && (await readdir(inbox)).filter((f) => f.endsWith(ext)).length >= most) await new Promise((k) => setTimeout(k, 100)); if (worker.dead) throw worker.dead }
+  await work(async (call, o, name, meta) => {
+    await room(); const p = await page(), [file, r] = await Promise.all([p.waitForEvent('download'), p.evaluate(([f, x]) => window.studio[f](x), [call, { strip, order: ORDER, ...o }])]), q = `${inbox}/${name ?? c++}`
+    if (meta) { await file.saveAs(q + '.bin'); await writeFile(inbox + '/part', JSON.stringify({ ...meta, ...r, w: o.w, h: o.h })); await rename(inbox + '/part', q + '.json') } else { await file.saveAs(inbox + '/part'); await rename(inbox + '/part', q + '.bin') }
+    return r
+  })
+  await writeFile(inbox + '/end', ''); await worker.done
+}
+const fresh = async () => { await rm(inbox, { recursive: true, force: true }); await mkdir(inbox, { recursive: true }) }, P = (i) => i / (n - 1)
+const info = async (i, to, r) => { const { overlay, ...rest } = r; if (overlay) await writeFile(`${to}/${id(i)}-over.png`, Buffer.from(overlay.split(',')[1], 'base64')); else await rm(`${to}/${id(i)}-over.png`, { force: true }); await writeFile(`${to}/${id(i)}.json`, JSON.stringify(rest)) }
+
+async function main() {
+  await mkdir(raw, { recursive: true })
+  let real = only
+  if (!only.length) {
+    if (!existsSync(dir + '/plan.json')) {
+      await fresh(); const s = { w: Math.round(w / 3), h: Math.round(h / 3), skip, live: true }
+      await feed(run(py, ['tools/tween.py', 'plan', inbox, dir + '/plan.json', '--n', n, ...(a.error ? ['--error', a.error] : [])]), '.json', 40, async (send) => {
+        for (let i = 0; i < n; i++) { const pairs = [8, 4, 2].map((k) => [i - (i % k), Math.min(i - (i % k) + k, n - 1)]).filter(([p, q]) => i !== p && i !== q); if (!pairs.length) pairs.push([i, i]); await send('motion', { p: P(i), pairs: pairs.map((q) => q.map(P)), ...s }, null, { i, pairs }) }
+      })
+    }
+    real = JSON.parse(await readFile(dir + '/plan.json', 'utf8')).real; if (a.plan) return
+  }
+  const todo = real.filter((i) => a.force || !existsSync(`${raw}/${id(i)}.npy`))
+  if (todo.length) {
+    log(`${todo.length} moments to render`); await fresh()
+    await feed(run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--w', w, '--h', h, '--spp', a.spp ?? 5, '--look', 'tools/look.json']), '.bin', 2, async (send) => { for (const i of todo) await info(i, raw, await send('exportStrip', { p: P(i), w, h }, id(i))) })
+  }
+  const from = only.length ? raw : all
+  if (!only.length) {
+    await rm(all, { recursive: true, force: true }); await mkdir(all, { recursive: true }); await fresh()
+    const have = (await readdir(raw)).filter((f) => /^\d+\.npy$/.test(f)).map((f) => parseInt(f)).sort((x, y) => x - y), s = { w: w * 1.5, h: h * 1.5, skip }
+    for (const f of await readdir(raw)) await link(`${raw}/${f}`, `${all}/${f}`)
+    if (have.length < n) await feed(run(py, ['tools/tween.py', 'fill', inbox, raw, all]), '.json', 3, async (send) => {
+      let known = -1; const key = async (k) => { if (k > known) { await send('motion', { p: P(k), pairs: [[P(k), P(k)]], ...s }, null, { key: k }); known = k } }
+      for (let i = 0; i < have.length - 1; i++) for (let j = have[i] + 1; j < have[i + 1]; j++) {
+        await key(have[i]); await key(have[i + 1]); await send('motion', { p: P(j), pairs: [[P(have[i]), P(have[i + 1])]], ...s }, null, { i: j, pair: [have[i], have[i + 1]] })
+        await info(j, all, await (await page()).evaluate((o) => window.studio.exportStrip(o), { strip, order: ORDER, p: P(j), w, h, scene: false }))
+      }
+    })
+    log(`${n - have.length} moments filled in`)
+  }
+  await run(py, ['tools/film.py', from, `${a.out ?? 'public/frames'}/${set}/${strip}`, ...(a.quality ? ['--quality', a.quality] : [])]).done
+  if (!only.length) await rm(all, { recursive: true, force: true })
+  log('done')
+}
+try { await main() } finally { await studio?.close() }

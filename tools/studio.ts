@@ -5,6 +5,7 @@ import { placeOf } from '../src/three/scenes/house-plan'
 import type { SceneId } from '../src/three/engine/types'
 import type { V3 } from '../src/three/kit/geo'
 import { exportScene } from './export'
+import { motion, snapshot } from './motion'
 import { scenesFor, showStrip } from '../src/three/tour-world'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -14,6 +15,7 @@ let engine: Engine
 /** Textures already written out in this run */
 const sent = new Map<WebGLTexture, number>()
 const canvas = document.querySelector('canvas')!
+const save = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000) }
 const api = {
   async init(o: { w: number; h: number; quality: Quality['name']; tex?: number; msaa?: number }) {
     const q = { ...QUALITY[o.quality], dpr: 1 }
@@ -67,11 +69,21 @@ const api = {
     const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine)); a.download = 'scene.bin'; a.click()
   },
   /** One frame of a scroll strip for the path tracer: the scene as a file, plus what the path tracer does not draw (labels, flames) as a see-through picture and how bright the live frame is */
-  async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number }) {
+  async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean }) {
     const f = api.frame({ ...o, quality: 1 }); engine.rooms.forEach((r) => { r.stage.exporting = true; r.stage.update(r.p) })
     const small = new OffscreenCanvas(64, 64), x = small.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let live = 0; for (let i = 0; i < d.length; i += 4) live += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 / 4096
-    const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine, sent)); a.download = 'scene.bin'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000)
+    if (o.scene !== false) save(await exportScene(engine, sent), 'scene.bin')
     return { live, notes: f.notes, texts: f.texts, overlay: api.overlay(o.w, o.h), exposure: engine.shot!.exposure, focus: engine.shot!.focus, blur: engine.shot!.blur }
+  },
+  /** How the moment `p` relates to pairs of other moments of the strip (see motion.ts): one table per pair, in one file. `live` adds a quick picture of the moment. Returns the cameras. */
+  motion(o: { strip: string; p: number; pairs: [number, number][]; order: string[]; w: number; h: number; skip: string[]; live?: boolean }) {
+    const go = (p: number) => { showStrip(engine, o.strip, p, o.order); engine.rooms.forEach((r) => { r.stage.exporting = !o.live; r.stage.update(r.p) }); return { view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray() } }
+    const at = new Map([...new Set(o.pairs.flat())].map((p) => { const cam = go(p); return [p, { cam, shot: snapshot(engine) }] })), now = go(o.p), out = o.pairs.map(([a, b]) => motion(engine, at.get(a)!.shot, at.get(b)!.shot, o.w, o.h, o.skip))
+    if (o.live) {
+      const hid: THREE.Object3D[] = []; engine.scene.traverseVisible((q) => { if (q.userData.overlay) hid.push(q) }); hid.forEach((q) => (q.visible = false)); engine.render(0.016); hid.forEach((q) => (q.visible = true))
+      const c = new OffscreenCanvas(o.w, o.h), x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, o.w, o.h); out.push(new Blob([x.getImageData(0, 0, o.w, o.h).data]))
+    }
+    save(new Blob(out), 'motion.bin'); return { now, cams: o.pairs.map((q) => q.map((p) => at.get(p)!.cam)) }
   },
   /** Only the drawn-on things, cut off where the scene hides them */
   overlay(w: number, h: number): string | null {
