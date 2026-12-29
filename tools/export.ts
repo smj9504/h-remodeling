@@ -32,7 +32,7 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
     }, key = JSON.stringify(d); let i = matIndex.get(key); if (i === undefined) { i = materials.length; materials.push(d); matIndex.set(key, i) } return i
   }
 
-  const bins = new Map<string, { g: Omit<Group, 'pos' | 'nrm' | 'uv' | 'idx' | 'col' | 'count'>; list: { geo: THREE.BufferGeometry; m: THREE.Matrix4; uvm: THREE.Matrix3 | null; shift: [number, number]; col: number[] }[] }>()
+  const bins = new Map<string, { g: Omit<Group, 'pos' | 'nrm' | 'uv' | 'idx' | 'col' | 'count'>; list: { geo: THREE.BufferGeometry; m: THREE.Matrix4; uvm: THREE.Matrix3 | null; stretch?: number[]; shift: [number, number]; col: number[] }[] }>()
   engine.scene.updateMatrixWorld(true)
   engine.scene.traverseVisible((o) => {
     const mesh = o as THREE.InstancedMesh; if (!mesh.isMesh || o.name === 'sky' || o.userData.overlay || !mesh.geometry.attributes.normal) return
@@ -42,7 +42,7 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
     let bin = bins.get(key); if (!bin) bins.set(key, (bin = { g: { material: shadowOnly ? -1 : +key.split('|')[0], shadowOnly, noShadow: key.endsWith('n') }, list: [] }))
     const uvm = mat.map ? (mat.map.updateMatrix(), mat.map.matrix) : null
     if (!mesh.isInstancedMesh) { bin.list.push({ geo: mesh.geometry, m: mesh.matrixWorld, uvm, shift: [0, 0], col: [1, 1, 1] }); return }
-    const life = mesh.userData.life as { life: Float32Array; from: Float32Array; to: Float32Array } | null, shift = mesh.userData.uvShift as Float32Array, I = new THREE.Matrix4(), c = new THREE.Color()
+    const life = mesh.userData.life as { life: Float32Array; from: Float32Array; to: Float32Array } | null, shift = mesh.userData.uvShift as Float32Array, I = new THREE.Matrix4(), c = new THREE.Color(), axes = mesh.userData.uvScale as number[] | undefined, v = new THREE.Vector3()
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, I); const m = I.clone()
       if (life) {
@@ -51,7 +51,7 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
         m.multiply(new THREE.Matrix4().makeRotationY(e * F[i * 4 + 3] + f * T[i * 4 + 3])); for (let k = 0; k < 3; k++) m.elements[12 + k] += e * F[i * 4 + k] + f * T[i * 4 + k]
       }
       if (mesh.instanceColor) mesh.getColorAt(i, c); else c.setRGB(1, 1, 1)
-      bin.list.push({ geo: mesh.geometry, m: m.premultiply(mesh.matrixWorld), uvm, shift: shift ? [shift[i * 2], shift[i * 2 + 1]] : [0, 0], col: c.toArray() })
+      bin.list.push({ geo: mesh.geometry, m: m.premultiply(mesh.matrixWorld), uvm, stretch: axes ? axes.map((k) => (k < 0 ? 1 : v.setFromMatrixColumn(I, k).length())) : undefined, shift: shift ? [shift[i * 2], shift[i * 2 + 1]] : [0, 0], col: c.toArray() })
     }
   })
 
@@ -73,7 +73,7 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
       for (let i = 0; i < n; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(q.m).toArray(pos, (a + i) * 3); v.fromBufferAttribute(Q, i).applyMatrix3(N).normalize().toArray(nrm, (a + i) * 3)
         const h = Math.sin((lift[i] + 1) * 12.9898 + (qi + groups.length * 131) * 78.233) * 43758.5453, up = (h - Math.floor(h)) * 1.2e-4; for (let k = 0; k < 3; k++) pos[(a + i) * 3 + k] += nrm[(a + i) * 3 + k] * up
-        if (U) { t2.fromBufferAttribute(U as THREE.BufferAttribute, i); if (q.uvm) t2.applyMatrix3(q.uvm); uv[(a + i) * 2] = t2.x + q.shift[0]; uv[(a + i) * 2 + 1] = t2.y + q.shift[1] }
+        if (U) { t2.fromBufferAttribute(U as THREE.BufferAttribute, i); if (q.stretch) t2.set(t2.x * q.stretch[0], t2.y * q.stretch[1]); if (q.uvm) t2.applyMatrix3(q.uvm); uv[(a + i) * 2] = t2.x + q.shift[0]; uv[(a + i) * 2 + 1] = t2.y + q.shift[1] }
         for (let k = 0; k < 3; k++) { const w = q.col[k] * (C ? C.getComponent(i, k) : 1); col[(a + i) * 3 + k] = w; if (w !== 1) tinted = true }
       }
       const m = x ? x.count : n; for (let i = 0; i < m; i++) { const k = flip ? i - (i % 3) + (2 - (i % 3)) : i; idx[b + i] = a + (x ? x.getX(k) : k) }

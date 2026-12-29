@@ -54,6 +54,7 @@ const NS = 10
  * This is what gives niches, slat edges and the mirror their soft gradient.
  */
 export function ledStrips(stage: Stage, strips: Strip[]) {
+  stage.group.userData.strips = strips // for the still exporter
   const o = stage.group.position, v = (p: V3) => new THREE.Vector3(...p), pad = <T>(l: T[], f: () => T) => [...l, ...Array.from({ length: NS - l.length }, f)]
   const col = strips.map((s) => new THREE.Color(s.color).multiplyScalar(s.power)), zero = () => new THREE.Vector3()
   const u = {
