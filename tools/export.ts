@@ -4,7 +4,7 @@
  * File layout: uint32 header length, JSON header, then raw buffers at the offsets the header lists.
  */
 import * as THREE from 'three'
-import type { Engine, Room } from '../src/three/engine/engine'
+import type { Engine } from '../src/three/engine/engine'
 import type { V3 } from '../src/three/kit/geo'
 
 type Buf = { off: number; len: number }
@@ -12,23 +12,26 @@ interface Group { material: number; count: number; pos: Buf; nrm: Buf; uv: Buf; 
 
 const outCubic = (t: number) => 1 - (1 - t) ** 3, clamp = (v: number) => Math.min(1, Math.max(0, v))
 
-export async function exportScene(engine: Engine, room: Room, p: number, camera: { pos: V3; look: V3; fov: number; blur: number; focus: number; exposure: number }): Promise<Blob> {
+/** Writes out the picture the engine shows right now. `sent`: textures an earlier file of the same run already holds; they are only referred to by number. */
+export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, number>()): Promise<Blob> {
   const gl = engine.renderer.getContext() as WebGL2RenderingContext, parts: BlobPart[] = []; let size = 0
   const put = (a: ArrayBufferView): Buf => { const b = { off: size, len: a.byteLength }; parts.push(a as unknown as BlobPart); size += a.byteLength; const pad = (4 - (size % 4)) % 4; if (pad) { parts.push(new Uint8Array(pad)); size += pad } return b }
-  const materials: Record<string, unknown>[] = [], matIndex = new Map<string, number>(), textures: (Buf & { w: number; h: number })[] = [], texIndex = new Map<WebGLTexture, number>()
+  const materials: Record<string, unknown>[] = [], matIndex = new Map<string, number>(), textures: (Partial<Buf> & { id: number; w: number; h: number })[] = [], used = new Set<number>()
+  /** Where in its story the scene an object belongs to stands */
+  const at = (o: THREE.Object3D | null): number => { for (; o; o = o.parent) for (const q of engine.rooms.values()) if (q.stage.group === o) return q.p; return 1 }
   const props = engine.renderer.properties as unknown as { get(o: object): Record<string, unknown> }
 
   const texture = (t: THREE.Texture | null): number => {
     const h = t && (props.get(t).__webglTexture as WebGLTexture | undefined); if (!t || !h) return -1
-    let i = texIndex.get(h); if (i !== undefined) return i
-    const img = t.image as { width: number; height: number }, w = img.width, hh = img.height, px = new Uint8Array(w * hh * 4), fb = gl.createFramebuffer()
+    const img = t.image as { width: number; height: number }, w = img.width, hh = img.height; let i = sent.get(h); if (i !== undefined) { if (!used.has(i)) { used.add(i); textures.push({ id: i, w, h: hh }) } return i }
+    const px = new Uint8Array(w * hh * 4), fb = gl.createFramebuffer()
     engine.renderer.setRenderTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, h, 0); gl.readPixels(0, 0, w, hh, gl.RGBA, gl.UNSIGNED_BYTE, px); if (!px[3]) console.warn(`texture ${w}x${hh} came back empty: status ${gl.checkFramebufferStatus(gl.FRAMEBUFFER)}, error ${gl.getError()}, alive ${gl.isTexture(h)}`); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); engine.renderer.resetState()
-    i = textures.length; textures.push({ ...put(px), w, h: hh }); texIndex.set(h, i); return i
+    i = sent.size; sent.set(h, i); used.add(i); textures.push({ id: i, ...put(px), w, h: hh }); return i
   }
-  const material = (m: THREE.MeshPhysicalMaterial): number => {
+  const material = (m: THREE.MeshPhysicalMaterial, wipe?: number[]): number => {
     const e = m.emissive ?? new THREE.Color(0), d = {
       name: m.name, color: m.color?.toArray() ?? [1, 1, 1], map: texture(m.map ?? null), normalMap: texture(m.normalMap ?? null), orm: texture(m.roughnessMap ?? null), rough: m.roughness ?? 1, metal: m.metalness ?? 0, normal: m.normalScale?.x ?? 1,
-      emissive: e.toArray().map((v) => v * (m.emissiveIntensity ?? 1)), coat: m.clearcoat ?? 0, coatRough: m.clearcoatRoughness ?? 0, sheen: m.sheen ?? 0, sheenColor: m.sheenColor?.toArray(), glass: !!m.userData.glass, opacity: m.transparent ? m.opacity : 1, tile: m.map ? [1 / m.map.repeat.x, 1 / m.map.repeat.y] : null, doubleSided: m.side === THREE.DoubleSide,
+      emissive: e.toArray().map((v) => v * (m.emissiveIntensity ?? 1)), coat: m.clearcoat ?? 0, coatRough: m.clearcoatRoughness ?? 0, sheen: m.sheen ?? 0, sheenColor: m.sheenColor?.toArray(), glass: !!m.userData.glass, wipe, opacity: m.transparent ? m.opacity : 1, tile: m.map ? [1 / m.map.repeat.x, 1 / m.map.repeat.y] : null, doubleSided: m.side === THREE.DoubleSide,
     }, key = JSON.stringify(d); let i = matIndex.get(key); if (i === undefined) { i = materials.length; materials.push(d); matIndex.set(key, i) } return i
   }
 
@@ -48,16 +51,19 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
   function one(mesh: THREE.InstancedMesh, any: THREE.Material, geo: THREE.BufferGeometry) {
     const o = mesh as THREE.Object3D, mat = any as THREE.MeshPhysicalMaterial, shadowOnly = !!o.userData.shadowOnly
     if (!shadowOnly && !(mat as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial) return
-    const key = shadowOnly ? 'shadow' : `${material(mat)}|${mesh.castShadow || mat.userData.glass ? '' : 'n'}`
+    const wu = mesh.userData.wipe as { uWipe: { value: THREE.Vector4 }; uWipeN: { value: THREE.Vector4 } } | undefined, w = wu && wu.uWipe.value.w < 1e4 ? [...wu.uWipe.value.toArray(), wu.uWipeN.value.x, wu.uWipeN.value.y] : undefined
+    const key = shadowOnly ? 'shadow' : `${material(mat, w)}|${mesh.castShadow || mat.userData.glass ? '' : 'n'}`
     let bin = bins.get(key); if (!bin) bins.set(key, (bin = { g: { material: shadowOnly ? -1 : +key.split('|')[0], shadowOnly, noShadow: key.endsWith('n') }, list: [] }))
     const uvm = mat.map ? (mat.map.updateMatrix(), mat.map.matrix) : null
     if (!mesh.isInstancedMesh) { bin.list.push({ geo, m: mesh.matrixWorld, uvm, shift: [0, 0], col: [1, 1, 1] }); return }
     const life = mesh.userData.life as { life: Float32Array; from: Float32Array; to: Float32Array } | null, shift = mesh.userData.uvShift as Float32Array, I = new THREE.Matrix4(), c = new THREE.Color(), axes = mesh.userData.uvScale as number[] | undefined, v = new THREE.Vector3()
+    const here = life ? at(mesh) : 1
     for (let i = 0; i < mesh.count; i++) {
-      mesh.getMatrixAt(i, I); const m = I.clone()
+      mesh.getMatrixAt(i, I); const m = I.clone(), p = here
       if (life) {
         const L = life.life, a = clamp((p - L[i * 4]) / Math.max(1e-5, L[i * 4 + 1] - L[i * 4])), q = clamp((p - L[i * 4 + 2]) / Math.max(1e-5, L[i * 4 + 3] - L[i * 4 + 2])); if (a < 1e-4 || q > 0.9999) continue
         const e = 1 - outCubic(a), f = q * q, F = life.from, T = life.to
+        const ss = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t) }, size = ss(a / 0.12) * (1 - ss((q - 0.8) / 0.2)); if (size < 1e-3) continue; m.scale(v.setScalar(size))
         m.multiply(new THREE.Matrix4().makeRotationY(e * F[i * 4 + 3] + f * T[i * 4 + 3])); for (let k = 0; k < 3; k++) m.elements[12 + k] += e * F[i * 4 + k] + f * T[i * 4 + k]
       }
       if (mesh.instanceColor) mesh.getColorAt(i, c); else c.setRGB(1, 1, 1)
@@ -96,11 +102,11 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
   const sm = engine.sky.mesh.material, W = 1024, H = 512, rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: false }), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: sm.uniforms, depthTest: false, vertexShader: 'varying vec2 vq; void main(){ vq=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: sm.fragmentShader.replace('varying vec3 vD;', 'varying vec2 vq; vec3 vD;').replace('void main(){', 'void main(){ float ph=-(vq.x-.5)*6.2831853, th=(vq.y-.5)*3.14159265; vD=vec3(cos(th)*cos(ph),sin(th),-cos(th)*sin(ph));') })); quad.frustumCulled = false
   const S = new THREE.Scene(); S.add(quad); engine.renderer.setRenderTarget(rt); engine.renderer.render(S, new THREE.Camera()); const sky = new Float32Array(W * H * 4); engine.renderer.readRenderTargetPixels(rt, 0, 0, W, H, sky); engine.renderer.setRenderTarget(null)
 
-  const o = room.origin, sun = engine.sun, header = {
-    camera: { ...camera, pos: [camera.pos[0] + o.x, camera.pos[1] + o.y, camera.pos[2] + o.z], look: [camera.look[0] + o.x, camera.look[1] + o.y, camera.look[2] + o.z] }, materials, textures, groups, sky: { ...put(sky), w: W, h: H },
+  const sun = engine.sun, cam = engine.shot!, rooms = [...engine.rooms.values()].filter((q) => q.stage.group.visible), rgb = (c: THREE.ColorRepresentation, k: number) => new THREE.Color(c).toArray().map((x) => x * k), header = {
+    camera: { ...cam, fov: engine.camera.fov }, view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray(), materials, textures, groups, sky: { ...put(sky), w: W, h: H },
     sun: { dir: sun.position.clone().sub(sun.target.position).normalize().toArray(), color: sun.color.toArray().map((c) => c * sun.intensity) },
-    strips: ((room.stage.group.userData.strips ?? []) as { a: V3; b: V3; color: THREE.ColorRepresentation; power: number; face?: V3; on: (p: number) => number }[]).map((q) => ({ a: q.a.map((c, i) => c + o.getComponent(i)), b: q.b.map((c, i) => c + o.getComponent(i)), face: q.face, color: new THREE.Color(q.color).multiplyScalar(q.power * q.on(p)).toArray() })).filter((q) => Math.max(...q.color) > 1e-4),
-    lamps: room.inst.lamps(p).filter((l) => l.intensity > 0).map((l) => ({ pos: l.pos.map((c, i) => c + o.getComponent(i)), target: l.target.map((c, i) => c + o.getComponent(i)), color: new THREE.Color(l.color ?? '#ffe8cf').toArray().map((c) => c * l.intensity), angle: l.angle ?? 0.85, penumbra: l.penumbra ?? 0.8 })),
+    strips: rooms.flatMap((q) => ((q.stage.group.userData.strips ?? []) as { a: V3; b: V3; color: THREE.ColorRepresentation; power: number; face?: V3; on: (p: number) => number }[]).map((l) => { const o = q.origin; return { a: [l.a[0] + o.x, l.a[1] + o.y, l.a[2] + o.z], b: [l.b[0] + o.x, l.b[1] + o.y, l.b[2] + o.z], face: l.face, color: rgb(l.color, l.power * l.on(q.p)) } })).filter((l) => Math.max(...l.color) > 1e-4),
+    lamps: engine.lit.map((l) => ({ ...l, color: rgb(l.color, l.power) })),
   }
   let json = new TextEncoder().encode(JSON.stringify(header)); json = new Uint8Array([...json, ...new Uint8Array((4 - (json.length % 4)) % 4).fill(32)])
   return new Blob([new Uint32Array([json.length]), json, ...parts])

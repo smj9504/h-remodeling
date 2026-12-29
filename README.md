@@ -21,12 +21,14 @@ The quote form sends mail through Gmail. Set `GMAIL_USER` and `GMAIL_APP_PASSWOR
 
 ## Pictures
 
-Nothing on the site is a photo of a real job. Every picture starts from the 3D scenes in this repository, and a free image model (FLUX.2 klein 4B, Apache 2.0, runs on this computer) then redraws it as a photograph. The site says so in the footer.
+Nothing on the site is a photo of a real job. Every picture is made from the 3D scenes in this repository, and the site says so in the footer.
 
-1. **Scroll frames** (`public/frames`): render the strip with depth (`node tools/frames.mjs kitchen --depth`), then `python tools/relay.py kitchen` redraws a few key frames and lays them back onto the 3D scene for all frames in between.
-2. **Stills** (`public/renders`) for the price tool and add-ons: `node tools/stills.mjs --png --out .assets/stills`, then `python tools/photo.py`.
+1. **Scroll frames** (`public/frames`): `node tools/film.mjs kitchen` sends every moment of a strip to a path tracer (Blender Cycles), which follows light the way a camera sees it. Add `--set tall` for phones. A strip takes 20 to 40 minutes on four cores; a stopped run picks up where it left off.
+2. **Stills** (`public/renders`) for the price tool and add-ons: `node tools/stills.mjs`, also path traced.
 3. **Live 3D** for a quick look at a scene in the browser: add `?live` to the address. Bounce light is pre-baked with `npm run bake`.
 
-What the image model is told about each picture is in `tools/photo.json`. Path tracing needs Python with the `bpy` package. The scanned materials are fetched with `node tools/assets.mjs`.
+Set `BPY_PYTHON` to a Python that has the `bpy` package and `PHOTO_PYTHON` to one with numpy and Pillow. The scanned materials and the sky are fetched with `node tools/assets.mjs`; how they are used is in `tools/look.json`.
+
+`tools/photo.py` can redraw a still with a free image model (FLUX.2 klein 4B, Apache 2.0). It is not used for scroll frames: details change from one frame to the next.
 
 After rendering anything run `npm run manifest`.

@@ -11,6 +11,8 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 const { Vector3 } = THREE
 
 let engine: Engine
+/** Textures already written out in this run */
+const sent = new Map<WebGLTexture, number>()
 const canvas = document.querySelector('canvas')!
 const api = {
   async init(o: { w: number; h: number; quality: Quality['name']; tex?: number; msaa?: number }) {
@@ -62,7 +64,26 @@ const api = {
     const room = engine.rooms.get(o.id) as Room, st = o.still ? room.inst.stills?.[o.still] : undefined, p = st?.p ?? o.p ?? 1, base = room.path.at(p)
     const cam = st ? { ...base, ...st, focus: st.focus ?? Math.hypot(st.pos[0] - st.look[0], st.pos[1] - st.look[1], st.pos[2] - st.look[2]), blur: st.blur ?? 0, exposure: st.exposure ?? base.exposure } : base
     room.stage.exporting = true; engine.view({ room, p, cam }); engine.render()
-    const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine, room, p, cam)); a.download = 'scene.bin'; a.click()
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine)); a.download = 'scene.bin'; a.click()
+  },
+  /** One frame of a scroll strip for the path tracer: the scene as a file, plus what the path tracer does not draw (labels, flames) as a see-through picture and how bright the live frame is */
+  async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number }) {
+    const f = api.frame({ ...o, quality: 1 }); engine.rooms.forEach((r) => { r.stage.exporting = true; r.stage.update(r.p) })
+    const small = new OffscreenCanvas(64, 64), x = small.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let live = 0; for (let i = 0; i < d.length; i += 4) live += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 / 4096
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine, sent)); a.download = 'scene.bin'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000)
+    return { live, notes: f.notes, texts: f.texts, overlay: api.overlay(o.w, o.h), exposure: engine.shot!.exposure, focus: engine.shot!.focus, blur: engine.shot!.blur }
+  },
+  /** Only the drawn-on things, cut off where the scene hides them */
+  overlay(w: number, h: number): string | null {
+    const r = engine.renderer, on: THREE.Object3D[] = [], off: THREE.Object3D[] = [], was = new Map<THREE.Material, boolean>()
+    engine.scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (!m.isMesh && !(o as THREE.Points).isPoints) return; if (o.userData.overlay) on.push(o); else if (o.name === 'sky') off.push(o); else for (const q of [m.material].flat()) if (!was.has(q)) { if (q.transparent) off.push(o); else { was.set(q, q.colorWrite); q.colorWrite = false } } })
+    if (!on.length) { was.forEach((v, m) => (m.colorWrite = v)); return null }
+    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace }), a = r.getClearAlpha(); off.forEach((o) => (o.visible = false)); r.setClearAlpha(0); r.setRenderTarget(rt); r.clear(); r.render(engine.scene, engine.camera)
+    const px = new Uint8Array(w * h * 4); r.readRenderTargetPixels(rt, 0, 0, w, h, px); r.setRenderTarget(null); r.setClearAlpha(a); rt.dispose(); off.forEach((o) => (o.visible = true)); was.forEach((v, m) => (m.colorWrite = v))
+    let any = false; const out = new ImageData(w, h)
+    for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const f = ((h - 1 - y) * w + q) * 4, t = (y * w + q) * 4, al = px[f + 3]; if (!al) continue; any = true; const k = (al / 255) ** (-1 / 2.2); for (let c = 0; c < 3; c++) out.data[t + c] = px[f + c] * k; out.data[t + 3] = al }
+    if (!any) return null
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.putImageData(out, 0, 0); return c.toDataURL('image/png')
   },
   /** What is drawn at a point of the last frame (0..1 from the top left): distance, scene, nearest name, material colour */
   pick(x: number, y: number) {
