@@ -1,11 +1,13 @@
 'use client'
-import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { image } from '@/content/renders'
+import { frameAt } from '@/content/renders'
 import { CHAPTERS, PHASE_IDS, type ChapterId } from '@/content/site'
 import { TourPlayer } from './player'
 import { buildTimeline, offsetOf } from './timeline'
+
+/** The moment that says the most about each phase */
+const MOMENT = { before: 0.04, design: 0.25, demolition: 0.4, construction: 0.62, finished: 0.97 }
 
 /**
  * The scroll story. Without motion (or without JavaScript) the same markup reads as an ordinary page:
@@ -13,7 +15,7 @@ import { buildTimeline, offsetOf } from './timeline'
  */
 export function Tour({ chapters, house = false, opening }: { chapters: ChapterId[]; house?: boolean; opening?: ReactNode }) {
   const root = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), frames = useRef<HTMLCanvasElement>(null), gl = useRef<HTMLDivElement>(null), notes = useRef<HTMLDivElement>(null), player = useRef<TourPlayer>(null)
-  const { segments, length } = buildTimeline(chapters, house), poster = image(house ? 'exterior-hero' : `${chapters[0]}-before`), key = chapters.join()
+  const { segments, length } = buildTimeline(chapters, house), first = house ? 'exterior' : chapters[0], poster = frameAt('wide', first, 0), key = chapters.join()
 
   useEffect(() => {
     if (document.documentElement.dataset.motion !== 'on') return
@@ -31,7 +33,7 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
     <section ref={root} className="tour" style={{ '--len': length } as CSSProperties} aria-label="How a remodel goes, step by step">
       <div ref={stage} className="tour-stage">
         <div className="tour-picture" aria-hidden="true">
-          {poster && <Image src={poster.src} alt="" fill sizes="100vw" priority placeholder="blur" blurDataURL={poster.blurDataURL} />}
+          {poster && <picture><source media="(max-aspect-ratio: 4/5)" srcSet={frameAt('tall', first, 0)} /><img src={poster} alt="" width={1440} height={810} fetchPriority="high" /></picture>}
           <canvas ref={frames} className="frames" /><div ref={gl} /><div ref={notes} className="notes" />
         </div>
         {opening && <div className="opening" data-copy="opening" data-on="">{opening}</div>}
@@ -41,10 +43,10 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
             <article key={id} className="story">
               <header data-copy={`${id}.title ${id}.before`} {...(!house && i === 0 ? { 'data-on': '' } : {})}><Title>{c.title}</Title><p>{c.name}</p></header>
               {PHASE_IDS.map((ph) => {
-                const still = image(`${id}-${ph}`)
+                const still = frameAt('wide', id, MOMENT[ph])
                 return (
                   <div key={ph} className="phase" data-copy={`${id}.${ph}`} {...(!house && i === 0 && ph === 'before' ? { 'data-on': '' } : {})}>
-                    {still && <Image className="still" src={still.src} alt={`${c.name}: ${c.phases[ph].label.toLowerCase()} (3D visualization)`} width={still.width} height={still.height} sizes="(min-width: 900px) 60vw, 100vw" />}
+                    {still && <img className="still" src={still} alt={`${c.name}: ${c.phases[ph].label.toLowerCase()} (3D visualization)`} width={1440} height={810} loading="lazy" />}
                     <h3>{c.phases[ph].label}</h3><p>{c.phases[ph].text}</p>
                     {ph === 'finished' && <p className="acts"><Link className="btn" href={house ? `/?service=${id}#estimate` : '#estimate'}>See a price range</Link>{house && <Link className="btn ghost" href={`/${id}`}>More about {id === 'decking' ? 'decks' : id === 'basement' ? 'basements' : id + 's'}</Link>}</p>}
                   </div>

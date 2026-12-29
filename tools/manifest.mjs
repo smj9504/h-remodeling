@@ -15,5 +15,7 @@ for (const f of (await ls('public/renders')).filter((q) => q.endsWith('.webp')))
   const p = `public/renders/${f}`, m = await sharp(p).metadata(), blur = await sharp(p).resize(16, 16, { fit: 'inside' }).webp({ quality: 40 }).toBuffer()
   images[f.slice(0, -5)] = { w: m.width, h: m.height, blur: `data:image/webp;base64,${blur.toString('base64')}` }; hash.update(await readFile(p))
 }
+// Link previews: first frame of the house, last frame of each room
+for (const [strip, last, name] of [['exterior', 0, 'og'], ...['basement', 'kitchen', 'bathroom', 'decking'].map((s) => [s, 1, `og-${s}`])]) { const n = frames[`wide/${strip}`]; if (n) await sharp(`public/frames/wide/${strip}/${String(last * (n - 1)).padStart(3, '0')}.webp`).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 86, mozjpeg: true }).toFile(`public/${name}.jpg`) }
 await writeFile('src/content/render-manifest.json', JSON.stringify({ v: hash.digest('hex').slice(0, 8), frames, images }) + '\n'); await writeFile('src/content/note-tracks.json', JSON.stringify(tracks) + '\n')
 console.log(Object.keys(frames).length, 'strips,', Object.keys(images).length, 'pictures,', Object.keys(tracks).length, 'label tracks')

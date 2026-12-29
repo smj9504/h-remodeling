@@ -30,7 +30,7 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
 
 /* Scroll story: still version */
 .tour { position: relative; background: var(--ink); color: #fff }
-.tour-stage { padding: var(--pad) } .tour-picture { position: relative; aspect-ratio: 16 / 9; overflow: hidden } .tour-picture img { object-fit: cover } .tour-picture canvas, .rail { display: none }
+.tour-stage { padding: var(--pad) } .tour-picture { position: relative; aspect-ratio: 16 / 9; overflow: hidden } .tour-picture img { width: 100%; height: 100%; object-fit: cover } .tour-picture canvas, .rail { display: none }
 .opening, .story > header { padding-block: 2rem 1rem; display: grid; gap: 1rem; max-width: 46rem } .story { padding-top: 3rem } .phase { max-width: 60rem; padding-block: 1.4rem } .phase .still { margin-bottom: 1rem } .phase .acts { margin-top: 1rem }
 .anchor { position: absolute; top: 0 }
 

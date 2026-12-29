@@ -12,8 +12,7 @@ export const dynamicParams = false
 export const generateStaticParams = () => CHAPTERS.map((c) => ({ service: c.id }))
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = chapter((await params).service); if (!c) return {}
-  const im = image(`${c.id}-${c.styles[0].id}`)
-  return { title: `${c.name} in Virginia and Maryland`, description: c.metaDescription, openGraph: { title: `${c.name} | ${BUSINESS.name}`, description: c.metaDescription, ...(im ? { images: [im.src] } : {}) } }
+  return { title: `${c.name} in Virginia and Maryland`, description: c.metaDescription, openGraph: { title: `${c.name} | ${BUSINESS.name}`, description: c.metaDescription, images: [{ url: `/og-${c.id}.jpg`, width: 1200, height: 630 }] } }
 }
 
 export default async function ServicePage({ params }: Props) {

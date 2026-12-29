@@ -1,11 +1,9 @@
 'use client'
 import { useState, useSyncExternalStore, type FormEvent } from 'react'
-import { BUSINESS } from '@/content/site'
+import { BUSINESS, SERVICE_NAMES } from '@/content/site'
 import { estimate, usd } from '@/lib/estimate'
 import { PRICING } from '@/lib/pricing'
 import { readSelection, watchSelection } from './estimator/selection'
-
-const LABEL = { basement: 'Basement', bathroom: 'Bathroom', kitchen: 'Kitchen', decking: 'Deck', sanding: 'Floor sanding', powerwash: 'Power washing', epoxy: 'Garage epoxy' }
 
 export function QuoteForm() {
   const sel = useSyncExternalStore(watchSelection, readSelection, () => null), [attach, setAttach] = useState(true)
@@ -33,7 +31,7 @@ export function QuoteForm() {
       {field('zip', 'ZIP code of the home', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 5 })}
       <label className="field">What would you like done?<textarea name="message" rows={4} maxLength={4000} /></label>
       <label className="hp" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
-      {sel && e && <label className="attach"><input type="checkbox" name="attach" checked={attach} onChange={() => setAttach(!attach)} /><span>Include my price range: {LABEL[sel.service]}, {sel.size.toLocaleString('en-US')} sq ft, {PRICING[sel.service].tiers.find((t) => t.id === sel.tier)?.name.toLowerCase()}, {usd(e.low)} to {usd(e.high)}</span></label>}
+      {sel && e && <label className="attach"><input type="checkbox" name="attach" checked={attach} onChange={() => setAttach(!attach)} /><span>Include my price range: {SERVICE_NAMES[sel.service]}, {sel.size.toLocaleString('en-US')} sq ft, {PRICING[sel.service].tiers.find((t) => t.id === sel.tier)?.name.toLowerCase()}, {usd(e.low)} to {usd(e.high)}</span></label>}
       {error && <p className="err" role="alert">{error}</p>}
       <button className="btn" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Request a quote'}</button>
     </form>
