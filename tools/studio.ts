@@ -64,6 +64,12 @@ const api = {
     room.stage.exporting = true; engine.view({ room, p, cam }); engine.render()
     const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine, room, p, cam)); a.download = 'scene.bin'; a.click()
   },
+  /** What is drawn at a point of the last frame (0..1 from the top left): distance, scene, nearest name, material colour */
+  pick(x: number, y: number) {
+    const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), engine.camera)
+    const seen = (o: THREE.Object3D | null): boolean => !o || (o.visible && seen(o.parent)), name = (o: THREE.Object3D | null): string => (o ? `${name(o.parent)}/${o.name}` : '')
+    return rc.intersectObjects(engine.scene.children, true).filter((h) => seen(h.object)).slice(0, 4).map((h) => { const o = h.object as THREE.Mesh, m = o.material as THREE.MeshStandardMaterial; return `${h.distance.toFixed(2)}m ${name(o)} ${m.name || m.type} #${m.color?.getHexString()} at ${h.point.toArray().map((v) => v.toFixed(2))}` })
+  },
   engine: () => engine,
 }
 export type Studio = typeof api

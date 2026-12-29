@@ -7,7 +7,7 @@ from mathutils import Matrix, Vector
 
 ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out')
 for k, d in dict(w=1600, h=1200, spp=96, threads=0, exposure=1.0, lo=0.42, hi=0.6).items(): ap.add_argument('--' + k, type=type(d), default=d)
-ap.add_argument('--look', default=''); ap.add_argument('--assets', default='.assets'); ap.add_argument('--straight', action='store_true')
+ap.add_argument('--look', default=''); ap.add_argument('--assets', default='.assets'); ap.add_argument('--straight', action='store_true'); ap.add_argument('--shots', default='', help='JSON list of cameras for one frozen scene: raw light for each is saved as <out>/NNN.npy, to be developed by tools/film.py')
 a = ap.parse_args()
 # Photographic look: scanned materials and a photographed sky (tools/look.json). Without it, only the scene's own surfaces are used.
 LOOK = json.load(open(a.look)) if a.look else {'materials': {}, 'skip': []}
@@ -151,6 +151,20 @@ if a.straight:
     # Architectural photographs keep verticals vertical: level the camera and shift the lens instead of tilting it
     f = (zup(C['look']) - zup(C['pos'])).normalized(); flat = Vector((f.x, f.y, 0)); co.rotation_euler = flat.to_track_quat('-Z', 'Y').to_euler(); cam.shift_y = (f.z / flat.length) * cam.lens / cam.sensor_height
 if C['blur'] > 0.02: cam.dof.use_dof = True; cam.dof.focus_distance = C['focus']; cam.dof.aperture_fstop = (cam.lens / 1000) / (0.022 * C['blur'])
+
+def raw(path):
+    s = sc.render.image_settings; s.file_format = 'OPEN_EXR'; s.color_depth = '32'; s.color_mode = 'RGB'; sc.render.filepath = path + '.exr'; bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(path + '.exr'); im.colorspace_settings.name = 'Non-Color'; px = np.empty(a.w * a.h * 4, np.float32); im.pixels.foreach_get(px); bpy.data.images.remove(im); os.remove(path + '.exr'); return np.maximum(px.reshape(a.h, a.w, 4)[::-1, :, :3], 0)
+if a.shots:
+    # Only the camera moves, so the scene is prepared once
+    import time; os.makedirs(a.out, exist_ok=True); sc.render.use_persistent_data = True; T = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    for q in json.load(open(a.shots)):
+        f = f"{a.out}/{q['i']:03d}"
+        if os.path.exists(f + '.npy'): continue
+        t = time.time(); co.matrix_world = T @ Matrix(np.array(q['view']).reshape(4, 4).T.tolist()).inverted(); cam.shift_y = 0; cam.angle_y = 2 * math.atan(1 / q['proj'][5]); cam.dof.use_dof = q.get('blur', 0) > .02
+        if cam.dof.use_dof: cam.dof.focus_distance = q['focus']; cam.dof.aperture_fstop = (cam.lens / 1000) / (.022 * q['blur'])
+        sc.cycles.seed = q['i']; np.save(f + '.npy', np.minimum(raw(f), 6e4).astype(np.float16)); print(f"frame {q['i']} {time.time() - t:.1f}s", flush=True)
+    sys.exit()
 
 s = sc.render.image_settings; s.file_format = 'OPEN_EXR'; s.color_depth = '32'; s.color_mode = 'RGB'; sc.render.filepath = a.out + '.exr'; bpy.ops.render.render(write_still=True)
 im = bpy.data.images.load(a.out + '.exr'); im.colorspace_settings.name = 'Non-Color'; px = np.empty(a.w * a.h * 4, np.float32); im.pixels.foreach_get(px); x = np.maximum(px.reshape(a.h, a.w, 4)[::-1, :, :3].astype(np.float64), 0)

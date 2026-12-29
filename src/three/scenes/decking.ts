@@ -25,6 +25,9 @@ const COACH = [1.78, 4.25]
 const PATH: [number, number][] = [[-3.98, -9.72], [-3.42, -10.2], [-2.74, -10.46], [-2.02, -10.56], [-1.3, -10.5], [-0.6, -10.3], [0.04, -9.98], [0.58, -9.56]]
 const FIRE: V3 = [4.35, GROUND + 0.18, -10.75], LOW = { x0: 1.9, x1: X1, z0: -12.3, z1: -9.24, y: GROUND + 0.18 }
 
+/** Yard corner, late sun: the last frame of the story and the poster */
+const HERO: { pos: V3; look: V3; fov: number; blur: number; focus: number; exposure: number } = { pos: [-2.6, 1, -16.4], look: [3.7, 0.15, -6.6], fov: 41, blur: 0.1, focus: 10.5, exposure: 1.18 }
+
 export const decking: SceneDef = {
   id: 'decking',
   build({ stage, style = 'composite', density }: BuildContext): SceneInstance {
@@ -39,8 +42,8 @@ export const decking: SceneDef = {
         // eye height in the yard, then up for the drawing
         { p: 0, pos: [-0.9, -1.12, -14.9], look: [3.5, -0.62, -6.2], fov: 41, blur: 0.1, focus: 9.5, exposure: 0.86 },
         { p: 0.12, pos: [-0.2, -0.95, -14.5], look: [3.7, -0.6, -6.2], fov: 41, exposure: 0.86 },
-        { p: 0.21, pos: [-3, 1.95, -16.9], look: [2, -1.15, -7.1], fov: 44, exposure: 0.92 },
-        { p: 0.29, pos: [-2.6, 2.1, -16.6], look: [2.1, -1.15, -7.1], fov: 44, exposure: 0.92 },
+        { p: 0.21, pos: [-3, 1.95, -16.9], look: [2.8, -1.1, -7.1], fov: 44, exposure: 0.92 },
+        { p: 0.29, pos: [-2.6, 2.1, -16.6], look: [2.9, -1.1, -7.1], fov: 44, exposure: 0.92 },
         // demolition, then down to the footings
         { p: 0.37, pos: [0.7, 0.75, -14.2], look: [3, -1.2, -7.2], fov: 45, exposure: 0.88 },
         { p: 0.43, pos: [0.2, -0.3, -13.6], look: [3.1, -1.55, -7.4], fov: 45, exposure: 0.88 },
@@ -56,7 +59,7 @@ export const decking: SceneDef = {
         { p: 0.88, pos: [1.35, 1.75, -9.6], look: [4.1, 0.2, -5.9], fov: 52, blur: 0.12, exposure: 0.95 },
         { p: 0.925, pos: [1.12, 1.52, -8.75], look: [4.3, 0.36, -5.75], fov: 54, blur: 0.15, focus: 3.6, exposure: 1 },
         { p: 0.955, pos: [1.2, 1.56, -9.1], look: [4.1, 0.3, -5.8], fov: 52, blur: 0.12, focus: 3.8, exposure: 1 },
-        { p: 1, pos: [-3, 1.3, -17.2], look: [2.8, 0.25, -6.6], fov: 41, blur: 0.1, focus: 11, exposure: 1.18 },
+        { p: 1, ...HERO },
       ],
       // soffit lights over the patio, a kitchen with its lights on behind the glass, coach lights on the siding
       lamps: (p): Lamp[] => [
@@ -67,11 +70,14 @@ export const decking: SceneDef = {
       ],
       notes: [
         { p: [0.03, 0.12], at: [4.9, 0.72, -7.6], text: 'Loose balusters' }, { p: [0.03, 0.12], at: [0.9, -1.2, -7.6], text: 'Sagging stairs' }, { p: [0.2, 0.28], at: [1.6, 0.9, -9.1], text: 'Nearly triple size' },
-        { p: [0.55, 0.62], at: [3.75, -0.1, -9.1], text: 'Joists every 16"' }, { p: [0.68, 0.725], at: [2.2, 0, -7.2], text: 'Hidden fasteners' }, { p: [0.955, 1], at: [3.7, 1.0, -9.04], text: 'No-paint railing' },
+        { p: [0.55, 0.62], at: [3.75, -0.1, -9.1], text: 'Joists every 16"' }, { p: [0.68, 0.725], at: [2.2, 0, -7.2], text: style === 'classic' ? 'Boards laid tight and straight' : 'Hidden fasteners' }, { p: [0.967, 1], at: [3.7, 1.0, -9.04], text: ({ cedar: 'Cedar and black balusters', premium: 'Open cable railing', classic: 'Stained wood railing' } as Record<string, string>)[style] ?? 'No-paint railing' },
       ],
-      sun: (p) => { const g = gold(p); return { dir: REAR_SUN, day: lerp(0.9, 0.22, g), dusk: 0.18 * g, cloud: lerp(0.8, 0.5, g), color: new THREE.Color('#ffecd2').lerp(new THREE.Color('#ffc080'), g), intensity: lerp(lerp(9.5, 12, smooth(seg(p, 0.14, 0.45))), 15.5, g) } },
+      sun: (p) => { const g = gold(p); return { dir: REAR_SUN, day: lerp(0.9, 0.22, g), dusk: 0.18 * g, cloud: lerp(0.8, 0.5, g), color: new THREE.Color('#ffecd2').lerp(new THREE.Color('#ffc080'), g), intensity: lerp(lerp(9.5, 12, smooth(seg(p, 0.14, 0.45))), 12.6, g) } },
       stills: {
-        hero: { p: 1, pos: [-3, 1.3, -17.2], look: [2.8, 0.25, -6.6], fov: 41, blur: 0.1, focus: 11, exposure: 1.18 },
+        hero: { p: 1, ...HERO },
+        // same viewpoint, old deck
+        before: { p: 0, ...HERO, exposure: 0.88 },
+        corner: { p: 1, pos: [9.8, 1.3, -15.8], look: [3.3, 0.1, -6], fov: 42, blur: 0.1, focus: 11, exposure: 1.15 },
         card: look.kit.pergola ? { p: 1, pos: [-1.7, 2.4, -17.1], look: [3.35, -0.5, -8], fov: 46, blur: 0.08, focus: 10, exposure: 1.18 } : { p: 1, pos: [-1.2, 2.3, -14.3], look: [3.15, -0.25, -6.8], fov: 46, blur: 0.08, focus: 8.6, exposure: 1.12 },
       },
     }
@@ -115,6 +121,15 @@ const put = (stage: Stage, o: THREE.Object3D, p: V3, ry: number, t: PartTiming =
 /** Patch where the old deck kept the grass from growing */
 const BARE = { x: 4.7, z: -6.55 }
 const bare = (a: number): [number, number] => { const k = 1 + 0.1 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 7) + 0.035 * Math.sin(a * 13 + 2); return [BARE.x + Math.cos(a) * 2.05 * k, BARE.z + Math.sin(a) * 1.5 * k] }
+/** Trodden earth, thinning out and dipping under the lawn at its edge */
+function trodden(stage: Stage) {
+  const P: number[] = [], C: number[] = [], I: number[] = [], N = 120, rings = [0, 0.5, 0.78, 0.92, 1.08]
+  rings.forEach((q, k) => { for (let i = 0; i <= N; i++) { const [x, z] = bare((i / N) * 6.2832); P.push(lerp(BARE.x, x, q), GROUND + (k > 2 ? 0.012 - (q - 0.78) * 0.075 + 0.004 * Math.sin(i * 1.7 + k) + 0.004 * Math.sin(i * 0.6) : 0.012), lerp(BARE.z, z, q)); C.push(1, 1, 1, [1, 0.96, 0.86, 0.5, 0][k]) } })
+  for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < N; i++) { const v = k * (N + 1) + i, w = v + N + 1; I.push(v, v + 1, w, w, v + 1, w + 1) }
+  const dirt = new THREE.BufferGeometry(); dirt.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); dirt.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); dirt.setIndex(I); dirt.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+  const m = stage.mats, soil = m.copy(m.surface('soil', { cA: '#927c60', cB: '#735d43', cC: '#ab977b', vertexColors: true })); soil.transparent = true; soil.depthWrite = false; soil.side = THREE.DoubleSide
+  stage.add(stage.mesh(metricUV(dirt), soil), { out: [0.76, 0.775], to: [0, -0.06, 0] })
+}
 function old(stage: Stage, density: number) {
   const m = stage.mats, r = rng(7), { x0, x1, z0, y } = OLD, W = x1 - x0, wood = m.surface('deckPainted'), raw = m.surface('deckPainted', { k: [8, 0.07, 0.7, 1], seed: 305, color: '#c9c2b8' })
   // the whole thing has settled away from the house
@@ -164,8 +179,7 @@ function old(stage: Stage, density: number) {
   const twig: THREE.BufferGeometry[] = []; for (let i = 0; i < 16; i++) { const a = r() * 6.28, l = 0.14 + r() * 0.24, s = 0.1 + r() * 0.14; twig.push(tube([[Math.cos(a) * 0.05, 0.24, Math.sin(a) * 0.05], [Math.cos(a) * s * 0.7, 0.24 + l * 0.7, Math.sin(a) * s * 0.7], [Math.cos(a) * s * 1.5, 0.24 + l * 0.8, Math.sin(a) * s * 1.5]], 0.0025, { seg: 5, radial: 4 })) }
   put(stage, stage.mesh(merge(twig), m.plain({ color: '#6b5636', rough: 0.95 })), [3.85, y, -7.25], 0, gone, inner)
   // nothing but weeds and bare earth in its shade
-  const dirt = new THREE.CircleGeometry(1, 60, 0, 6.2832), dp = dirt.attributes.position as THREE.BufferAttribute; for (let i = 1; i < dp.count; i++) { const [x, z] = bare(Math.atan2(dp.getY(i), dp.getX(i))); dp.setXYZ(i, x, 0, z) } dp.setXYZ(0, BARE.x, 0.012, BARE.z); dirt.computeVertexNormals(); const nn = dirt.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0)
-  const earth = stage.mesh(metricUV(dirt), m.surface('soil', { cA: '#a08a6c', cB: '#80694c', cC: '#b8a488' }), [0, GROUND + 0.004, 0]); earth.material = m.copy(earth.material as LitMaterial); (earth.material as LitMaterial).side = THREE.DoubleSide; stage.add(earth, { out: [0.76, 0.775], to: [0, -0.06, 0] })
+  trodden(stage)
   const g = new Garden(during(stage, { out: [0.425, 0.44], to: [0, -0.5, 0] }), density), weed = ['#6d7a3a', '#7f8344', '#5c6b33', '#948a52']
   for (let i = 0; i < 46; i++) { const post = lean[i % 3], near = i < 24, a = r() * 6.28, d = 0.16 + r() * 0.34, x = near ? post[0] + Math.cos(a) * d * 1.3 : lerp(2.7, 6.6, r()), z = near ? z0 + 0.44 + Math.sin(a) * d : r() > 0.5 ? -7.85 - r() * 0.5 : -5.1 - r() * 0.3; if (!near && x > 3.2 && x < 5.9 && z > -6.5) continue; g.clump([x, GROUND, z], 0.16 + r() * 0.26, 0.3, i + 700, weed) }
   g.plant()
@@ -184,8 +198,8 @@ function design(stage: Stage) {
   for (let i = 1; i < n; i++) vol.push([X0 - i * run, Y - i * rise - 0.03, z[0], X0 - (i - 1) * run, Y - i * rise, z[1]])
   blueprint(stage, {
     window: [0.145, 0.315], volumes: vol, thickness: 0.026, color: '#1a66e8', dims: [
-      { a: [X0, Y, Z0 - 0.45], b: [X1, Y, Z0 - 0.45], text: "20'-8\"", at: [4.4, Y - 0.1, Z0 - 0.45] },
-      { a: [X1 + 0.5, Y, Z0], b: [X1 + 0.5, Y, Z1], text: "14'-1\"", at: [X1 + 0.6, Y + 0.45, -7.4] },
+      { a: [X0, Y, Z0 - 0.45], b: [X1, Y, Z0 - 0.45], text: "20'-8\"", at: [3.7, Y - 0.1, Z0 - 0.45] },
+      { a: [X1 + 0.5, Y, Z0], b: [X1 + 0.5, Y, Z1], text: "14'-1\"", at: [X1 + 0.1, Y + 0.42, -6.3] },
       { a: [X1 + 0.4, GROUND, Z0], b: [X1 + 0.4, Y, Z0], text: "9'-0\"", at: [X1 + 0.65, -1.7, Z0] },
     ],
   })
@@ -393,16 +407,18 @@ function evening(stage: Stage) { let was = 0; stage.tween((p) => { const k = Mat
 function mow(stage: Stage, L: Look) {
   let lawn = null as THREE.InstancedMesh | null, full: Float32Array | undefined, was = -1
   const now: number[] = [], later: number[] = [], M = new THREE.Matrix4()
-  const shade = (x: number, z: number) => { const [a, b] = bare(Math.atan2((z - BARE.z) / 1.5, (x - BARE.x) / 2.05)); return Math.hypot(x - BARE.x, z - BARE.z) < Math.hypot(a - BARE.x, b - BARE.z) - 0.04 }
+  const shade = (x: number, z: number) => { const [a, b] = bare(Math.atan2((z - BARE.z) / 1.5, (x - BARE.x) / 2.05)); return Math.hypot(x - BARE.x, z - BARE.z) < Math.hypot(a - BARE.x, b - BARE.z) * (0.8 + 0.12 * Math.sin(x * 23) * Math.cos(z * 19)) }
   const built = (x: number, z: number) => (x > X0 - 0.2 && x < X1 + 0.2 && z > Z0 - 0.2 && z < Z1) || (x > -4.85 && x < -3 && z > -9.4 && z < -7.2) || (x > -3 && x < 0.5 && z > -9.95 && z < -7.45) || PATH.some(([a, b]) => Math.hypot(x - a, z - b) < 0.27) || (L.kit.pergola && x > LOW.x0 - 0.1 && x < LOW.x1 + 0.1 && z > LOW.z0 - 0.45 && z < LOW.z1)
   stage.tween((p) => {
     if (!lawn) {
       lawn = (stage.group.parent?.children.find((o) => o.name === 'exterior')?.getObjectByName('foliage-blade') ?? null) as THREE.InstancedMesh | null; if (!lawn) return
       for (let i = 0; i < lawn.count; i++) { lawn.getMatrixAt(i, M); const x = M.elements[12], z = M.elements[14]; if (M.elements[13] > GROUND + 0.2) continue; if (shade(x, z)) now.push(i); else if (built(x, z)) later.push(i) }
-      full = (lawn.instanceMatrix.array as Float32Array).slice()
+      full = (lawn.instanceMatrix.array as Float32Array).slice(); later.sort((a, b) => full![b * 16 + 12] - full![a * 16 + 12])
     }
-    const want = p > 0.44 ? 1 : 0; if (want === was) return
-    was = want; const cut = (list: number[], on: boolean) => { for (const i of list) for (let k = 0; k < 12; k++) lawn!.instanceMatrix.array[i * 16 + k] = on ? 0 : full![i * 16 + k] }
-    cut(now, true); cut(later, !!want); lawn.instanceMatrix.needsUpdate = true
+    // the turf comes off from east to west just before the gravel goes down
+    const upTo = Math.round(later.length * Math.round(seg(p, 0.738, 0.766) * 20) / 20); if (upTo === was) return
+    const A = lawn.instanceMatrix.array, cut = (i: number, on: boolean) => { for (let k = 0; k < 12; k++) A[i * 16 + k] = on ? 0 : full![i * 16 + k] }
+    if (was < 0) now.forEach((i) => cut(i, true))
+    later.forEach((i, n) => cut(i, n < upTo)); was = upTo; lawn.instanceMatrix.needsUpdate = true
   })
 }

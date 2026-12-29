@@ -44,7 +44,7 @@ export type LitMaterial = THREE.MeshPhysicalMaterial | THREE.MeshStandardMateria
 export class MaterialSet {
   readonly uniforms: PatchUniforms = {
     uP: { value: 0 }, uWipe: { value: new THREE.Vector4() }, uWipeN: { value: new THREE.Vector4() },
-    uBoxMin: { value: new THREE.Vector3(-1e4, -1e4, -1e4) }, uBoxMax: { value: new THREE.Vector3(1e4, 1e4, 1e4) }, uBoxPos: { value: new THREE.Vector3() }, uIblDiffuse: { value: 1 },
+    uBoxMin: { value: new THREE.Vector3(-1e4, -1e4, -1e4) }, uBoxMax: { value: new THREE.Vector3(1e4, 1e4, 1e4) }, uBoxPos: { value: new THREE.Vector3() }, uIblDiffuse: { value: 1 }, uRoomGain: { value: 1 },
   }
   readonly all = new Set<LitMaterial>()
   private cache = new Map<string, LitMaterial>()

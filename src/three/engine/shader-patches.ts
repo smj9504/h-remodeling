@@ -15,6 +15,8 @@ export interface PatchUniforms {
   uBoxMax: THREE.IUniform<THREE.Vector3>
   uBoxPos: THREE.IUniform<THREE.Vector3>
   uIblDiffuse: THREE.IUniform<number>
+  /** Brightens everything a room gives off by itself: bounced light, reflections, glowing parts */
+  uRoomGain: THREE.IUniform<number>
 }
 
 export const LIFE_PARS = /* glsl */ `
@@ -68,13 +70,14 @@ if(wd+wn*uWipeN.y>0.) discard; }
 
 export function patchFragment(shader: { fragmentShader: string }) {
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec3 vWipePos;\n#ifdef USE_WIPE\nuniform vec4 uWipe; uniform vec4 uWipeN;\n#endif\nuniform vec3 uBoxMin,uBoxMax,uBoxPos; uniform float uIblDiffuse;`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 vWipePos;\n#ifdef USE_WIPE\nuniform vec4 uWipe; uniform vec4 uWipeN;\n#endif\nuniform vec3 uBoxMin,uBoxMax,uBoxPos; uniform float uIblDiffuse,uRoomGain;`)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${WIPE_FRAG}`)
     // A room's materials always read the room's own probes, clamped to its box: reveals, wells and wall tops just outside it would turn black otherwise. Outdoor materials live on sky light alone.
     .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/if \( isInsideLightProbeGrid.*;/, `
 #ifdef USE_BOXENV
 if ( distance( probesMin[ i ], uBoxMin ) < .01 ) probeGrid = UNROLLED_LOOP_INDEX;
-#endif`))
+#endif`).replace('irradiance += getLightProbeGridIrradiance(', 'irradiance += uRoomGain * getLightProbeGridIrradiance('))
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uRoomGain;')
     .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment
       .replace('return PI * envMapColor.rgb * envMapIntensity;', 'return PI * envMapColor.rgb * envMapIntensity * uIblDiffuse;')
       .replace('vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );', /* glsl */ `
@@ -82,7 +85,7 @@ if ( distance( probesMin[ i ], uBoxMin ) < .01 ) probeGrid = UNROLLED_LOOP_INDEX
 { vec3 wp=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz; vec3 ra=(uBoxMax-wp)/reflectVec, rb=(uBoxMin-wp)/reflectVec; vec3 rm=max(ra,rb); float t=min(min(rm.x,rm.y),rm.z);
   vec3 inside=step(uBoxMin-.05,wp)*step(wp,uBoxMax+.05); if(inside.x*inside.y*inside.z>.5&&t>0.) reflectVec=normalize(mix(wp+reflectVec*t-uBoxPos,reflectVec,roughness*roughness)); }
 #endif
-vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );`))
+vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) ); envMapColor.rgb *= uRoomGain;`))
 }
 
 /** Shadow passes have to run the same instance animation and wipe, or shadows would show parts that are not there. */

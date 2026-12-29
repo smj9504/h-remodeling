@@ -64,11 +64,19 @@ export class Stage {
   readonly group = new THREE.Group()
   /** The scene's own stand-in garden, for when it is shown alone. The engine hides it while the real one (the exterior scene) is in view. */
   readonly yard = new THREE.Group()
+  /** Placeholders this scene keeps where another scene belongs, by its id. The engine hides them while that scene is in view. */
+  readonly standIns = new Map<string, THREE.Group>()
   /** True while the scene is being written out for the path tracer, so heavy stand-ins can take over */
   exporting = false
   private updates: ((p: number) => void)[] = []
 
   constructor(readonly mats: MaterialSet, private uP = mats.uniforms.uP) { this.yard.name = 'own-yard'; this.group.add(this.yard) }
+
+  standIn(id: string): THREE.Group {
+    let g = this.standIns.get(id)
+    if (!g) { g = new THREE.Group(); g.name = 'stand-in-' + id; this.standIns.set(id, g); this.group.add(g) }
+    return g
+  }
 
   /** Shorthand: make a mesh that casts and receives shadows. Not yet on the timeline. */
   mesh(g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], pos: V3 = [0, 0, 0], rot: V3 = [0, 0, 0]): THREE.Mesh {

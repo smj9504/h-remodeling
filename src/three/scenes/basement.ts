@@ -3,7 +3,7 @@ import type { BuildContext, Lamp, SceneDef, SceneInstance } from '../engine/type
 import { lerp, seg, smooth, stagger, type FieldItem, type PartTiming } from '../engine/stage'
 import type { LitMaterial } from '../engine/materials'
 import { at, box, cyl, extrude, lathe, merge, metricUV, pipe, plane, rng, softBox, tube, wall, type V3 } from '../kit/geo'
-import { batts, casing, circle, doorSlab, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, yardRing, type Opening } from '../kit/envelope'
+import { batts, casing, circle, crownRun, doorSlab, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, yardRing, type Opening } from '../kit/envelope'
 import { blueprint } from '../kit/blueprint'
 import * as job from '../kit/jobsite'
 import * as F from '../kit/furniture'
@@ -101,11 +101,11 @@ function shell({ m, stage, M, frames }: Kit) {
   const hole: Opening = [WELL[0] + L, WELL[1] + L, WELL[2] + L, WELL[3] + L]
   const deck = skin(stage, lid(R[0] - L, R[2] - L, R[3] + L, R[5] + L, [hole]), m.surface('subfloor', { color: '#a58a66' }), [0, DECK, 0]); stage.add(deck)
   const cap = new THREE.Mesh(lid(R[0] - L, R[2] - L, R[3] + L, R[5] + L, [hole]), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide })); cap.position.y = DECK + 0.05; cap.castShadow = true; stage.group.add(cap)
-  // Stairwell up to the main floor: inward-facing shaft with daylight from the hall at the top
+  // Stairwell up to the main floor: inward-facing shaft with daylight from the hall at the top. It stands inside the dining room, so it is only drawn for a camera below that floor.
   const cx = (x1 + 2.6) / 2, cz = (z + R[5]) / 2, w = 2.6 - x1, d = R[5] - z, top = 4.9, hall = m.surface('drywall', { color: '#d8d0c2' })
   const side = (sw: number, p: V3, ry: number, y0: number) => at(panel(sw, top - y0).translate(-sw / 2, 0, 0), p[0], y0, p[2], 0, ry, 0)
-  stage.add(skin(stage, merge([side(w, [cx, 0, R[5] - 0.001], Math.PI, DECK), side(w, [cx, 0, z], 0, DECK), side(d, [2.6, 0, cz], -Math.PI / 2, DECK), side(d, [x1, 0, cz], Math.PI / 2, 2.85)]), hall))
-  stage.add(skin(stage, lid(x1, z, 2.6, R[5]), m.plain({ color: '#d8d0c2', emissive: '#ffe2bd', emissiveIntensity: 0.55 }), [0, top, 0]))
+  const shaft = [skin(stage, merge([side(w, [cx, 0, R[5] - 0.001], Math.PI, DECK), side(w, [cx, 0, z], 0, DECK), side(d, [2.6, 0, cz], -Math.PI / 2, DECK), side(d, [x1, 0, cz], Math.PI / 2, 2.85)]), hall), skin(stage, lid(x1, z, 2.6, R[5]), m.plain({ color: '#d8d0c2', emissive: '#ffe2bd', emissiveIntensity: 0.55 }), [0, top, 0])]
+  for (const o of shaft) stage.add(o).onBeforeRender = (_r, _s, cam) => o.geometry.setDrawRange(0, cam.matrixWorld.elements[13] < stage.group.position.y - PLAN.basement.origin[1] ? Infinity : 0)
 
   // Joists front to back, lapped over the steel beam; headers frame the stairwell
   const J: FieldItem[] = [], len = 4.72, sp = 0.4064
@@ -305,9 +305,9 @@ function build(k: Kit) {
     stage.tween((p) => { const t = seg(p, ...w); roll.visible = t > 0 && t < 1; const q = lerp(0.1, 0.045, t); roll.scale.set(q / 0.085, q / 0.085, 1); roll.position.set(4.15 - t * 8.3, q, z); roll.rotation.z = t * 40 })
   }
   const planks: FieldItem[] = [], pw = 0.181, rows = Math.ceil((R[5] - R[2]) / pw), PL = 1.52, r = rng(31), tone = k.style === 'bar' ? ['#ffffff', '#e4d8cb', '#cfc0b0', '#f2e9df'] : ['#ffffff', '#f1e7da', '#e4d6c4', '#f8f1e8', '#ead9c2']
-  for (let j = 0; j < rows; j++) { let x = R[0] - r() * PL * 0.8 - 0.1; const z = R[2] + (j + 0.5) * pw; while (x < R[3]) { const c = x + PL / 2, d = seg(c, R[0], R[3]) * 0.72 + (j / rows) * 0.28; planks.push({ p: [c, FF - 0.004, z], in: stagger(Math.round(d * 400), 401, W.floor[0], W.floor[1], 0.1), color: tone[Math.floor(r() * tone.length)], uv: [r() * 2.4, r() * 0.6] }); x += PL } }
+  for (let j = 0; j < rows; j++) { let x = R[0] - r() * PL * 0.8 - 0.1; const z = R[2] + (j + 0.5) * pw; while (x < R[3]) { const a = Math.max(x, R[0]), b = Math.min(x + PL, R[3]), c = (a + b) / 2, d = seg(c, R[0], R[3]) * 0.72 + (j / rows) * 0.28; if (b - a > 0.03) planks.push({ p: [c, FF - 0.004, z], s: [(b - a - 0.0012) / PL, 1, 1], in: stagger(Math.round(d * 400), 401, W.floor[0], W.floor[1], 0.1), color: tone[Math.floor(r() * tone.length)], uv: [r() * 2.4, r() * 0.6] }); x += PL } }
   const wood = k.style === 'bar' ? m.surface('walnut', { rough: 0.85, color: '#d9cbbd' }) : m.surface('oakNatural', { rough: 0.92, color: '#eae3da' })
-  stage.field(box(PL - 0.0012, 0.008, pw - 0.0012, { bevel: 0.0014 }), wood, planks, { from: [0.42, 0.14, 0], castShadow: false })
+  stage.field(box(PL, 0.008, pw - 0.0012, { bevel: 0.0014 }), wood, planks, { from: [0.42, 0.14, 0], castShadow: false })
 
   // New window and slider, then trim
   const nw = new Parts().put(new Parts().from(windowUnit(stage, WIN, { cols: 3, rows: 2 })), [WIN[0], WIN[1], -0.13]).put(new Parts().from(slider(stage, m.plain({ color: '#f4f3ef', rough: 0.35 }), m.glass(), 0.13, 0.07)), [DOOR[0], 0, -0.13])
@@ -316,8 +316,10 @@ function build(k: Kit) {
   const nj = new Parts().add(M.trim, jamb(WIN, 0.2), jamb(DOOR, 0.2)); stage.add(nj.group(stage), { in: [0.63, 0.65], from: [0, 0, 0.3] }, frames.n.g)
   tr(merge([casing(WIN), casing(DOOR), trimRun(8.3, PROFILES.base, FF, [DOOR])]), frames.n.g, 0)
   tr(merge([casing(mdoor), jamb(mdoor, 0.115), trimRun(3.55, PROFILES.base, FF, gym ? [mdoor] : [mdoor, [1.18, 0, 3.55, 1]])]), frames.bar.g, 1)
-  tr(trimRun(7.6, PROFILES.base, FF, gym ? [] : [[-0.1, 0, 1.92, 1], [3.45, 0, 7.6, 1]]), frames.w.g, 4); tr(trimRun(7.6, PROFILES.base, FF), frames.e.g, 5); tr(trimRun(0.415, PROFILES.base, FF), frames.nib.g, 5) // runs past the wall end to close the outside corner
-  tr(at(trimRun(3.6 - 0.06, PROFILES.base, FF), 0.06, 0, -0.001), frames.stair.g, 6); tr(trimRun(R[3] - ST.x0, PROFILES.base, FF), frames.s.g, 6)
+  tr(trimRun(7.6, PROFILES.base, FF, gym ? [] : [[-0.1, 0, 1.92, 1], [3.45, 0, 7.6, 1]]), frames.w.g, 4)
+  // east wall to the foot of the stairs, then the stair wall and round its end
+  const run = (path: [number, number][]) => crownRun(path, FF, PROFILES.base.slice(1))
+  stage.add(stage.mesh(merge([run([[R[3], R[2]], [R[3], R[5]], [ST.x0, R[5]]]), run([[ST.x0 - 0.06, ST.z], [ST.x1, ST.z], [ST.x1, MECH], [ST.x1 - 0.002, MECH]])]), M.trim), { in: part(W.trim, 5, 8, 0.4), from: [0, 0.12, -0.35] })
   const dr = new Parts().add(M.trim, at(doorSlab(0.77, 2.0), 0, FF + 0.005, 0)).add(M.brass, at(lathe([[0, 0], [0.026, 0], [0.026, 0.006], [0.011, 0.012], [0.011, 0.03], [0.026, 0.042], [0.028, 0.052], [0.018, 0.064], [0, 0.066]], 24), 0.71, 0.96, 0.018, Math.PI / 2))
   place(dr, { in: part(W.trim, 6, 8, 0.4), from: [0, 0, 0.6] }, [mdoor[0] + 0.006, 0, -0.045], 0, frames.bar.g)
   const pl = new Parts(), sw1 = m.plain({ color: '#f7f5f0', rough: 0.35 }); for (const [x, y] of [[3.62, 0.38], [0.6, 0.38]]) pl.add(sw1, at(plate(), x, y, 0.003)); pl.add(sw1, at(plate('switch'), 4.98, 1.15, 0.003), at(plate('switch'), 4.905, 1.15, 0.003))
@@ -356,7 +358,9 @@ function ceilings({ stage, M, led, style }: Kit, raw: LitMaterial, mud: LitMater
 
   // Board, mud and paint on the two ceiling levels and the tray's inner faces
   const ring = (o: number) => { const h = HIGH - LOW, q = (l: number) => panel(l, h).translate(-l / 2, 0, 0); return merge([at(q(z1 - z0), x0 + o, LOW, (z0 + z1) / 2, 0, Math.PI / 2, 0), at(q(z1 - z0), x1 - o, LOW, (z0 + z1) / 2, 0, -Math.PI / 2, 0), at(q(x1 - x0), 0, LOW, z0 + o, 0, 0, 0), at(q(x1 - x0), 0, LOW, z1 - o, 0, Math.PI, 0)]) }
-  const all = (o: number) => merge([lid(R[0], R[2], R[3], R[5], [hole, well]).translate(0, LOW - o, 0), lid(x0, z0, x1, z1).translate(0, HIGH - o, 0), ring(o)])
+  // the lower level reaches 4 mm over the edge of the tray, or cove light would sparkle through the seam
+  const edge = hole.map((v, i) => v + (i < 2 ? 0.004 : -0.004)) as Opening
+  const all = (o: number) => merge([lid(R[0], R[2], R[3], R[5], [edge, well]).translate(0, LOW - o, 0), lid(x0, z0, x1, z1).translate(0, HIGH - o, 0), ring(o)])
   const up: FieldItem[] = [], lay = (rs: ReturnType<typeof sheets>, x: number, y: number, z: number) => rs.forEach(({ r: [a, b, c, d], i: q, j }) => up.push({ p: [x + (a + c) / 2, y + 0.0065, z + (b + d) / 2], s: [c - a, 1, d - b], in: part([W.board[0], W.board[1] - 0.015], q + j * 0.5, 9, 0.3) }))
   lay(sheets(R[3] - R[0], R[5] - R[2], [hole, well]), R[0], LOW, R[2]); lay(sheets(x1 - x0, z1 - z0, []), x0, HIGH, z0)
   stage.field(box(1, 0.0127, 1, { bevel: 0 }), raw, up, { from: [0.2, -1.2, 0], out: [MUDDED, MUDDED + 0.001], uvJitter: [1, 1] })

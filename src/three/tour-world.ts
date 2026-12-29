@@ -43,7 +43,7 @@ function linkPath(A: Room, B: Room): CameraPath {
   const yard = !B.def.room ? { pos: [13, b.pos[1] + 1.4, -9] as [number, number, number], look: [3, -0.5, -5.5] as [number, number, number] } : null
   return new CameraPath([
     key(0, a), ...(oa ? [{ p: 0.26, ...oa, fov: 46, blur: 0, exposure: (a.exposure + ex) / 2 }] : []),
-    { p: 0.5, pos: [15.5, midY, midZ], look: [3.4, midY - 0.4, midZ + 0.2], fov: 40, blur: 0, exposure: ex + 0.25 },
+    { p: 0.5, pos: [15.5, midY, midZ], look: [3.4, midY - 0.4, midZ + 0.2], fov: 40, blur: 0, exposure: ex + 0.1 },
     ...(ob ? [{ p: 0.74, ...ob, fov: 46, blur: 0, exposure: (b.exposure + ex) / 2 }] : yard ? [{ p: 0.76, ...yard, fov: 46, blur: 0, exposure: ex }] : []), key(1, b),
   ])
 }
@@ -66,9 +66,12 @@ export function showStrip(engine: Engine, strip: string, p: number, order: strin
     if (id !== a && id !== b) engine.progress(r, order.indexOf(id) < at ? 1 : 0)
   }
   const A = engine.rooms.get(a)!, B = b && engine.rooms.get(b)
-  if (!B) { engine.view({ room: A, p, parallax }); return }
+  // The opening and the moves look into rooms from the daylight outside; each one keeps the exposure of its own chapter
+  const lift = (cam: CamState, k = 1) => (r: Room) => (r.def.room ? lerp(1, Math.min(3.2, Math.max(1, r.path.at(r.p).exposure / cam.exposure)), k) : 1)
+  const rooms = [...engine.rooms.values()].filter((r) => r.def.room && r.stage.group.visible)
+  if (!B) { engine.view(a === 'exterior' ? { room: A, p, parallax, lamps: rooms.map((r) => [r, 1]), gain: lift(A.path.at(p)) } : { room: A, p, parallax }); return }
   engine.progress(A, 1); engine.progress(B, 0)
   // Light the space the camera is closest to; the sun travels from where one chapter has it to where the next one does
-  const first = p < 0.5
-  engine.view({ room: first ? A : B, p: first ? 1 : 0, worldCam: linkPath(A, B).at(p), lamps: first ? 1 - smooth(seg(p, 0.25, 0.5)) : smooth(seg(p, 0.5, 0.75)), sun: mix(A.inst.sun(1), B.inst.sun(0), smooth(p)) })
+  const first = p < 0.5, worldCam = linkPath(A, B).at(p), out = 1 - smooth(seg(p, 0.25, 0.5)), lamps = (first ? (a === 'exterior' ? rooms : [A]) : [B]).map((r): [Room, number] => [r, first ? (r === B ? 1 : out) : a === 'exterior' ? 1 : smooth(seg(p, 0.5, 0.75))])
+  engine.view({ room: first ? A : B, p: first ? 1 : 0, worldCam, lamps, gain: lift(worldCam, B.def.room ? 1 : 1 - smooth(p)), sun: mix(A.inst.sun(1), B.inst.sun(0), smooth(p)) })
 }

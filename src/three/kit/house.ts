@@ -239,7 +239,7 @@ const PANELS: Opening[] = [[0.85, Y2, 4.8, Y3], [-0.75, Y1, 4.8, Y2], [-3.15, -2
 export const PANEL_RECTS: Opening[] = PANELS.map(([a, b, c, d]) => [-c, Math.max(b, -2.56), -a, Math.min(d, 5.62)])
 const underRake = (y: number) => (HOUSE.ridge - 0.29 - y) / PITCH
 
-export interface House { mats: Mats; /** bath, kitchen, basement */ panels: THREE.Group[]; section: THREE.Group }
+export interface House { mats: Mats; /** bath, kitchen, basement */ panels: THREE.Group[]; /** the cut edge and the closed-off rooms behind it */ section: THREE.Object3D[] }
 
 export function buildHouse(stage: Stage): House {
   const m = houseMats(stage), k = new Kit(stage, m)
@@ -351,7 +351,7 @@ function rear(k: Kit) {
   k.add(m.shell, at(wall(13.86, 5.75 - y0, 0.065, all.map((o) => (o[1] < -2.8 ? [o[0] + 6.93, 0.25, o[2] + 6.93, o[3] - y0] as Opening : rel(o)))), -6.93, y0, -0.0475), f)
   const doorsLow = own.filter((o) => o[1] < -2.8)
   k.laps(m.siding, laps({ u: () => [-6.9, 6.9], y: [-2.56, 5.45], cut: all, seam: 3.66 }), f)
-  let u = -7; for (const d of [...doorsLow, [7, 0, 7, 0] as Opening]) { k.add(m.concrete, slab([u, -3.3, -0.1], [d[0], -2.56, 0.004], 0), f); u = d[2] }
+  let u = -7; for (const d of [...doorsLow, [7, 0, 7, 0] as Opening]) { k.add(m.concrete, slab([u, -3.3, -0.075], [d[0], -2.56, 0.004], 0), f); u = d[2] }
   for (const d of doorsLow) k.add(m.concrete, slab([d[0], -3.3, -0.1], [d[2], -2.862, 0.03], 0.004), f)
   k.add(m.white, slab([-7, -2.575, 0], [doorsLow[0][0] - 0.09, -2.545, 0.026], 0.003), f); k.add(m.white, slab([doorsLow[0][2] + 0.09, -2.575, 0], [7, -2.545, 0.026], 0.003), f)
   own.forEach((o) => win(k, f, o, { sash: false })); plain.forEach((o, i) => win(k, f, o, { cover: i % 2 ? 'blind' : 'drape', seed: i + 12, nook: 0.9 }))
@@ -421,7 +421,7 @@ function panels(stage: Stage, m: Mats): THREE.Group[] {
 }
 
 /** What the saw would show: layers of wall, joists and foundation, drawn like a section model. */
-function section(stage: Stage, m: Mats): THREE.Group {
+function section(stage: Stage, m: Mats): THREE.Object3D[] {
   const g = new THREE.Group(), k = new Kit(stage, m), M = stage.mats, f = FACE.e, F = -0.014
   const drywall = M.plain({ color: '#e9e6df', rough: 0.9 }), end = M.surface('endGrain'), pink = M.surface('fiberglass', { scale: 0.6, cA: '#f3cdcb', cB: '#dfa9a8' }), ink = M.plain({ color: '#0c0d0e', rough: 0.9, envMapIntensity: 0.3 }), cmu = m.concrete, gravel = M.surface('gravel', { scale: 0.5 }), soil = M.surface('soil'), conc = M.surface('concrete', { k: [0.15, 0.08, 0, 0] }), lvl = M.surface('pine', { color: '#d9b98d' }), oak = M.surface('oakNatural')
   const S = (mat: LitMaterial, u0: number, y0: number, u1: number, y1: number, back = 0.16, fr = F) => { if (u1 - u0 > 1e-4 && y1 - y0 > 1e-4) k.add(mat, slab([u0, y0, fr - back], [u1, y1, fr], 0), f) }
@@ -451,27 +451,27 @@ function section(stage: Stage, m: Mats): THREE.Group {
   const R = (u0: number, y0: number, u1: number, y1: number, t = 0.006) => { S(ink, u0 - t, y0 - t, u0, y1 + t, 0.02, F + 0.002); S(ink, u1, y0 - t, u1 + t, y1 + t, 0.02, F + 0.002); S(ink, u0, y0 - t, u1, y0, 0.02, F + 0.002); S(ink, u0, y1, u1, y1 + t, 0.02, F + 0.002) }
   R(1.0, 3.1, 4.6, 5.7); R(-0.6, 0, 4.6, 2.74); R(-3.0, -2.85, 4.6, -0.39)
   k.build(g)
-  // closed-off surroundings: plain drywall just outside each room, hidden by the room's own finishes once it is loaded
-  const shell = (x0: number, y0: number, z0: number, y1: number, z1: number, fl: LitMaterial) => { const x1 = 6.79, w = x1 - x0, d = z1 - z0, h = y1 - y0, p = [at(new THREE.PlaneGeometry(d, h), x0, y0 + h / 2, z0 + d / 2, 0, Math.PI / 2), at(new THREE.PlaneGeometry(w, h), x0 + w / 2, y0 + h / 2, z1, 0, Math.PI), at(new THREE.PlaneGeometry(w, d), x0 + w / 2, y1, z0 + d / 2, Math.PI / 2)]; for (const o of [stage.mesh(merge(p.map((q) => metricUV(q))), m.shell), stage.mesh(metricUV(at(new THREE.PlaneGeometry(w, d), x0 + w / 2, y0, z0 + d / 2, -Math.PI / 2)), fl)]) { o.castShadow = false; g.add(o) } }
-  shell(0.47, -0.07, -4.73, 2.85, 0.73, M.surface('pine', { color: '#a9a196', scale: 0.5 })); shell(2.47, 3.04, -4.73, 5.83, -0.87, m.concrete); shell(-1.63, -2.93, -4.73, -0.27, 3.13, M.plain({ color: '#a7a399', rough: 0.8 }))
+  // closed-off surroundings: plain drywall just outside each room, gone once the room itself is there
+  const shells: THREE.Object3D[] = [], shell = (id: 'kitchen' | 'bathroom' | 'basement', x0: number, y0: number, z0: number, y1: number, z1: number, fl: LitMaterial) => {
+    const x1 = 6.79, w = x1 - x0, d = z1 - z0, h = y1 - y0, p = [at(new THREE.PlaneGeometry(d, h), x0, y0 + h / 2, z0 + d / 2, 0, Math.PI / 2), at(new THREE.PlaneGeometry(w, h), x0 + w / 2, y0 + h / 2, z1, 0, Math.PI), at(new THREE.PlaneGeometry(w, d), x0 + w / 2, y1, z0 + d / 2, Math.PI / 2)]
+    for (const o of [stage.mesh(merge(p.map((q) => metricUV(q))), m.shell), stage.mesh(metricUV(at(new THREE.PlaneGeometry(w, d), x0 + w / 2, y0, z0 + d / 2, -Math.PI / 2)), fl)]) { o.castShadow = false; stage.standIn(id).add(o); shells.push(o) }
+  }
+  shell('kitchen', 0.47, -0.07, -4.73, 2.85, 0.73, M.surface('pine', { color: '#a9a196', scale: 0.5 })); shell('bathroom', 2.47, 3.04, -4.73, 5.83, -0.87, m.concrete); shell('basement', -1.63, -2.93, -4.73, -0.27, 3.13, M.plain({ color: '#a7a399', rough: 0.8 }))
   stage.group.add(g); g.name = 'section'
-  return g
+  return [g, ...shells]
 }
 
 /** Windows and doors for the remodeled rooms when the house is shown on its own. They step aside for the real rooms. */
 function standIns(stage: Stage, m: Mats) {
-  const ids = ['kitchen', 'bathroom', 'basement'] as const, groups = ids.map((id) => {
-    const g = new THREE.Group(), k = new Kit(stage, m), f = FACE.n, q = plan(id); g.name = 'stand-in-' + id
+  for (const id of ['kitchen', 'bathroom', 'basement'] as const) {
+    const k = new Kit(stage, m), f = FACE.n, q = plan(id)
     for (const o of q.windows) win(k, f, local('n', o), { nook: false, bare: true, seed: 31 })
-    for (const o of q.doors) { const [a, b, c, d] = local('n', o), mid = (a + c) / 2; for (const [p, r] of [[a, mid], [mid, c]]) win(k, f, [p, b, r, d], { nook: false, bare: true, single: true, cols: 3, rows: 5, seed: 33 + p }) }
+    for (const o of q.doors) { const [a, b, c, d] = local('n', o), mid = (a + c) / 2; for (const [p, r] of [[a, mid], [mid, c]]) win(k, f, [p, b, r, d], { nook: false, bare: true, single: true, ...(id === 'basement' ? { cols: 1, rows: 1 } : { cols: 3, rows: 5 }), seed: 33 + p }) }
     if (id === 'bathroom') { // light shaft and glazing
       const o = PLAN.bathroom.origin, [x0, z0, x1, z1] = [o[0] + SKYLIGHT[0], o[2] + SKYLIGHT[1], o[0] + SKYLIGHT[2], o[2] + SKYLIGHT[3]], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
       for (const [[ax, az], [bx, bz]] of [[[x0, z1], [x0, z0]], [[x1, z0], [x1, z1]], [[x0, z0], [x1, z0]], [[x1, z1], [x0, z1]]]) { const g = new THREE.PlaneGeometry(1, 1), q = g.attributes.position as THREE.BufferAttribute; [[ax, az, 1], [bx, bz, 1], [ax, az, 0], [bx, bz, 0]].forEach(([x, z, up], i) => q.setXYZ(i, x, up ? roofY(z) + 0.03 : 5.84, z)); g.computeVertexNormals(); k.add(m.shell, metricUV(g)) }
       k.add(m.film, metricUV(at(new THREE.PlaneGeometry(x1 - x0 + 0.06, (z1 - z0 + 0.06) / Math.cos(TH)), cx, roofY(cz) + 0.1, cz, -Math.PI / 2 - TH))); k.add(m.shell, metricUV(at(new THREE.PlaneGeometry(x1 - x0, z1 - z0), cx, 5.85, cz, -Math.PI / 2)))
     }
-    k.build(g); stage.group.add(g); return g
-  })
-  // rooms can be added at any time, so look for them whenever the house is drawn
-  const probe = stage.mesh(box(0.02, 0.02, 0.02, { bevel: 0 }), m.osb, [-3, 4, 0]); probe.frustumCulled = false; stage.group.add(probe)
-  probe.onBeforeRender = () => { const all = stage.group.parent?.children ?? []; groups.forEach((g, i) => { g.visible = !all.some((o) => o.visible && o.name === ids[i]) }) }
+    k.build(stage.standIn(id))
+  }
 }

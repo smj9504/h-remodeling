@@ -52,8 +52,10 @@ export interface View {
   /** World-space camera (used between rooms) */
   worldCam?: CamState
   sun?: SunState
-  /** Multiplies the lamps of the room, to fade them over between rooms */
-  lamps?: number
+  /** Rooms whose lamps burn, and how brightly (0..1). The viewed room alone when left out. */
+  lamps?: [Room, number][]
+  /** How much brighter than life a room is drawn. Seen from the daylight outside, rooms get the exposure of their own picture, as in a composite photograph. */
+  gain?: (r: Room) => number
   parallax?: [number, number]
   fade?: number
 }
@@ -156,19 +158,22 @@ export class Engine {
     room.stage.update(p)
   }
 
-  /** Rooms show their own stand-in garden only while the real one is not there. */
-  private yards() { const real = !!this.rooms.get('exterior')?.stage.group.visible; this.rooms.forEach((r) => (r.stage.yard.visible = !real)) }
+  /** Placeholders step aside for the real thing: a room's own garden for the exterior, the exterior's closed-off rooms for the rooms. */
+  private stepAside() {
+    const seen = (id: string) => !!this.rooms.get(id)?.stage.group.visible, out = seen('exterior')
+    for (const { stage } of this.rooms.values()) { stage.yard.visible = !out; stage.standIns.forEach((g, id) => (g.visible = !seen(id))) }
+  }
 
   /** Bake (or load) reflections and indirect light. `data` is a pre-baked probe file. */
   prepare(room: Room, o: { data?: ArrayBuffer | null; bounces?: number; cube?: number } = {}): Float32Array[] {
     const out: Float32Array[] = []
     if (!room.gi || !room.def.room) return out
-    this.yards()
+    this.stepAside()
     const states = room.inst.gi ?? [{ id: 'before', p: 0 }, { id: 'after', p: 1 }]
     const loaded = !!o.data && room.gi.loadStates(states, o.data)
     const centre = room.gi.bounds.getCenter(new THREE.Vector3()), sw = room.inst.envSwitch ?? 0.7
     const capture = (p: number) => {
-      this.progress(room, p); this.setSun(room.inst.sun(p), room); this.setLamps(room, p); room.gi!.update(this.renderer, p)
+      this.progress(room, p); this.setSun(room.inst.sun(p), room); this.setLamps([[room, 1]]); room.gi!.update(this.renderer, p)
       this.renderer.shadowMap.needsUpdate = true
       const glass = [...room.mats.all].filter((m) => m.userData.glass); glass.forEach((m) => (m.visible = false))
       const rt = this.pmrem.fromScene(this.scene, 0, 0.05, 400, { size: this.q.envSize, position: centre } as never)
@@ -176,7 +181,7 @@ export class Engine {
       return rt.texture
     }
     if (!loaded) for (const s of states) {
-      this.progress(room, s.p); this.setSun(room.inst.sun(s.p), room); this.setLamps(room, s.p)
+      this.progress(room, s.p); this.setSun(room.inst.sun(s.p), room); this.setLamps([[room, 1]])
       const glass = [...room.mats.all].filter((m) => m.userData.glass); glass.forEach((m) => (m.visible = false))
       out.push(room.gi.bake(this.renderer, this.scene, s, { bounces: o.bounces ?? 2, cube: o.cube }))
       glass.forEach((m) => (m.visible = true))
@@ -210,13 +215,13 @@ export class Engine {
     }
   }
 
-  private setLamps(room: Room, p: number, gain = 1) {
-    const list = room.inst.lamps(p), sh = list.filter((l) => l.shadow), pl = list.filter((l) => !l.shadow)
+  private setLamps(rooms: [Room, number][], gain = (_: Room) => 1) {
+    const list = rooms.flatMap(([r, k]) => r.inst.lamps(r.p).map((l) => ({ ...l, r, power: l.intensity * k * gain(r) }))).filter((l) => l.power > 0), sh = list.filter((l) => l.shadow), pl = list.filter((l) => !l.shadow)
     pl.unshift(...sh.splice(this.shadowLamps.length))
-    const put = (s: THREE.SpotLight, l?: Lamp) => {
-      if (!l || l.intensity <= 0) { s.intensity = 0; return }
-      s.position.set(...l.pos).add(room.origin); s.target.position.set(...l.target).add(room.origin); s.target.updateMatrixWorld()
-      s.color.set(l.color ?? '#ffe8cf'); s.intensity = l.intensity * gain; s.angle = l.angle ?? 0.85; s.penumbra = l.penumbra ?? 0.8; s.distance = l.distance ?? 8
+    const put = (s: THREE.SpotLight, l?: (typeof list)[number]) => {
+      if (!l) { s.intensity = 0; return }
+      s.position.set(...l.pos).add(l.r.origin); s.target.position.set(...l.target).add(l.r.origin); s.target.updateMatrixWorld()
+      s.color.set(l.color ?? '#ffe8cf'); s.intensity = l.power; s.angle = l.angle ?? 0.85; s.penumbra = l.penumbra ?? 0.8; s.distance = l.distance ?? 8
     }
     this.shadowLamps.forEach((s, i) => put(s, sh[i])); this.plainLamps.forEach((s, i) => put(s, pl[i]))
   }
@@ -224,10 +229,11 @@ export class Engine {
   /** Put the world in the given state. Call render() afterwards. */
   view(v: View) {
     const { room, p } = v
-    this.progress(room, p); this.yards()
+    this.progress(room, p); this.stepAside()
     const s = v.sun ?? room.inst.sun(p)
-    this.setSun(s, room, !!v.worldCam || !room.def.room); this.setLamps(room, p, v.lamps)
+    this.setSun(s, room, !!v.worldCam || !room.def.room); this.setLamps(v.lamps ?? [[room, 1]], v.gain)
     for (const r of this.rooms.values()) {
+      r.mats.uniforms.uRoomGain.value = v.gain?.(r) ?? 1
       if (r.gi?.ready) r.gi.update(this.renderer, r.p)
       if (r.envs) r.mats.setEnvironment(r.p < (r.inst.envSwitch ?? 0.7) ? r.envs.before : r.envs.after)
     }

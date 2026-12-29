@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { batts, canLight, casing, drywallSheets, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, yardRing, type Opening, type Room6 } from '../kit/envelope'
+import { batts, canLight, casing, crownRun, drywallSheets, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, yardRing, type Opening, type Room6 } from '../kit/envelope'
 import { at, box, cyl, lathe, merge, metricUV, pipe, plane, softBox, tube, type V3 } from '../kit/geo'
 import { blueprint } from '../kit/blueprint'
 import * as job from '../kit/jobsite'
@@ -271,6 +271,8 @@ function finish(env: Env) {
   }
   // The open east side is never seen directly, only in the mirror and in bounced light
   stage.wipe(skin(stage, panel(W.e.w, H, [], 0.001), L.classic ? m.surface('drywall', { color: '#dfe3e2' }) : stone), { dir: [0, 1, 0], range: [0, H], in: [0.7, 0.74], rough: 0.02 }, W.e.g)
+  // The painted walls of the classic bath get a baseboard, tiled ones do not
+  if (L.classic) put(stage.mesh(crownRun([[X1 - 0.001, Z0 + FACE], [X1 - 0.001, Z1 - FACE], [X0 + FACE, Z1 - FACE]], FACE, PROFILES.base.slice(1)), white), { in: [0.755, 0.77], from: [0, 0.2, -0.4] })
   // Edge trims, niche returns and drain frame
   const trim = new bath.Parts(stage), [nx0, ny0, nx1, ny1] = NICHE, nw = nx1 - nx0, nh = ny1 - ny0, D = DEPTH + FACE, ret = L.classic ? m.surface('quartzWhite') : stone
   for (const y of [ny0, ny1]) trim.put(ret, box(nw, 0.006, D - 0.002, { bevel: 0 }), (nx0 + nx1) / 2, y, -DEPTH + D / 2 - 0.001)

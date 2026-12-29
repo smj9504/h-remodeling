@@ -118,6 +118,8 @@ class Kit {
       { pos: [-1.75, 2.68, 1.4], target: [-2.6, 1.0, 1.3], intensity: 8 * n, color: warm, angle: 1.0, penumbra: 1 },
       { pos: [0, 2.0, 4.4], target: [0, 0.6, 4.4], intensity: 11 * n, color: warm, angle: 1.3, penumbra: 1 },
       { pos: [-0.35, 2.55, 3.6], target: [-0.35, 0, 4], intensity: 7 * seg(p, 0.36, 0.4) * (1 - n), color: '#ffe9cc', angle: 1.2, penumbra: 1 },
+      // the closed-off front rooms, seen only when the whole house is open; aimed away from the old kitchen
+      { pos: [1.3, 1.5, 1.35], target: [1.0, 1.1, 3.4], intensity: 9 * f, color: '#ffe2b8', angle: 1.1, penumbra: 1 },
     ].filter((l) => l.intensity > 0) as Lamp[]
   }
 }

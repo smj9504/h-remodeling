@@ -78,7 +78,7 @@ export const exterior: SceneDef = {
 }
 
 /** Panels lift off top to bottom and slide north out of frame; the cut structure appears behind them. */
-function opening(stage: Stage, m: Mats, panels: THREE.Group[], section: THREE.Group) {
+function opening(stage: Stage, m: Mats, panels: THREE.Group[], section: THREE.Object3D[]) {
   const win: [number, number][] = [[0.55, 0.635], [0.61, 0.695], [0.67, 0.75]], M = stage.mats
   // the planting strip over the foundation cut leaves with the basement panel
   const lid = new Kit(stage, m), L = (a: V3, b: V3, mat: Parameters<Kit['add']>[0]) => lid.add(mat, at(box(b[0] - a[0], b[1] - a[1], b[2] - a[2], { bevel: 0.002 }), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2))
@@ -91,7 +91,7 @@ function opening(stage: Stage, m: Mats, panels: THREE.Group[], section: THREE.Gr
   // painter's tape marks the three cuts before anything moves
   const tape = M.plain({ color: '#2f6fc4', rough: 0.75 })
   PANEL_RECTS.forEach(([a, b, c, d], i) => { const w = 0.05, x = 7.021, e = 0.03, cy = (b + d) / 2, cz = (a + c) / 2, H = d - b - 2 * e, L = c - a - 2 * e; [[cy, a + e, H, w], [cy, c - e, H, w], [b + e, cz, w, L], [d - e, cz, w, L]].forEach(([y, z, h, l], k) => stage.add(stage.mesh(box(0.0015, h, l, { bevel: 0 }), tape, [x, y, z]), { in: stagger(i * 4 + k, 12, 0.36, 0.53, 0.2), grow: 0.01 }, panels[i])) })
-  stage.show(section, 0.54)
+  section.forEach((o) => stage.show(o, 0.54))
 }
 
 // ---- ground ------------------------------------------------------------------------------------------------
