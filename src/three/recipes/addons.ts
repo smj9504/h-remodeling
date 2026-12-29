@@ -20,6 +20,6 @@ export const addonRecipes = {
   /** Embossed vinyl lap siding, grain along the course */
   vinyl: { size: [1.2, 0.6], res: [1024, 512], relief: 0.0006, cA: '#ffffff', seed: 211, k: [0.46, 0, 0, 0], glsl: /* glsl */ `
 float g=fbm(uv+vec2(0.,.004*sin(uv.x*6.2831853*2.)),ivec2(5,110),4,S), b=fbm(uv,ivec2(3,5),3,S+4); col=cA*(.965+.05*(g-.5)+.03*b); h=g; rough=k.x+.12*(g-.5)+.06*b; metal=0.;` },
-  mulch: { size: [1, 1], res: [1024, 1024], relief: 0.03, cA: '#5a3a24', cB: '#2f1d12', cC: '#80573a', seed: 213, glsl: /* glsl */ `
+  mulchBed: { size: [1, 1], res: [1024, 1024], relief: 0.03, cA: '#5a3a24', cB: '#2f1d12', cC: '#80573a', seed: 213, glsl: /* glsl */ `
 vec2 p=warp(uv,ivec2(6,6),.08,S); vec3 a=worley(p,ivec2(26,64),S+1),b=worley(p.yx+.37,ivec2(30,70),S+2); float w=step(a.x,b.x); float id=mix(b.z,a.z,w), ed=ss(0.,.22,mix(b.y-b.x,a.y-a.x,w)); col=mix(cB,cA,id); col=mix(col,cC,step(.8,id)*.7); col*=(.35+.65*ed)*(.75+.5*fbm(uv,ivec2(60,60),3,S+4)); h=id*.7*ed+.3*ed; rough=.95; metal=0.;` },
 } satisfies Record<string, Recipe>

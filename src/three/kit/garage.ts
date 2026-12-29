@@ -155,7 +155,7 @@ class Stills {
 
   add(live: THREE.Mesh, make: (r: THREE.WebGLRenderer) => THREE.Mesh) {
     const next = live.onBeforeRender; live.userData.keep = true; this.list.push({ live, make, twins: new Map(), on: false })
-    live.onBeforeRender = (r, s, c, g, m, q) => { next.call(live, r, s, c, g, m, q); if (this.p % 1 === 0 && !squareCam(c as THREE.PerspectiveCamera)) this.swap(r) }
+    live.onBeforeRender = (r, s, c, g, m, q) => { next.call(live, r, s, c, g, m, q); if (this.stage.exporting && this.p % 1 === 0 && !squareCam(c as THREE.PerspectiveCamera)) this.swap(r) }
   }
   private swap(r: THREE.WebGLRenderer) {
     for (const q of this.list) {

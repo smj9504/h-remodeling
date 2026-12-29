@@ -206,8 +206,8 @@ function yard(s: Stage, density: number) {
 
 function planting(s: Stage, density: number) {
   const m = s.mats, g = new THREE.Group(), r = rng(41); s.add(g)
-  const bx = [-1.6, 3.6]; g.add(s.mesh(box(bx[1] - bx[0], 0.1, 0.9, { bevel: 0.03, grain: 'x' }), m.surface('mulch'), [(bx[0] + bx[1]) / 2, -0.005, 0.47]))
-  s.field(box(0.05, 0.007, 0.016, { bevel: 0 }), m.surface('mulch', { scale: 2 }), Array.from({ length: Math.round(900 * density) }, () => ({ p: [lerp(bx[0] + 0.02, bx[1] - 0.02, r()), 0.05, 0.06 + r() * 0.83] as V3, r: [(r() - 0.5) * 0.7, r() * 6.28, (r() - 0.5) * 0.7] as V3, s: 0.6 + r() * 0.9 })), { castShadow: false, uvJitter: [1, 1] }, g)
+  const bx = [-1.6, 3.6]; g.add(s.mesh(box(bx[1] - bx[0], 0.1, 0.9, { bevel: 0.03, grain: 'x' }), m.surface('mulchBed'), [(bx[0] + bx[1]) / 2, -0.005, 0.47]))
+  s.field(box(0.05, 0.007, 0.016, { bevel: 0 }), m.surface('mulchBed', { scale: 2 }), Array.from({ length: Math.round(900 * density) }, () => ({ p: [lerp(bx[0] + 0.02, bx[1] - 0.02, r()), 0.05, 0.06 + r() * 0.83] as V3, r: [(r() - 0.5) * 0.7, r() * 6.28, (r() - 0.5) * 0.7] as V3, s: 0.6 + r() * 0.9 })), { castShadow: false, uvJitter: [1, 1] }, g)
   const box1 = ['#3f5a26', '#4d6b2c', '#5a7a34', '#35501f']
   foliage(s, [{ c: [-1.12, 0.34, 0.5], r: [0.37, 0.36, 0.35] }, { c: [1.28, 0.33, 0.48], r: [0.36, 0.35, 0.34] }, { c: [3.1, 0.36, 0.5], r: [0.38, 0.38, 0.36] }], 0.12, box1, { density: density * 1.15, parent: g, seed: 3, twigs: true, core: '#1a2610' })
   const hy: V3[] = [[0.12, 0.38, 0.48], [2.2, 0.38, 0.5]]

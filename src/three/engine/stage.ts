@@ -62,6 +62,8 @@ const ALWAYS: [number, number] = [-2, -1]
  */
 export class Stage {
   readonly group = new THREE.Group()
+  /** True while the scene is being written out for the path tracer, so heavy stand-ins can take over */
+  exporting = false
   private updates: ((p: number) => void)[] = []
 
   constructor(readonly mats: MaterialSet, private uP = mats.uniforms.uP) {}

@@ -61,7 +61,7 @@ const api = {
   async export(o: { id: SceneId; still?: string; p?: number }) {
     const room = engine.rooms.get(o.id) as Room, st = o.still ? room.inst.stills?.[o.still] : undefined, p = st?.p ?? o.p ?? 1, base = room.path.at(p)
     const cam = st ? { ...base, ...st, focus: st.focus ?? Math.hypot(st.pos[0] - st.look[0], st.pos[1] - st.look[1], st.pos[2] - st.look[2]), blur: st.blur ?? 0, exposure: st.exposure ?? base.exposure } : base
-    engine.view({ room, p, cam }); engine.render()
+    room.stage.exporting = true; engine.view({ room, p, cam }); engine.render()
     const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine, room, p, cam)); a.download = 'scene.bin'; a.click()
   },
   engine: () => engine,
