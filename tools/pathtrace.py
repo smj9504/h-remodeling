@@ -73,7 +73,9 @@ def material(m, i, tinted):
         x = N('ShaderNodeTexImage'); x.image = A[k]; x.interpolation = 'Cubic'; mp = N('ShaderNodeMapping'); z = S['size']; mp.inputs['Scale'].default_value = (m['tile'][0] / z, m['tile'][1] / z, 1)
         if S.get('turn'): mp.inputs['Rotation'].default_value = (0, 0, math.pi / 2)
         L(uv.outputs[0], mp.inputs[0]); L(mp.outputs[0], x.inputs[0]); return x
-    tm = None if A and 'col' in A and not S.get('keep') else tex('map')
+    # Satin metal: the brush marks are far finer than a pixel here and would turn into something like wood grain, so only their average is kept
+    satin = a.look and m['name'] in LOOK.get('satin', []) and m['map'] >= 0 and m['orm'] >= 0
+    tm = None if satin or A and 'col' in A and not S.get('keep') else tex('map')
     if A and not tm:
         # Real grain and pores, pulled toward the colour the design calls for
         want = average(m['map']) ** 2.2; k = (want / np.maximum(A['colMean'], 1e-3)) ** S.get('tint', 0.75); q = N('ShaderNodeMix'); q.data_type = 'RGBA'; q.blend_type = 'MULTIPLY'; q.inputs[0].default_value = 1; L(photo('col').outputs[0], q.inputs[6]); q.inputs[7].default_value = (*k, 1); q.clamp_result = False; col = q.outputs[2]
@@ -88,16 +90,19 @@ def material(m, i, tinted):
         if node is not None: L(node, q.inputs[7])
         else: q.inputs[7].default_value = (*rgb, 1)
         return q.outputs[2]
-    col = mul(col, m['color'])
+    col = mul(col, m['color'] if not satin else [c * v for c, v in zip(m['color'], average(m['map'])[:3] ** 2.2)])
     if tinted: va = N('ShaderNodeVertexColor'); va.layer_name = 'col'; col = mul(col, node=va.outputs[0])
     L(col, b.inputs['Base Color'])
-    o = tex('orm'); b.inputs['Roughness'].default_value = m['rough']; b.inputs['Metallic'].default_value = m['metal']
+    o = None if satin else tex('orm'); b.inputs['Roughness'].default_value = m['rough']; b.inputs['Metallic'].default_value = m['metal']
+    if satin:
+        r = m['rough'] * average(m['orm'])[1]; t = N('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = 6; t.inputs['Detail'].default_value = 5; L(N('ShaderNodeNewGeometry').outputs['Position'], t.inputs['Vector'])
+        q = N('ShaderNodeMapRange'); q.inputs['To Min'].default_value = r * .88; q.inputs['To Max'].default_value = min(1, r * 1.14); L(t.outputs[0], q.inputs[0]); L(q.outputs[0], b.inputs['Roughness'])
     if o:
         s = N('ShaderNodeSeparateColor'); L(o.outputs[0], s.inputs[0])
         for ch, k, inp in ((1, 'rough', 'Roughness'), (2, 'metal', 'Metallic')): q = N('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.use_clamp = True; q.inputs[1].default_value = m[k]; L(s.outputs[ch], q.inputs[0]); L(q.outputs[0], b.inputs[inp])
     if A and 'rough' in A:
         q = N('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.use_clamp = True; q.inputs[1].default_value = S.get('rough', 1) * m['rough'] * (average(m['orm'])[1] if o else 1) / max(A['roughMean'][0], .02); L(photo('rough').outputs[0], q.inputs[0]); L(q.outputs[0], b.inputs['Roughness'])
-    nm = photo('nrm') if A and 'nrm' in A else tex('normalMap'); hard = a.look and not m['doubleSided'] and m['name'] not in LOOK.get('soft', []); last = None
+    nm = None if satin else photo('nrm') if A and 'nrm' in A else tex('normalMap'); hard = a.look and not m['doubleSided'] and m['name'] not in LOOK.get('soft', []); last = None
     if a.look and m['name'] in LOOK.get('painted', ['plain']) and m['metal'] < .3:
         # Nothing painted or cast is perfectly even: faint roller texture and patches of handling
         co = N('ShaderNodeNewGeometry').outputs['Position']; t = N('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = 420; t.inputs['Detail'].default_value = 3; L(co, t.inputs['Vector']); bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = .05; bp.inputs['Distance'].default_value = .0006; L(t.outputs[0], bp.inputs['Height']); last = bp.outputs[0]
