@@ -49,8 +49,9 @@ async function main() {
         for (let i = 0; i < n; i++) { const pairs = [8, 4, 2].map((k) => [i - (i % k), Math.min(i - (i % k) + k, n - 1)]).filter(([p, q]) => i !== p && i !== q); if (!pairs.length) pairs.push([i, i]); await send('motion', { p: P(i), pairs: pairs.map((q) => q.map(P)), ...s }, null, { i, pairs }) }
       })
     }
-    // While a crew is at work something new stands in almost every picture, and a picture mixed from two others would show it as a ghost
-    const work = (i) => !move && strip !== 'exterior' && P(i) > 0.295 && P(i) < 0.85
+    // While a crew is at work something new stands in almost every picture, and in the finished room lamps and glass pass close by the camera:
+    // a picture mixed from two others would show ghosts of them
+    const work = (i) => !move && strip !== 'exterior' && P(i) > 0.295
     real = JSON.parse(await readFile(dir + '/plan.json', 'utf8')).real; real = Array.from({ length: n }, (_, i) => i).filter((i) => real.includes(i) || work(i)); if (a.plan) { log(`${real.length} of ${n} to render`); return }
   }
   const todo = real.filter((i) => a.force || !existsSync(`${raw}/${id(i)}.npy`))
