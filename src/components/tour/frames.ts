@@ -1,6 +1,15 @@
-import { frameUrl, RENDERS, type FrameSet } from '../../content/renders.ts'
+import { frameUrl, movesUrl, RENDERS, type FrameSet } from '../../content/renders.ts'
 
-interface Strip { set: FrameSet; n: number; blobs: (Blob | null)[]; asked: Uint8Array }
+interface Strip { set: FrameSet; n: number; blobs: (Blob | null)[]; asked: Uint8Array; moves: Affine[] }
+/** x' = a x + c y + e, y' = b x + d y + f, in fractions of the picture */
+type Affine = [number, number, number, number, number, number]
+const STILL: Affine = [1, 0, 0, 1, 0, 0]
+const part = (m: Affine, t: number) => m.map((v, i) => STILL[i] + (v - STILL[i]) * t) as Affine
+/** First the inverse of n, then m */
+const after = (m: Affine, n: Affine): Affine => {
+  const k = 1 / (n[0] * n[3] - n[1] * n[2]), a = n[3] * k, b = -n[1] * k, c = -n[2] * k, d = n[0] * k, e = -(a * n[4] + c * n[5]), f = -(b * n[4] + d * n[5])
+  return [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]
+}
 const KEEP = 14
 
 /**
@@ -25,7 +34,12 @@ export class FramePlayer {
   private strip(key: string): Strip | null {
     // A phone shows the middle of the wide picture for a strip that has no tall one
     const set = RENDERS.frames[`${this.set}/${key}`] ? this.set : 'wide', n = RENDERS.frames[`${set}/${key}`]; if (!n) return null
-    let s = this.strips.get(key); if (!s) this.strips.set(key, (s = { set, n, blobs: new Array(n).fill(null), asked: new Uint8Array(n) }))
+    let s = this.strips.get(key)
+    if (!s) {
+      const fresh: Strip = (s = { set, n, blobs: new Array(n).fill(null), asked: new Uint8Array(n), moves: [] }); this.strips.set(key, s)
+      // Without this file the pictures simply dissolve into each other
+      fetch(movesUrl(set, key)).then((r) => (r.ok ? r.json() : [])).then((m) => { if (Array.isArray(m) && m.length === n - 1) { fresh.moves = m; this.last = ''; this.changed() } }, () => {})
+    }
     return s
   }
 
@@ -71,22 +85,28 @@ export class FramePlayer {
     return near
   }
 
-  /** Draw the strip at p; once scrolling stops (`still`), exactly one picture and no blend. Returns false when nothing is ready yet. */
+  /**
+   * Draw the strip at p. Between two pictures both follow the camera, so one glides into the other instead of
+   * doubling up; once scrolling stops (`still`) only the nearer one is left. Returns false when nothing is ready yet.
+   */
   draw(key: string, p: number, still = false): boolean {
     const s = this.strip(key), x = this.ctx; if (!s || !x) return false
-    const e = p * (s.n - 1), f = still ? Math.round(e) : e, i = Math.min(s.n - 1, Math.floor(f)), t = Math.min(1, Math.max(0, (f - i - 0.3) / 0.4))
-    const id = `${key}|${f.toFixed(2)}|${this.canvas.width}x${this.canvas.height}`; if (id === this.last) return true
-    const a = s.blobs[i] && this.bitmap(key, i), b = t > 0.02 && i + 1 < s.n && s.blobs[i + 1] ? this.bitmap(key, i + 1) : null
-    const base = a || this.nearest(key, f); if (!base) return false
-    this.put(base, 1); if (a && b) this.put(b, t)
-    if (a && (b || t <= 0.02 || !s.blobs[i + 1])) this.last = id
+    const f = p * (s.n - 1), i = Math.min(s.n - 1, Math.floor(f)), t = f - i, mix = still ? Math.round(t) : Math.min(1, Math.max(0, (t - 0.3) / 0.4)), two = i + 1 < s.n && t > 0.004
+    const id = `${key}|${f.toFixed(3)}|${mix.toFixed(2)}|${this.canvas.width}x${this.canvas.height}`; if (id === this.last) return true
+    const a = s.blobs[i] && this.bitmap(key, i), b = two && s.blobs[i + 1] ? this.bitmap(key, i + 1) : null
+    if (a && b) {
+      const m = s.moves[i] ?? STILL, now = part(m, t), next = after(now, m)
+      // The edge one picture leaves bare as it moves is filled by the other
+      this.put(a); this.put(b, 1, next); if (mix < 1) this.put(a, 1 - mix, now)
+    } else { const base = a || b || this.nearest(key, f); if (!base) return false; this.put(base) }
+    if (a && (b || !two || !s.blobs[i + 1])) this.last = id
     // Get the next pictures in the direction of travel ready
     const go = f >= this.before ? 1 : -1; this.before = f; for (const j of [i + go * 2, i + go * 3]) if (s.blobs[j]) this.bitmap(key, j)
     return true
   }
-  private put(b: ImageBitmap, alpha: number) {
-    const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), w = b.width * k, h = b.height * k
-    this.ctx!.globalAlpha = alpha; this.ctx!.drawImage(b, (W - w) / 2, (H - h) / 2, w, h); this.ctx!.globalAlpha = 1
+  private put(b: ImageBitmap, alpha = 1, m = STILL) {
+    const x = this.ctx!, { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), w = b.width * k, h = b.height * k
+    x.globalAlpha = alpha; x.setTransform(m[0] * w, m[1] * h, m[2] * w, m[3] * h, (W - w) / 2 + m[4] * w, (H - h) / 2 + m[5] * h); x.drawImage(b, 0, 0, 1, 1); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1
   }
   invalidate() { this.last = '' }
   dispose() { this.dead = true; this.queue = []; this.decoded.forEach((b) => b.close()); this.decoded.clear(); this.strips.clear() }

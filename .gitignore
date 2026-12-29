@@ -50,6 +50,7 @@ next-env.d.ts
 
 # label positions, folded into src/content/note-tracks.json
 public/frames/**/*.json
+!public/frames/**/moves.json
 __pycache__/
 *.t~
 *.tmp~

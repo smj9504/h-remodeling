@@ -8,7 +8,8 @@ for (const set of await ls('public/frames')) for (const strip of await ls(`publi
   const files = (await readdir(`public/frames/${set}/${strip}`)).sort(), pics = files.filter((f) => f.endsWith('.webp')); if (!pics.length) continue
   if (+pics.at(-1).slice(0, 3) !== pics.length - 1) { console.log(`skipped ${set}/${strip}: frames are missing`); continue }
   frames[`${set}/${strip}`] = pics.length; for (const f of pics) hash.update(f + (await stat(`public/frames/${set}/${strip}/${f}`)).size)
-  const notes = []; for (const f of files.filter((q) => q.endsWith('.json'))) notes.push(JSON.parse(await readFile(`public/frames/${set}/${strip}/${f}`)))
+  if (files.includes('moves.json')) hash.update(await readFile(`public/frames/${set}/${strip}/moves.json`))
+  const notes = []; for (const f of files.filter((q) => /^\d+\.json$/.test(q))) notes.push(JSON.parse(await readFile(`public/frames/${set}/${strip}/${f}`)))
   if (set === 'wide' && notes.length === pics.length) tracks[strip] = notes[0].texts.map((text, i) => ({ text, at: notes.map((q) => q.notes[i]) }))
 }
 for (const f of (await ls('public/renders')).filter((q) => q.endsWith('.webp'))) {

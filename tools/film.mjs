@@ -73,7 +73,7 @@ async function main() {
     log(`${n - have.length} moments filled in`)
   }
   await run(py, ['tools/film.py', from, `${a.out ?? 'public/frames'}/${set}/${strip}`, ...(a.quality ? ['--quality', a.quality] : [])]).done
-  if (!only.length) await rm(all, { recursive: true, force: true })
+  if (!only.length) { await rm(all, { recursive: true, force: true }); await run(py, ['tools/moves.py', `${a.out ?? 'public/frames'}/${set}/${strip}`]).done }
   log('done')
 }
 try { await main() } finally { await studio?.close() }
