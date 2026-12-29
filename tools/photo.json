@@ -29,40 +29,5 @@
     "hardwood-before": "Colonial living room with an old worn red oak strip floor: grey bare traffic path, scratches, peeling orange varnish and a dark round water stain, white mantel and fireplace, blue-grey wing chair, linen curtains, tall windows with sun on the floor.",
     "powerwash-after": "Side of a colonial house with clean bright white vinyl lap siding, dark navy shutters, red door, clean red brick steps, blue hydrangeas in dark mulch, freshly washed pale concrete patio with dappled tree shade.",
     "powerwash-before": "Side of a colonial house with white vinyl lap siding covered in green algae streaks, dark navy shutters, red door, dirty mossy brick steps, blue hydrangeas in dark mulch, blackened concrete patio with moss in the joints and dappled tree shade."
-  },
-  "strips": {
-    "exterior": "Two-storey brick colonial house in Virginia with white trim, black shutters and dark shingle roof, white lap siding on the side walls, mature maple trees, lawn, stone retaining wall, paved driveway. Where a section of the side wall is open, the rooms inside are visible.",
-    "basement": {
-      "before": "Unfinished basement: grey concrete block walls, stained and cracked concrete slab, open wood joists with pipes and wires, foil-faced insulation blankets, water heater, bare light bulbs, cardboard boxes, old bicycle, wooden workbench. Dim light.",
-      "design": "Unfinished basement: grey concrete block walls, stained and cracked concrete slab, open wood joists with pipes and wires, foil-faced insulation blankets, water heater, bare light bulbs, cardboard boxes, old bicycle, wooden workbench. Dim light.",
-      "demolition": "Emptied unfinished basement: bare grey concrete block walls, clean ground concrete slab, open wood joists with pipes, water heater, steel column, pale blue underlayment being rolled out over the slab.",
-      "construction": "Basement under construction. Real jobsite, tidy but dusty. Pine stud framing, pink insulation batts, grey drywall with white joint compound, pale blue underlayment on the floor, warm oak planks being laid, orange ladder, work light, plywood on sawhorses. Finished parts are smooth painted walls, stone fireplace wall and oak slat shelves.",
-      "finished": "Finished basement family room with the lamps on. Warm oak plank floor, ivory boucle swivel chairs and deep cream sectional sofa with linen cushions, round fluted oak coffee table, wool rug, stone media wall with television and a linear electric fireplace, oak slat built-in shelves, oak wrapped column, tray ceiling with soft cove light. The wet bar has dark green cabinets, white quartz, white square tile, oak shelves with bottles, globe pendants and rust leather stools."
-    },
-    "kitchen": {
-      "before": "Dated 1990s American kitchen: orange golden oak cabinets with arched raised panels, speckled brown laminate countertop, almond refrigerator, white coil stove, beige patterned vinyl floor, wallpaper border, fluorescent box light, round oak table with a bow-back chair, lace valance.",
-      "design": "Dated 1990s American kitchen: orange golden oak cabinets with arched raised panels, speckled brown laminate countertop, almond refrigerator, white coil stove, beige patterned vinyl floor, wallpaper border, fluorescent box light, round oak table with a bow-back chair, lace valance.",
-      "demolition": "Kitchen being torn out. Real jobsite, tidy but dusty. Remaining orange oak base cabinets, beige walls, exposed pine wall studs, plywood subfloor, small piles of broken drywall, halogen work light on a tripod.",
-      "construction": "Kitchen under construction. Real jobsite, tidy but dusty. Pine studs and insulation, grey drywall with white joint compound, light oak plank floor, orange ladder, halogen work light, plywood on sawhorses. New white painted shaker cabinets, oak island, white quartz with soft grey veins, off-white hand-glazed tile, plain smooth plaster range hood, stainless steel fridge, brass faucet.",
-      "finished": "Light natural oak floor in pale honey tone with fine grain and small differences between planks, white painted shaker cabinets with faint brush texture, white quartz with soft thin grey veins, off-white hand-glazed tile with uneven surface and pale grout, flat evenly brushed stainless steel fridge, polished brass, smooth tan leather seat cushions. The range hood is plain smooth off-white plaster without any veins. Crown molding runs unbroken along the ceiling."
-    },
-    "bathroom": {
-      "before": "Dated 1990s American bathroom: almond corner tub with a small-tile surround, narrow framed shower with yellowed glass and brass frame, beige cultured marble vanity top, small beige floor tile, oval mirror, vanity bulb bar, mini blinds, almond toilet.",
-      "design": "Dated 1990s American bathroom: almond corner tub with a small-tile surround, narrow framed shower with yellowed glass and brass frame, beige cultured marble vanity top, small beige floor tile, oval mirror, vanity bulb bar, mini blinds, almond toilet.",
-      "demolition": "Bathroom being torn out. Real jobsite, tidy but dusty. Broken beige tile on the floor, torn drywall, dark old wall studs, plywood subfloor, sunlight from a skylight.",
-      "construction": "Bathroom under construction. Real jobsite, tidy but dusty. Pine framing with a long shower niche, grey cement board with taped joints, teal waterproofing membrane, large-format greige marble tile with quiet soft veining set in grey thinset with small red levelling clips, vertical oak slat panel, white freestanding tub.",
-      "finished": "Large-format warm greige marble tile with quiet soft veining and very thin joints, vertical oak slat panels, brushed gold shower fittings and tub filler, matte black handles on the vanity, white freestanding tub, clear glass, warm LED strip light in the niche and beside the slats."
-    },
-    "decking": {
-      "before": "Back of a white-sided colonial house with a small worn-out wooden deck: grey weathered boards, flaking red-brown paint, missing balusters, sagging stairs, old plastic chair and rusty kettle grill, lawn and tall trees.",
-      "design": "Back of a white-sided colonial house with a small worn-out wooden deck: grey weathered boards, flaking red-brown paint, missing balusters, sagging stairs, old plastic chair and rusty kettle grill, lawn and tall trees.",
-      "demolition": "Back of a white-sided colonial house, the old deck being taken apart, pile of old red-brown boards on a tarp, bare lawn. Real jobsite, tidy but dusty.",
-      "construction": "Deck under construction behind a white-sided colonial house. Real jobsite, tidy but dusty. New pressure-treated pine posts, beams and joists with visible grain and knots, concrete footings, metal joist hangers, warm brown-grey composite boards, white railing, orange ladder, wheelbarrow, lawn.",
-      "finished": "New backyard deck in warm brown-grey composite boards with fine wood grain and a picture-frame border, white railing, outdoor sofa, white lap siding on the back of the house, golden late-afternoon sun. Fire table, dining set with umbrella, stainless grill, planters with grasses and flowers, grey stone patio below."
-    },
-    "exterior-basement": "White lap siding side of a colonial house with an opened wall, view into the unfinished basement with concrete block walls and open joists.",
-    "basement-kitchen": "View through a colonial house from the finished basement family room up through wood floor joists into an old kitchen with orange oak cabinets.",
-    "kitchen-bathroom": "View through a colonial house from a finished white and oak kitchen up through wood floor joists into an old beige bathroom.",
-    "bathroom-decking": "View from a finished greige marble bathroom out of the house to the back yard with a worn-out old wooden deck, white lap siding, lawn and trees."
   }
 }

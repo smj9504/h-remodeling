@@ -15,7 +15,7 @@
     "e2e": "playwright test",
     "shot": "node tools/shot.mjs",
     "bake": "node tools/bake-gi.mjs",
-    "frames": "node tools/frames.mjs",
+    "frames": "node tools/film.mjs",
     "manifest": "node tools/manifest.mjs"
   },
   "dependencies": {

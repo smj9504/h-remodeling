@@ -16,6 +16,9 @@ export class FramePlayer {
   private dead = false
   private ctx: CanvasRenderingContext2D | null
   private last = ''
+  private before = 0
+  /** On a metered or slow line every third picture is enough */
+  private light = (() => { const c = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection; return !!c && (!!c.saveData || /2g|3g/.test(c.effectiveType ?? '')) })()
 
   constructor(private canvas: HTMLCanvasElement, private set: FrameSet, private changed: () => void) { this.ctx = canvas.getContext('2d', { alpha: false }) }
 
@@ -32,7 +35,7 @@ export class FramePlayer {
     keys.forEach((key, rank) => {
       const s = this.strip(key); if (!s) return
       const add = (step: number) => { const L: number[] = []; for (let i = 0; i < s.n; i += step) if (!s.asked[i]) L.push(i); if (!rank) L.sort((a, b) => Math.abs(a / s.n - p) - Math.abs(b / s.n - p)); L.forEach((i) => q.push({ key, i })) }
-      add(8); if (!rank) { add(3); add(1) } else if (rank === 1) add(3)
+      add(8); if (!rank) { add(3); if (!this.light) add(1) } else if (rank === 1 && !this.light) add(3)
     })
     const seen = new Set<string>(); this.queue = q.filter((e) => { const k = e.key + e.i; if (seen.has(k)) return false; seen.add(k); return true })
     this.pump()
@@ -77,6 +80,8 @@ export class FramePlayer {
     const base = a || this.nearest(key, f); if (!base) return false
     this.put(base, 1); if (a && b) this.put(b, t)
     if (a && (b || t <= 0.02 || !s.blobs[i + 1])) this.last = id
+    // Get the next pictures in the direction of travel ready
+    const go = f >= this.before ? 1 : -1; this.before = f; for (const j of [i + go * 2, i + go * 3]) if (s.blobs[j]) this.bitmap(key, j)
     return true
   }
   private put(b: ImageBitmap, alpha: number) {
