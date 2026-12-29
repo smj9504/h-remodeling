@@ -4,16 +4,15 @@ import { SCENES } from '../src/three/scenes/index'
 import { placeOf } from '../src/three/scenes/house-plan'
 import type { SceneId } from '../src/three/engine/types'
 import type { V3 } from '../src/three/kit/geo'
-import { exportScene } from './export'
+import { exportScene, Kept } from './export'
 import { motion, snapshot } from './motion'
 import { scenesFor, showStrip } from '../src/three/tour-world'
 import * as THREE from 'three'
-import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 const { Vector3 } = THREE
 
 let engine: Engine
 /** Textures already written out in this run */
-const sent = new Map<WebGLTexture, number>()
+const sent = new Map<WebGLTexture, number>(), kept = new Kept()
 const canvas = document.querySelector('canvas')!
 const save = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000) }
 const api = {
@@ -50,17 +49,6 @@ const api = {
     const notes = (room?.inst.notes ?? []).map((n) => { if (o.p < n.p[0] || o.p > n.p[1]) return null; v.set(...n.at).add(room!.origin).project(engine.camera); return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? [+(v.x / 2 + 0.5).toFixed(4), +(0.5 - v.y / 2).toFixed(4)] : null })
     return { url: canvas.toDataURL('image/png'), notes, texts: (room?.inst.notes ?? []).map((n) => n.text) }
   },
-  /** Distance along the view axis for every pixel of the last frame (float32, top row first) and the camera, so a picture can be laid back onto the 3D scene */
-  depth(w: number, h: number) {
-    const r = engine.renderer, rt = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) }), out = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType }), c = engine.camera, hide: THREE.Object3D[] = []
-    engine.scene.traverseVisible((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m) && (m.userData.glass || m.transparent)) hide.push(o) }); hide.forEach((o) => (o.visible = false))
-    r.setRenderTarget(rt); r.clear(); r.render(engine.scene, c); hide.forEach((o) => (o.visible = true))
-    const q = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { d: { value: rt.depthTexture }, n: { value: c.near }, f: { value: c.far } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 u;uniform sampler2D d;uniform float n,f;void main(){float z=texture2D(d,u).r*2.-1.;gl_FragColor=vec4(2.*n*f/(f+n-z*(f-n)));}' }))
-    r.setRenderTarget(out); q.render(r); const px = new Float32Array(w * h * 4); r.readRenderTargetPixels(out, 0, 0, w, h, px); r.setRenderTarget(null)
-    const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[y * w + x] = px[((h - 1 - y) * w + x) * 4]
-    rt.dispose(); out.dispose(); const b = new Uint8Array(o.buffer); let t = ''; for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode(...b.subarray(i, i + 32768))
-    return { depth: btoa(t), view: c.matrixWorldInverse.toArray(), proj: c.projectionMatrix.toArray() }
-  },
   /** Freeze the scene as a still camera sees it and download it for tools/pathtrace.py */
   async export(o: { id: SceneId; still?: string; p?: number }) {
     const room = engine.rooms.get(o.id) as Room, st = o.still ? room.inst.stills?.[o.still] : undefined, p = st?.p ?? o.p ?? 1, base = room.path.at(p)
@@ -72,7 +60,7 @@ const api = {
   async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean }) {
     const f = api.frame({ ...o, quality: 1 }); engine.rooms.forEach((r) => { r.stage.exporting = true; r.stage.update(r.p) })
     const small = new OffscreenCanvas(64, 64), x = small.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let live = 0; for (let i = 0; i < d.length; i += 4) live += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 / 4096
-    if (o.scene !== false) save(await exportScene(engine, sent), 'scene.bin')
+    if (o.scene !== false) save(await exportScene(engine, sent, kept), 'scene.bin')
     return { live, notes: f.notes, texts: f.texts, overlay: api.overlay(o.w, o.h), exposure: engine.shot!.exposure, focus: engine.shot!.focus, blur: engine.shot!.blur }
   },
   /** How the moment `p` relates to pairs of other moments of the strip (see motion.ts): one table per pair, in one file. `live` adds a quick picture of the moment. Returns the cameras. */

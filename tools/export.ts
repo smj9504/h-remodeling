@@ -8,12 +8,22 @@ import type { Engine } from '../src/three/engine/engine'
 import type { V3 } from '../src/three/kit/geo'
 
 type Buf = { off: number; len: number }
+/** What a run has written out already. Parts not seen for a few moments are dropped on both sides (`drop`), so memory stays small. */
+export class Kept {
+  private known = new Map<string, { id: number; last: number }>(); private next = 0; private now = 0
+  /** The number of these parts, and whether they are new */
+  see(mark: string): { id: number; old: boolean } { const k = this.known.get(mark); if (k) { k.last = this.now; return { id: k.id, old: true } } this.known.set(mark, { id: this.next, last: this.now }); return { id: this.next++, old: false } }
+  /** Close this moment; returns what can be forgotten */
+  drop(): number[] { const out: number[] = []; for (const [k, v] of this.known) if (v.last < this.now - 2) { out.push(v.id); this.known.delete(k) } this.now++; return out }
+}
+const hash = (u: Uint32Array, a = 2166136261, b = 5381): [number, number] => { for (const x of u) { a = Math.imul(a ^ x, 16777619); b = (Math.imul(b, 33) + x) | 0 } return [a, b] }
+
 interface Group { material: number; count: number; pos: Buf; nrm: Buf; uv: Buf; col?: Buf; idx: Buf; shadowOnly?: boolean; noShadow?: boolean }
 
 const outCubic = (t: number) => 1 - (1 - t) ** 3, clamp = (v: number) => Math.min(1, Math.max(0, v))
 
-/** Writes out the picture the engine shows right now. `sent`: textures an earlier file of the same run already holds; they are only referred to by number. */
-export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, number>()): Promise<Blob> {
+/** Writes out the picture the engine shows right now. `sent` and `kept`: textures and groups of parts an earlier file of the same run already holds; they are only referred to by number. */
+export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, number>(), kept = new Kept()): Promise<Blob> {
   const gl = engine.renderer.getContext() as WebGL2RenderingContext, parts: BlobPart[] = []; let size = 0
   const put = (a: ArrayBufferView): Buf => { const b = { off: size, len: a.byteLength }; parts.push(a as unknown as BlobPart); size += a.byteLength; const pad = (4 - (size % 4)) % 4; if (pad) { parts.push(new Uint8Array(pad)); size += pad } return b }
   const materials: Record<string, unknown>[] = [], matIndex = new Map<string, number>(), textures: (Partial<Buf> & { id: number; w: number; h: number })[] = [], used = new Set<number>()
@@ -89,23 +99,29 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
     for (let i = 0; i < R.length; i++) R[i] = find(i)
     pieces.set(geo, R); return R
   }
-  const groups: Group[] = [], v = new THREE.Vector3(), N = new THREE.Matrix3(), t2 = new THREE.Vector2()
-  for (const { g, list } of bins.values()) {
+  const f32 = new Float32Array(23), u32 = new Uint32Array(f32.buffer), stamp = (key: string, list: { geo: THREE.BufferGeometry; m: THREE.Matrix4; uvm: THREE.Matrix3 | null; stretch?: number[]; shift: [number, number]; col: number[] }[]) => {
+    let h = hash(new Uint32Array(0)); for (const q of list) { f32.set(q.m.elements); f32[16] = q.shift[0]; f32[17] = q.shift[1]; f32[18] = q.col[0]; f32[19] = q.col[1]; f32[20] = q.col[2]; f32[21] = q.geo.id; f32[22] = q.uvm ? q.uvm.elements[0] + q.uvm.elements[6] * 7 + q.uvm.elements[7] * 13 : -1; h = hash(u32, ...h) }
+    return `${key}|${list.length}|${h}`
+  }
+  const groups: (Group | (Omit<Group, 'pos' | 'nrm' | 'uv' | 'idx' | 'col' | 'count'> & { id: number }))[] = [], v = new THREE.Vector3(), N = new THREE.Matrix3(), t2 = new THREE.Vector2()
+  for (const [bk, { g, list }] of bins) {
+    if (!list.length) continue
     let nv = 0, ni = 0; for (const q of list) { const n = q.geo.attributes.position.count; nv += n; ni += q.geo.index?.count ?? n }
     if (!nv) continue
+    const { id: gid, old } = kept.see(stamp(g.material < 0 ? bk : JSON.stringify(materials[g.material]) + g.noShadow, list)); if (old) { groups.push({ ...g, id: gid }); continue }
     const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni), col = new Float32Array(nv * 3); let a = 0, b = 0, tinted = false
     for (const [qi, q] of list.entries()) {
       const lift = piece(q.geo), P = q.geo.attributes.position, Q = q.geo.attributes.normal, U = q.geo.attributes.uv, C = q.geo.attributes.color, n = P.count, x = q.geo.index, flip = q.m.determinant() < 0; N.getNormalMatrix(q.m)
       for (let i = 0; i < n; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(q.m).toArray(pos, (a + i) * 3); v.fromBufferAttribute(Q, i).applyMatrix3(N).normalize().toArray(nrm, (a + i) * 3)
-        const h = Math.sin((lift[i] + 1) * 12.9898 + (qi + groups.length * 131) * 78.233) * 43758.5453, up = (h - Math.floor(h)) * 1.2e-4; for (let k = 0; k < 3; k++) pos[(a + i) * 3 + k] += nrm[(a + i) * 3 + k] * up
+        const h = Math.sin((lift[i] + 1) * 12.9898 + (qi + (gid % 97) * 131) * 78.233) * 43758.5453, up = (h - Math.floor(h)) * 1.2e-4; for (let k = 0; k < 3; k++) pos[(a + i) * 3 + k] += nrm[(a + i) * 3 + k] * up
         if (U) { t2.fromBufferAttribute(U as THREE.BufferAttribute, i); if (q.stretch) t2.set(t2.x * q.stretch[0], t2.y * q.stretch[1]); if (q.uvm) t2.applyMatrix3(q.uvm); uv[(a + i) * 2] = t2.x + q.shift[0]; uv[(a + i) * 2 + 1] = t2.y + q.shift[1] }
         for (let k = 0; k < 3; k++) { const w = q.col[k] * (C ? C.getComponent(i, k) : 1); col[(a + i) * 3 + k] = w; if (w !== 1) tinted = true }
       }
       const m = x ? x.count : n; for (let i = 0; i < m; i++) { const k = flip ? i - (i % 3) + (2 - (i % 3)) : i; idx[b + i] = a + (x ? x.getX(k) : k) }
       a += n; b += m
     }
-    groups.push({ ...g, count: ni / 3, pos: put(pos), nrm: put(nrm), uv: put(uv), idx: put(idx), ...(tinted ? { col: put(col) } : {}) })
+    groups.push({ ...g, id: gid, count: ni / 3, pos: put(pos), nrm: put(nrm), uv: put(uv), idx: put(idx), ...(tinted ? { col: put(col) } : {}) })
   }
 
   // Sky as an equirect picture in the path tracer's axes (x east, y = -z, z up)
@@ -113,7 +129,7 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
   const S = new THREE.Scene(); S.add(quad); engine.renderer.setRenderTarget(rt); engine.renderer.render(S, new THREE.Camera()); const sky = new Float32Array(W * H * 4); engine.renderer.readRenderTargetPixels(rt, 0, 0, W, H, sky); engine.renderer.setRenderTarget(null)
 
   const sun = engine.sun, cam = engine.shot!, rooms = [...engine.rooms.values()].filter((q) => q.stage.group.visible), rgb = (c: THREE.ColorRepresentation, k: number) => new THREE.Color(c).toArray().map((x) => x * k), header = {
-    camera: { ...cam, fov: engine.camera.fov }, view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray(), plants: [...plants].map(([kind, a]) => ({ kind, n: a.length / 13, ...put(new Float32Array(a)) })), materials, textures, groups, sky: { ...put(sky), w: W, h: H },
+    camera: { ...cam, fov: engine.camera.fov }, view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray(), plants: [...plants].map(([kind, a]) => { const f = new Float32Array(a), { id, old } = kept.see(`${kind}|${f.length}|${hash(new Uint32Array(f.buffer))}`); return { kind, n: a.length / 13, id, ...(old ? {} : put(f)) } }), drop: kept.drop(), materials, textures, groups, sky: { ...put(sky), w: W, h: H },
     sun: { dir: sun.position.clone().sub(sun.target.position).normalize().toArray(), color: sun.color.toArray().map((c) => c * sun.intensity) },
     strips: rooms.flatMap((q) => ((q.stage.group.userData.strips ?? []) as { a: V3; b: V3; color: THREE.ColorRepresentation; power: number; face?: V3; on: (p: number) => number }[]).map((l) => { const o = q.origin; return { a: [l.a[0] + o.x, l.a[1] + o.y, l.a[2] + o.z], b: [l.b[0] + o.x, l.b[1] + o.y, l.b[2] + o.z], face: l.face, color: rgb(l.color, l.power * l.on(q.p)) } })).filter((l) => Math.max(...l.color) > 1e-4),
     lamps: engine.lit.map((l) => ({ ...l, color: rgb(l.color, l.power) })),

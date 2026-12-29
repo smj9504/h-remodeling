@@ -21,7 +21,7 @@ c.max_bounces = 10; c.diffuse_bounces = 6; c.glossy_bounces = 5; c.transparent_m
 if a.fast: c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transparent_max_bounces = 24; c.adaptive_threshold = .06; c.adaptive_min_samples = 4
 if a.threads: sc.render.threads_mode = 'FIXED'; sc.render.threads = a.threads
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = a.w, a.h, 100
-sc.view_settings.view_transform = 'Raw'; sc.render.use_persistent_data = False
+sc.view_settings.view_transform = 'Raw'; sc.render.use_persistent_data = a.film  # parts that stay put are prepared once
 
 H, buf, imgs, means, sky = None, None, {}, {}, {}
 zup = lambda v: Vector((v[0], -v[2], v[1]))
@@ -149,6 +149,7 @@ sprouts = {}
 def plant():
     """Real leaves and blades, one small model repeated tens of thousands of times"""
     for g in H.get('plants', []):
+        if g['id'] in kept: kept[g['id']][1].hide_render = False; continue
         kind = g['kind']; D = buf(g, '<f4').reshape(-1, 13)
         if kind.startswith('lobed'): D = D.copy(); D[:, :3] += np.random.default_rng(3).normal(0, .8, (len(D), 3)) * D[:, 7:8]  # loosens the crown
         if kind not in sprouts: sprouts[kind] = sprout(kind)
@@ -163,17 +164,23 @@ def plant():
         ob = bpy.data.objects.new('spots', pt); sc.collection.objects.link(ob); ng = bpy.data.node_groups.new('scatter', 'GeometryNodeTree'); ng.interface.new_socket('g', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('g', in_out='OUTPUT', socket_type='NodeSocketGeometry'); N = ng.nodes.new; L = ng.links.new
         i = N('GeometryNodeInstanceOnPoints'); o = N('GeometryNodeObjectInfo'); o.inputs['Object'].default_value = one; o.inputs['As Instance'].default_value = True; L(N('NodeGroupInput').outputs[0], i.inputs['Points']); L(o.outputs['Geometry'], i.inputs['Instance']); L(i.outputs[0], N('NodeGroupOutput').inputs[0])
         for name, kind_, inp in (('turn', 'QUATERNION', 'Rotation'), ('size', 'FLOAT_VECTOR', 'Scale')): q = N('GeometryNodeInputNamedAttribute'); q.data_type = kind_; q.inputs['Name'].default_value = name; L(next(x for x in q.outputs if x.enabled and x.name == 'Attribute'), i.inputs[inp])
-        ob.modifiers.new('scatter', 'NODES').node_group = ng
+        ob.modifiers.new('scatter', 'NODES').node_group = ng; kept[g['id']] = [one, ob, me, pt, mt, ng]
 
+kept = {}  # number -> what it became, for parts later moments use again
 def build():
     """Set up everything the camera sees at this moment"""
     global co, cam, C
+    for i in H.get('drop', []): kept.pop(i, None)
+    stay = {x for q in kept.values() for x in q}
     for kind in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras, bpy.data.worlds, bpy.data.node_groups):
-        for x in list(kind): kind.remove(x)
+        for x in list(kind):
+            if x not in stay: kind.remove(x)
+    for q in kept.values(): (q[1] if len(q) > 3 else q[0]).hide_render = True
     for x in list(bpy.data.images):
         if x.name.startswith('sky'): bpy.data.images.remove(x)
     for gi, g in enumerate(H['groups']):
         if g['material'] >= 0 and H['materials'][g['material']]['name'] in LOOK.get('skip', []): continue
+        if g['id'] in kept: kept[g['id']][0].hide_render = False; continue
         P = buf(g['pos'], '<f4').reshape(-1, 3)[:, [0, 2, 1]] * (1, -1, 1); Q = buf(g['nrm'], '<f4').reshape(-1, 3)[:, [0, 2, 1]] * (1, -1, 1); I = buf(g['idx'], '<u4').astype(np.int32)
         # The same face laid down twice is invisible live, but a path tracer shadows one with the other and paints it black
         T = I.reshape(-1, 3); keep = np.unique(np.round(P[T].reshape(-1, 9), 4), axis=0, return_index=True)[1]
@@ -187,6 +194,7 @@ def build():
         if g.get('shadowOnly'): ob.visible_camera = ob.visible_glossy = False
         else: me.materials.append(material(H['materials'][g['material']], gi, 'col' in g))
         if g.get('noShadow'): ob.visible_shadow = False
+        kept[g['id']] = [ob, me, *me.materials]
 
     plant()
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; s = H['sky']; im = bpy.data.images.new('sky', s['w'], s['h'], float_buffer=True); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.minimum(buf(s, '<f4'), 40)); im.update(); im.pack()

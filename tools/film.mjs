@@ -22,7 +22,7 @@ let studio = null
 const page = async () => {
   if (studio) return studio.page
   const need = move || strip === 'exterior' ? ORDER : strip === 'decking' ? ['decking', 'exterior', 'kitchen'] : [strip]
-  studio = await openStudio({ only: need, w: Math.round(w / 3), h: Math.round(h / 3), tex: +(a.tex ?? 0.5) })
+  studio = await openStudio({ only: need, w: Math.round(w / 3), h: Math.round(h / 3), tex: +(a.tex ?? (need.length > 3 ? 0.25 : 0.5)) })
   for (const s of need) await studio.page.evaluate(([i, gi]) => window.studio.load(i, { place: true, gi }).then(() => 0), [s, existsSync(`public/gi/${s}.bin`) ? [...(await readFile(`public/gi/${s}.bin`))] : null])
   log('scene ready'); return studio.page
 }
