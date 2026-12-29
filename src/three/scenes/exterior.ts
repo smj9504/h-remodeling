@@ -208,6 +208,8 @@ function planting(stage: Stage, density: number) {
   g.lawn({ x: [-14, 18], z: [-18, 5], n: 13000, seed: 8, where: grass, shade: tone, w: 0.3, h: 0.075 })
   const near = (x: number, z: number) => (x > -14 && x < 13.5 && z > 5 && z < 14) || (x > 8 && x < 17 && z > -8 && z < 14) || (x > -14 && x < 18 && z > -18 && z < 5) || (x > -12 && x < 14 && z > 15.4 && z < 16.7)
   g.meadow({ x: [-46, 40], z: [-32, 38], n: 52000, seed: 12, where: (x, z) => (near(x, z) ? null : grass(x, z)), size: 0.42, h: 0.085 })
+  // the lawns down the block, seen over the deck railing: fewer, bigger tufts
+  for (const [x0, x1, seed] of [[40, 94, 13], [-94, -46, 14]]) g.meadow({ x: [x0, x1], z: [-44, 38], n: 17000, seed, where: grass, size: 0.8, h: 0.11 })
   g.fallen(420, 9, (q) => { for (;;) { const x = lerp(-13, 17, q()), z = lerp(-10, 15.6, q() ** 0.6), y = grass(x, z); if (y !== null && z > (x > 8 ? -8 : 6)) return [x, y + 0.045, z] } })
   g.plant()
 }
