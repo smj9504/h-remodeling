@@ -44,9 +44,11 @@ export function blueprint(stage: Stage, o: BlueprintOptions) {
   o.tags?.forEach((t) => tag(t.text, t.at))
   const mat = stage.mats.copy(stage.mats.plain({ color: '#000000', rough: 1, emissive: color, emissiveIntensity: 2.2 }))
   stage.field(box(1, t, t, { bevel: 0 }), mat, items, { castShadow: false, receiveShadow: false })
-  stage.tween((p) => labels.forEach((l, i) => { const t = a + len * (0.42 + 0.05 * i), k = smooth(seg(p, t, t + len * 0.1)) * (1 - seg(p, ...fade)); l.visible = k > 0.01; (l.material as THREE.MeshBasicMaterial).opacity = k }))
+  stage.tween((p) => labels.forEach((l, i) => { const t = a + len * (0.42 + 0.05 * i), k = smooth(seg(p, t, t + len * 0.1)) * (1 - seg(p, ...fade)); l.visible = k > 0.01; l.userData.k = k }))
 }
 
+/** Height of a tag: this part of half the picture's height */
+const TAG = 0.105
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3()
 /** Dark tag that always faces the camera at one size on screen, in front of everything, so it can be read from any distance. */
 function label(text: string): THREE.Mesh {
@@ -56,6 +58,12 @@ function label(text: string): THREE.Mesh {
   const t = new THREE.CanvasTexture(c as HTMLCanvasElement); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w / h, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, color: new THREE.Color(0.85, 0.85, 0.85) }))
   m.renderOrder = 6; m.frustumCulled = false; m.userData.overlay = true
-  m.onBeforeRender = (_r, _sc, cam) => { _p.setFromMatrixPosition(m.matrixWorld); _q.setFromRotationMatrix(cam.matrixWorld); m.matrixWorld.compose(_p, _q, _s.setScalar((0.105 * -_v.copy(_p).applyMatrix4(cam.matrixWorldInverse).z) / cam.projectionMatrix.elements[5])) }
+  m.onBeforeRender = (_r, _sc, cam) => {
+    _p.setFromMatrixPosition(m.matrixWorld)
+    // A tag that would be cut off by the edge of the picture fades out before it gets there
+    _v.copy(_p).project(cam); const e = cam.projectionMatrix.elements, room = Math.min(1 - Math.abs(_v.x) - ((TAG / 2) * (w / h) * e[0]) / e[5], 1 - Math.abs(_v.y) - TAG / 2)
+    m.material.opacity = (m.userData.k ?? 1) * smooth(seg(room, 0, 0.05))
+    _q.setFromRotationMatrix(cam.matrixWorld); m.matrixWorld.compose(_p, _q, _s.setScalar((TAG * -_v.copy(_p).applyMatrix4(cam.matrixWorldInverse).z) / cam.projectionMatrix.elements[5]))
+  }
   return m
 }
