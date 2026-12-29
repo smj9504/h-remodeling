@@ -1,6 +1,6 @@
 import { frameUrl, RENDERS, type FrameSet } from '../../content/renders.ts'
 
-interface Strip { n: number; blobs: (Blob | null)[]; asked: Uint8Array }
+interface Strip { set: FrameSet; n: number; blobs: (Blob | null)[]; asked: Uint8Array }
 const KEEP = 14
 
 /**
@@ -22,10 +22,10 @@ export class FramePlayer {
 
   constructor(private canvas: HTMLCanvasElement, private set: FrameSet, private changed: () => void) { this.ctx = canvas.getContext('2d', { alpha: false }) }
 
-  has(key: string) { return !!RENDERS.frames[`${this.set}/${key}`] }
   private strip(key: string): Strip | null {
-    const n = RENDERS.frames[`${this.set}/${key}`]; if (!n) return null
-    let s = this.strips.get(key); if (!s) this.strips.set(key, (s = { n, blobs: new Array(n).fill(null), asked: new Uint8Array(n) }))
+    // A phone shows the middle of the wide picture for a strip that has no tall one
+    const set = RENDERS.frames[`${this.set}/${key}`] ? this.set : 'wide', n = RENDERS.frames[`${set}/${key}`]; if (!n) return null
+    let s = this.strips.get(key); if (!s) this.strips.set(key, (s = { set, n, blobs: new Array(n).fill(null), asked: new Uint8Array(n) }))
     return s
   }
 
@@ -44,7 +44,7 @@ export class FramePlayer {
     while (!this.dead && this.busy < 6 && this.queue.length) {
       const { key, i } = this.queue.shift()!, s = this.strips.get(key)!; if (s.asked[i]) continue
       s.asked[i] = 1; this.busy++
-      fetch(frameUrl(this.set, key, i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then((b) => { s.blobs[i] = b; this.last = ''; this.changed() }, () => { s.asked[i] = 0 }).finally(() => { this.busy--; this.pump() })
+      fetch(frameUrl(s.set, key, i)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then((b) => { s.blobs[i] = b; this.last = ''; this.changed() }, () => { s.asked[i] = 0 }).finally(() => { this.busy--; this.pump() })
     }
   }
 

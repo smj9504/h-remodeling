@@ -3,7 +3,7 @@ import { PHASE_IDS, type PhaseId } from '../../content/site.ts'
 /** The story clock, shared with the 3D scenes (see PHASES in three/engine/types.ts). */
 const CLOCK: Record<PhaseId, [number, number]> = { before: [0, 0.14], design: [0.14, 0.3], demolition: [0.3, 0.44], construction: [0.44, 0.84], finished: [0.84, 1] }
 /** Scroll length of each phase, in screens */
-const LENGTH: Record<PhaseId, number> = { before: 0.9, design: 0.9, demolition: 0.8, construction: 1.9, finished: 1.1 }
+const LENGTH: Record<PhaseId, number> = { before: 0.9, design: 0.9, demolition: 1.2, construction: 2.6, finished: 1.1 }
 const OPENING = 2.4, LINK = 0.9
 
 export type Segment =

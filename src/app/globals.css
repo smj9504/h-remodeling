@@ -49,6 +49,8 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
 [data-motion=on] .story > header { bottom: calc(84px + 2.2vh + 6.6rem); max-width: min(42rem, calc(100vw - 2 * var(--pad))) } .story > header p { font-size: 1.05rem; opacity: .86 }
 .phase h3 { display: inline-block; position: relative; padding: .32rem 1rem .36rem; margin-bottom: .6rem; background: var(--tape); color: #fff; font-stretch: 88%; font-size: 1.25rem; transform: rotate(-1.4deg); clip-path: polygon(0 8%, 1.2% 24%, .2% 42%, 1.5% 60%, .3% 78%, 1.1% 100%, 99% 97%, 99.8% 80%, 98.7% 62%, 100% 44%, 98.9% 26%, 99.7% 6%) }
 .phase > p { font-size: clamp(1.08rem, 1.5vw, 1.3rem); line-height: 1.38 } [data-motion=on] .phase .acts { margin-top: 1rem; font-size: 1.0625rem }
+.steps { list-style: none; margin: 0 0 .7rem; padding: 0; font-weight: 600; font-size: 1.0625rem; line-height: 1.5 } .steps li { display: inline } .steps li + li::before { content: '\2192'; padding-inline: .5rem; opacity: .6 }
+[data-motion=on] .steps { display: inline-block; margin: 0 0 0 .9rem; vertical-align: baseline } [data-motion=on] .steps li:not([data-on]) { display: none } [data-motion=on] .steps li::before { content: none }
 .notes .tape { position: absolute; left: 0; top: 0; padding: .2rem .75rem .24rem; background: rgb(43 111 212 / .93); color: #fff; font-weight: 640; font-stretch: 82%; font-size: 1rem; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .28); clip-path: polygon(0 10%, 2% 32%, .4% 55%, 2.4% 78%, 1% 100%, 98.6% 96%, 100% 72%, 98% 48%, 99.6% 26%, 98.4% 4%) } .notes .tape[hidden] { display: none }
 
 /* Steel-rule progress bar */

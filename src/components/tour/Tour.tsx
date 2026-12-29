@@ -47,7 +47,7 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
                 return (
                   <div key={ph} className="phase" data-copy={`${id}.${ph}`} {...(!house && i === 0 && ph === 'before' ? { 'data-on': '' } : {})}>
                     {still && <img className="still" src={still} alt={`${c.name}: ${c.phases[ph].label.toLowerCase()} (computer visualization)`} width={1440} height={810} loading="lazy" />}
-                    <h3>{c.phases[ph].label}</h3><p>{c.phases[ph].text}</p>
+                    <h3>{c.phases[ph].label}</h3>{c.phases[ph].steps && <ol className="steps">{c.phases[ph].steps.map(([at, what], n) => <li key={at} data-at={at} {...(n ? {} : { 'data-on': '' })}>{what}</li>)}</ol>}<p>{c.phases[ph].text}</p>
                     {ph === 'finished' && <p className="acts"><Link className="btn" href={house ? `/?service=${id}#estimate` : '#estimate'}>See a price range</Link>{house && <Link className="btn ghost" href={`/${id}`}>More about {id === 'decking' ? 'decks' : id === 'basement' ? 'basements' : id + 's'}</Link>}</p>}
                   </div>
                 )

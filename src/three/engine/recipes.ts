@@ -54,6 +54,8 @@ float n=fbm(uv,ivec2(5,5),5,S)-.5; float seam=1.-ss(.05,.075,abs(uv.y-.5)+n*.03)
 vec2 g=fract(vec2(uv.x*6.,uv.y*8.)+.5)-.5; float scr=1.-ss(.05,.075,length(g*vec2(.4066,.305))+n*.012);
 float mud=max(max(seam,sv),scr); float fine=fbm(uv,ivec2(160,160),3,S+5); col=mix(cA,cB,mud*.92)*(.96+.06*fine); h=.45+.12*mud+.08*fine; rough=.92; metal=0.;` },
   /** Framing that has been in a wall for forty years: darker, water-marked, dusty */
+  /** Clear birch plywood: the inside of a cabinet box. Pale, even, no knots */
+  birch: { size: [2.4, 1.2], res: [1024, 1024], relief: 0.0002, glsl: WOOD, cA: '#e9d6b2', cB: '#dfc79c', cC: '#cbad7e', k: [3, 0.04, 0.35, 0.8], seed: 33 },
   pineOld: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0007, cA: '#b08d60', cB: '#94703f', cC: '#6b4a2a', k: [6, 0.06, 0.7, 1], seed: 23, glsl: WOOD + /* glsl */ `
 float d=fbm(uv,ivec2(6,2),5,S+50); col*=mix(vec3(1.),vec3(.56,.5,.43),ss(.42,.7,d)); col=mix(col,vec3(.09,.06,.04),ss(.64,.76,fbm(uv,ivec2(3,8),5,S+51))*.5);
 col=mix(col,vec3(.56,.53,.48),ss(.5,.82,fbm(uv,ivec2(36,9),5,S+52))*.4); h-=.25*ss(.6,.75,fbm(uv,ivec2(5,60),3,S+53)); rough=.88;` },

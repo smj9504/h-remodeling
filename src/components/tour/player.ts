@@ -21,6 +21,9 @@ export class TourPlayer {
   /** Height of the site header the stage sticks below */
   private bar = 0
   private activeKey = ''
+  /** Steps of the phase on screen, and which one is under way */
+  private steps: HTMLElement[] = []
+  private step: HTMLElement | undefined
   private chapter = ''
   private strip = ''
   private notes = new Map<string, HTMLElement[]>()
@@ -72,7 +75,9 @@ export class TourPlayer {
       this.activeKey = key
       this.stage.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) => { const on = el.dataset.copy!.split(' ').includes(key); el.toggleAttribute('data-on', on); el.inert = !on })
       this.stage.querySelectorAll<HTMLElement>('[data-step]').forEach((el) => el.toggleAttribute('data-on', el.dataset.step === key))
+      this.steps = [...this.stage.querySelectorAll<HTMLElement>(`[data-copy="${key}"] [data-at]`)]; this.step = undefined
     }
+    const now = this.steps.findLast((el) => m.p >= +el.dataset.at!); if (now !== this.step) { this.steps.forEach((el) => el.toggleAttribute('data-on', el === now)); this.step = now }
     if (chapter !== this.chapter) { this.chapter = chapter; this.stage.dataset.chapter = chapter; this.stage.querySelectorAll<HTMLElement>('[data-jump]').forEach((el) => { if (el.dataset.jump === chapter) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current') }) }
     this.stage.style.setProperty('--p', s.kind === 'phase' ? m.p.toFixed(4) : '0')
   }

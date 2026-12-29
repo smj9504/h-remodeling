@@ -25,7 +25,7 @@ export const PHASE_IDS: PhaseId[] = ['before', 'design', 'demolition', 'construc
 export interface Style { id: string; name: string; about: string; /** Finish level the picture shows */ tier: TierId; extras?: Record<string, number>; layout?: string }
 export interface Chapter {
   id: ChapterId; name: string; title: string; lead: string; metaDescription: string
-  phases: Record<PhaseId, { label: string; text: string }>
+  phases: Record<PhaseId, { label: string; text: string; /** What the crew is doing, from which point of the story clock on (0..1, the same clock as the 3D scenes) */ steps?: [number, string][] }>
   styles: Style[]
   /** What the job covers, for the service page */
   scope: string[]
@@ -58,8 +58,8 @@ export const CHAPTERS: Chapter[] = [
     phases: {
       before: { label: 'Before', text: 'Orange oak, a low soffit, and a wall between the cook and everyone else.' },
       design: { label: 'Design', text: 'Cabinets, island and walkways drawn to size in your own kitchen.' },
-      demolition: { label: 'Demolition', text: 'Cabinets and floor come out and the walls are opened, so old pipes and wiring can be seen and dealt with. The wall comes down once the ceiling is held up.' },
-      construction: { label: 'Construction', text: 'New drains, water lines and wiring first. Then drywall, paint and floor, cabinets, stone, and tile last.' },
+      demolition: { label: 'Demolition', text: 'Cabinets and floor come out and the walls are opened, so old pipes and wiring can be seen and dealt with. The wall comes down once the ceiling is held up.', steps: [[0, 'Appliances and cabinets out'], [0.344, 'Soffit and walls opened'], [0.376, 'Drywall off the dividing wall'], [0.4085, 'Ceiling held up, studs cut out'], [0.431, 'Cleared to the studs']] },
+      construction: { label: 'Construction', text: 'New drains, water lines and wiring first. Then drywall, paint and floor, cabinets, stone, and tile last.', steps: [[0, 'New beam in the ceiling'], [0.459, 'Drains, water lines and wiring'], [0.505, 'Insulation'], [0.527, 'Drywall'], [0.556, 'Joints taped and finished'], [0.579, 'Paint'], [0.6215, 'Floor'], [0.675, 'Cabinet boxes, set level'], [0.7475, 'Counters measured and set'], [0.7755, 'Tile'], [0.799, 'Doors, appliances and lights']] },
       finished: { label: 'Finished', text: 'White shaker, warm wood, quartz and gold, with an island everyone ends up at.' },
     },
     styles: [

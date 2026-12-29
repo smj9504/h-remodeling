@@ -455,7 +455,7 @@ function cabinets(k: Kit) {
   const { stage, m, n, w, look } = k, low = look.low === look.paint ? k.paint : m.plain({ color: look.low, rough: 0.36 })
   const three: Row[] = [{ h: 0.15, kind: 'drawer' }, { kind: 'drawer' }, { kind: 'drawer' }], two: Row[] = [{ h: 0.15, kind: 'drawer' }, { n: 2 }], one: Row[] = [{ h: 0.15, kind: 'drawer' }, {}]
   const pulls = new Map<THREE.Group, FieldItem[]>([[n.g, []], [w.g, []]])
-  const birch = m.surface('pine', { color: '#f3e6cd', rough: 1 })
+  const birch = m.surface('birch')
   /** The empty box goes up at `t`; doors and drawer fronts are hung once stone and tile are done */
   const cab = (f: { g: THREE.Group }, x: number, o: CabinetOptions, mat: LitMaterial, t: number, doors: number) => {
     const c = cabinet(o); stage.show(stage.add(k.mesh(c.geo, [mat, k.reveal], [x, 0, 0]), {}, f.g), doors)
