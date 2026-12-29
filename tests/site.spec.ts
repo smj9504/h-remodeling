@@ -69,5 +69,5 @@ test('turning the phone keeps the moment on screen, and nothing downloads in ful
 
 test('works as a normal page with reduced motion', async ({ browser }) => {
   const page = await (await browser.newContext({ reducedMotion: 'reduce', baseURL: 'http://localhost:3457' })).newPage(); await page.goto('/basement')
-  for (const t of ['Unfinished', 'Design', 'Construction', 'Finished']) await expect(page.locator('.phase h3', { hasText: new RegExp(`^${t}$`) })).toBeVisible()
+  for (const t of ['Unfinished', 'Design', 'Construction', 'Finished']) await expect(page.locator('.phase .tag', { hasText: new RegExp(`^${t}$`) })).toBeVisible()
 })

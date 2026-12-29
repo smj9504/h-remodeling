@@ -44,7 +44,7 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
         <p className="tour-label">3D rendering, not a real project</p><p ref={status} className="vh" role="status" />
         {opening && <div className="opening" data-copy="opening" data-on="">{opening}</div>}
         {chapters.map((id, i) => {
-          const c = CHAPTERS.find((q) => q.id === id)!, Title = house ? 'h2' : 'h1'
+          const c = CHAPTERS.find((q) => q.id === id)!, [Title, Phase] = house ? ['h2', 'h3'] as const : ['h1', 'h2'] as const
           return (
             <article key={id} className="story">
               <header data-copy={`${id}.title ${id}.before`} {...(!house && i === 0 ? { 'data-on': '' } : {})}><Title>{c.title} <small>{c.name}</small></Title></header>
@@ -53,7 +53,7 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
                 return (
                   <div key={ph} className="phase" data-copy={`${id}.${ph}`} {...(!house && i === 0 && ph === 'before' ? { 'data-on': '' } : {})}>
                     {still && <img className="still" src={still} alt={`${c.name}: ${c.phases[ph].label.toLowerCase()} (computer visualization)`} width={1440} height={810} loading="lazy" />}
-                    <h3>{c.phases[ph].label}</h3>{c.phases[ph].steps && <ol className="steps">{c.phases[ph].steps.map(([at, what], n) => <li key={at} data-at={at} {...(n ? {} : { 'data-on': '' })}>{what}</li>)}</ol>}<p>{c.phases[ph].text}</p>
+                    <Phase className="tag">{c.phases[ph].label}</Phase>{c.phases[ph].steps && <ol className="steps">{c.phases[ph].steps.map(([at, what], n) => <li key={at} data-at={at} {...(n ? {} : { 'data-on': '' })}>{what}</li>)}</ol>}<p>{c.phases[ph].text}</p>
                     {ph === 'finished' && <p className="acts"><Link className="btn" href={house ? `/?service=${id}#estimate` : '#estimate'}>See a price range</Link>{house && <Link className="btn ghost" href={`/${id}`}>More about {id === 'decking' ? 'decks' : id === 'basement' ? 'basements' : id + 's'}</Link>}</p>}
                   </div>
                 )
