@@ -3,7 +3,7 @@ import { at, box, cyl, extrude, lathe, merge, metricUV, molding, pipe, plane, rn
 import { seg, smooth, stagger, type FieldItem, type PartTiming, type Stage } from '../engine/stage'
 import type { LitMaterial, MaterialSet } from '../engine/materials'
 import type { Lamp, SceneDef, SceneInstance } from '../engine/types'
-import { batts, canLight, casing, ceilingSkin, doorSlab, drywallSheets, floorSkin, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, type Opening, type Room6 } from '../kit/envelope'
+import { batts, canLight, casing, ceilingSkin, crownRun, doorSlab, drywallSheets, floorSkin, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, type Opening, type Room6 } from '../kit/envelope'
 import { blueprint } from '../kit/blueprint'
 import * as job from '../kit/jobsite'
 import { barPull, cabinet, groups, hoodBand, loft, RAISED, rect, roundRect, SHAKER, SLAB, slab, sweptHood, waterfall, type CabinetOptions, type DoorStyle, type Row, type V2 } from '../kit/cabinetry'
@@ -174,7 +174,7 @@ function envelope(k: Kit) {
   // Trim on the two rebuilt walls
   const tIn: Win = [0.672, 0.69]
   k.put(k.mesh(merge([casing(WIN, 0.075), jamb(WIN), casing(DOOR, 0.085), jamb(DOOR)]), trim), { in: tIn, from: [0, 0, 0.4] }, n.g)
-  k.put(k.mesh(merge([at(crown(4.84), 1.36, H, 0), at(trimRun(0.21, PROFILES.base, 0), 3.93, 0, 0), at(trimRun(0.16, PROFILES.base, 0), 6.04, 0, 0)]), trim), { in: [0.74, 0.752], from: [0, 0.2, 0.3] }, n.g)
+  k.put(k.mesh(merge([at(trimRun(0.21, PROFILES.base, 0), 3.93, 0, 0), at(trimRun(0.16, PROFILES.base, 0), 6.04, 0, 0)]), trim), { in: [0.74, 0.752], from: [0, 0.2, 0.3] }, n.g)
   n.g.add(windowUnit(stage, WIN))
   k.put(k.mesh(plate(), trim, [1.0, 1.16, 0.013]), { in: [0.83, 0.84], from: [0, 0, 0.2] }, n.g)
   frenchDoors(k)
@@ -348,17 +348,19 @@ function cabinets(k: Kit) {
   // fridge surround and pantry
   cab(w, 0.03, { w: 0.56, y0: 0, y1: 2.63, d: 0.64, toe: 0.1, rows: [{ h: 0.66 }, { h: 1.0 }, {}], seed: 31 }, k.paint, [0.696, 0.712], [0, 0, 1.2])
   cab(w, 0.62, { w: 0.95, y0: 1.83, y1: 2.63, d: 0.64, rows: [{ n: 2 }], upper: true, seed: 32 }, k.paint, [0.712, 0.726], [0, 0.1, 1.0])
-  const crownY = H, riser = 0.11
-  const fill = merge([at(box(0.03, 2.63, 0.65), 0.605, 1.315, 0.325), at(box(0.03, 2.63, 0.65), 1.585, 1.315, 0.325), at(box(0.03, 2.63, 0.62), 0.015, 1.315, 0.31), at(box(1.6, riser, 0.65), 0.8, H - riser / 2, 0.325), at(box(RANGE - 2.2, riser, D), (1.6 + RANGE - 0.6) / 2, H - riser / 2, D / 2), at(box(1.9, riser, D), 4.25, H - riser / 2, D / 2)])
+  const riser = 0.11
+  const fill = merge([at(box(0.03, 2.63, 0.65), 0.605, 1.315, 0.325), at(box(0.03, 2.63, 0.65), 1.585, 1.315, 0.325), at(box(0.03, 2.63, 0.62), 0.015, 1.315, 0.31), at(box(1.6, riser, 0.66), 0.8, H - riser / 2, 0.33), at(box(RANGE - 2.028, riser, D + 0.02), (1.6 + RANGE - 0.428) / 2, H - riser / 2, D / 2 + 0.01), at(box(5.2 - RANGE - 0.428, riser, D + 0.02), (5.2 + RANGE + 0.428) / 2, H - riser / 2, D / 2 + 0.01)])
   k.put(k.mesh(fill, k.paint), { in: [0.724, 0.738], from: [0, 0, 0.5] }, w.g)
-  const cr = (len: number, x: number, z: number, y = crownY) => at(crown(len), x, y, z)
-  k.put(k.mesh(merge([cr(1.6, 0, 0.66), cr(RANGE - 0.6 - 1.6, 1.6, D + 0.02), cr(5.2 - RANGE - 0.6, RANGE + 0.6, D + 0.02)]), k.paint), { in: [0.738, 0.75], from: [0, 0.2, 0.3] }, w.g)
-  k.put(k.mesh(merge([at(box(1.0, riser, D), 0.86, H - riser / 2, D / 2), cr(1.36, 0, D + 0.02), at(box(0.02, 0.48, BASE_D + 0.02), 3.93, 0.62, (BASE_D + 0.02) / 2), at(box(0.02, 0.8, BASE_D + 0.02), 3.93, 0.48, (BASE_D + 0.02) / 2)]), k.paint), { in: [0.738, 0.75], from: [0, 0.2, 0.3] }, n.g)
+  k.put(k.mesh(merge([at(box(1.0, riser, D + 0.02), 0.86, H - riser / 2, D / 2 + 0.01), at(box(0.02, 0.48, BASE_D + 0.02), 3.93, 0.62, (BASE_D + 0.02) / 2), at(box(0.02, 0.8, BASE_D + 0.02), 3.93, 0.48, (BASE_D + 0.02) / 2)]), k.paint), { in: [0.738, 0.75], from: [0, 0.2, 0.3] }, n.g)
 
   // hood
   const hw = 1.16, hd = 0.5, band = look.hood === 'plaster' ? k.oak : k.paint
   k.put(k.mesh(at(sweptHood(hw, hd, 1.79, H, 0.86, 0.36), RANGE, 0, 0), look.hood === 'plaster' ? m.surface('plaster', { color: '#f0ece2' }) : k.paint), { in: [0.742, 0.756], from: [0, 0, 0.8] }, w.g)
   k.put(k.mesh(at(merge([hoodBand(hw, hd, 1.67, 0.125), at(box(hw, 0.01, hd, { bevel: 0 }), 0, 1.688, hd / 2)]), RANGE, 0, 0), band), { in: [0.75, 0.762], from: [0, -0.3, 0.6] }, w.g)
+
+  // crown: one mitred run from the pantry, over the wall cabinets and straight across the hood, then on along the window wall
+  const W = (x: number, d: number): V2 => [-3.1 + d, 2.6 - x], f0 = 0.006, f1 = D + 0.022, f2 = 0.662
+  k.put(k.mesh(crownRun([W(0, f2), W(1.6, f2), W(1.6, f1), [-3.1 + f1, -2.6 + f1], [-1.74, -2.6 + f1], [-1.74, -2.6 + f0], [3.1, -2.6 + f0]], H), k.paint), { in: [0.757, 0.768], from: [0.12, -0.3, 0.12] })
 
   // island: drawers face the sink, slatted back under the overhang
   const wood = look.island === 'oak', isl = wood ? k.oak : low, iw = ISLAND.x1 - ISLAND.x0 - 2 * STONE - 0.004, dep = 0.74, gI = new THREE.Group(); gI.position.set(ISLAND.x1 - STONE - 0.002, 0, ISLAND.z0 + 0.02 + dep); gI.rotation.y = Math.PI

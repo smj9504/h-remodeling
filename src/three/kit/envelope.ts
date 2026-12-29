@@ -142,6 +142,27 @@ export const PROFILES = {
   crown: [[0, 0], [0, -0.095], [0.012, -0.095], [0.016, -0.083], [0.03, -0.072], [0.052, -0.045], [0.068, -0.02], [0.08, -0.014], [0.08, 0]] as [number, number][],
 }
 
+/**
+ * One unbroken run of crown around a plan outline [x, z], with every inside and outside corner mitred.
+ * Walk the outline clockwise seen from above, room on the right (west wall: south to north; north wall: west to east).
+ */
+export function crownRun(path: [number, number][], ceiling: number, profile: [number, number][] = PROFILES.crown.slice(1)): THREE.BufferGeometry {
+  const seg = path.slice(1).map(([x, z], i) => { const dx = x - path[i][0], dz = z - path[i][1], l = Math.hypot(dx, dz); return { n: [-dz / l, dx / l], l } })
+  // How far each corner moves per metre of projection
+  const mitre = path.map((_, i) => { const a = seg[i - 1]?.n ?? seg[i].n, b = seg[i]?.n ?? a, k = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / k, (a[1] + b[1]) / k] })
+  const pos: number[] = [], nor: number[] = [], uv: number[] = []; let run = 0
+  seg.forEach(({ n, l }, i) => {
+    let up = 0
+    for (let j = 1; j < profile.length; j++) {
+      const [o0, y0] = profile[j - 1], [o1, y1] = profile[j], w = Math.hypot(o1 - o0, y1 - y0), N = [(n[0] * (y1 - y0)) / w, -(o1 - o0) / w, (n[1] * (y1 - y0)) / w]
+      const c = (e: number, o: number, y: number, v: number) => { const P = path[i + e], M = mitre[i + e], x = P[0] + M[0] * o, z = P[1] + M[1] * o; pos.push(x, ceiling + y, z); nor.push(...N); uv.push(run + (e ? l : 0) + (P[0] + M[0] * o - P[0]) * n[1] - (z - P[1]) * n[0], v) }
+      c(0, o0, y0, up); c(1, o1, y1, up + w); c(0, o1, y1, up + w); c(0, o0, y0, up); c(1, o0, y0, up); c(1, o1, y1, up + w); up += w
+    }
+    run += l
+  })
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g
+}
+
 /** Baseboard (or any profile) along the wall, skipping door openings. Returns one merged geometry in wall coordinates. */
 export function trimRun(w: number, profile: [number, number][], y: number, openings: Opening[] = [], pad = 0.07): THREE.BufferGeometry {
   const doors = openings.filter((q) => q[1] < 0.02).sort((a, b) => a[0] - b[0]), parts: THREE.BufferGeometry[] = []
