@@ -136,5 +136,7 @@ float age=fbm(uv,ivec2(3,3),5,S); col=cA*(.92+.1*age); col=mix(col,cB,st*.45); c
   plain: { size: [1, 1], res: [256, 256], relief: 0.0001, cA: '#ffffff', seed: 151, glsl: /* glsl */ `float f=fbm(uv,ivec2(30,30),3,S); col=cA; h=f; rough=k.x+.06*(f-.5); metal=0.;`, k: [0.5, 0, 0, 0] },
 } satisfies Record<string, Recipe>
 
-export const RECIPES = { ...BASE, ...basementRecipes, ...bathroomRecipes, ...kitchenRecipes, ...deckingRecipes, ...exteriorRecipes, ...addonRecipes }
+/** The old plywood once it has been scraped flat and vacuumed, ready for new boards: little glue and hardly any dust left */
+const subfloorSwept: Recipe = { ...BASE.subfloorOld, cA: '#b99b70', glsl: BASE.subfloorOld.glsl.replace('ss(.25,.75,arc)*.85', 'ss(.25,.75,arc)*.3').replace('ss(.44,.72,du)*.72', 'ss(.44,.72,du)*.1') }
+export const RECIPES = { ...BASE, subfloorSwept, ...basementRecipes, ...bathroomRecipes, ...kitchenRecipes, ...deckingRecipes, ...exteriorRecipes, ...addonRecipes }
 export type RecipeName = keyof typeof RECIPES

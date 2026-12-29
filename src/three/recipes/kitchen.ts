@@ -77,4 +77,7 @@ col=mix(cB*.55,cA*.75,lit); col=mix(col,mix(cA*1.15,vec3(.93,.95,.62),bk.z*.4),s
 float tr=0.; for(int i=0;i<3;i++){ float n=11.+float(i)*6.; float x=uv.x*n+.12*(vnoise(vec2(uv.x*n,uv.y*3.),ivec2(int(n),3),S+40+i)-.5); float id=h3(pmod(ivec2(int(floor(x)),i),ivec2(int(n),9)),S+15).x; float w=(.012+.022*id)*n/11.; tr=max(tr,(1.-ss(w*.6,w,abs(fract(x)-.3-.4*id)))*step(.35,id)); } col=mix(col,cC*(.7+.6*mid),tr*ss(.17,.2,uv.y)*(1.-ss(.42,.60,uv.y+.2*(mid-.5)))*.85);
 float lawn=1.-ss(.185,.215,uv.y+.02*(big-.5)); vec3 gr=mix(vec3(.20,.29,.09),vec3(.42,.50,.18),ss(.4,.62,fbm(uv,ivec2(9,26),4,S+17))); col=mix(col,gr,lawn);
 h=.5; rough=1.; metal=ss(edge+.03,edge-.05,uv.y)*ss(0.,.06,uv.y);` },
+  /** Asphalt felt under a wood floor: matt, slightly wrinkled, with the chalk line along each edge that shows the lap */
+  felt: { size: [0.9144, 0.9144], res: [512, 512], relief: 0.0006, cA: '#3a3835', cB: '#2a2926', seed: 97, glsl: /* glsl */ `
+float f=fbm(uv,ivec2(60,60),4,S); float b=fbm(uv,ivec2(3,5),4,S+3); col=mix(cA,cB,b); col*=.8+.4*f; float l=min(abs(uv.y-.1),abs(uv.y-.9)); col=mix(col,vec3(.6,.59,.55),(1.-ss(.001,.0035,l))*(.45+.4*f)); h=.5+.5*(b-.5)+.12*(f-.5); rough=.93; metal=0.;` },
 } satisfies Record<string, Recipe>

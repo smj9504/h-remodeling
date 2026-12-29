@@ -38,7 +38,7 @@ export function mud(s: Stage, f: Frame, o: { openings?: Opening[]; rows: number[
     for (const [x, y0, y1] of o.butts) for (const [a, b] of clear(f.h, colAt(ops, x))) { const p = Math.max(a, y0), q = Math.min(b, y1); if (q - p > 0.05) g.push(swipe([x, p], [x, q], w * 1.15, x + k)) }
     // corners and ceiling line, half a knife wide on this side
     for (const x of [w / 4, f.w - w / 4]) for (const [a, b] of clear(f.h, colAt(ops, x))) g.push(swipe([x, a], [x, b], w / 2, x + k * 2)); for (const [a, b] of clear(f.w, rowAt(ops, f.h - 0.02))) g.push(swipe([a, f.h - w / 4], [b, f.h - w / 4], w / 2, 3 + k))
-    for (const [x, y] of o.screws) { const l = 0.035 + 0.02 * k + r() * 0.02; g.push(swipe([x, y - l], [x, y + l], 0.032 + 0.016 * k, x * 3 + y, 0.002)) }
+    for (const [x, y] of o.screws) { const l = 0.035 + 0.02 * k + r() * 0.02; g.push(swipe([x, Math.max(0.016, y - l)], [x, y + l], 0.032 + 0.016 * k, x * 3 + y, 0.002)) }
     const m = s.mesh(merge(g), s.mats.surface('plaster', { color: tone[k], rough: k ? 1 : 0.75, normal: 0.5 }), [0, 0, z]); m.castShadow = false; f.g.add(m); s.show(m, t, end)
   })
 }
