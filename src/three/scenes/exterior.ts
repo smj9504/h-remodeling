@@ -205,6 +205,8 @@ function planting(stage: Stage, density: number) {
   g.lawn({ x: [8, 17], z: [-8, 14], n: 20000, seed: 6, where: grass, shade: tone, w: 0.25, h: 0.066 })
   g.lawn({ x: [-12, 14], z: [15.4, 16.7], n: 3000, seed: 7, where: grass, shade: tone, w: 0.23, h: 0.075 })
   g.lawn({ x: [-14, 18], z: [-18, 5], n: 13000, seed: 8, where: grass, shade: tone, w: 0.3, h: 0.075 })
+  const near = (x: number, z: number) => (x > -14 && x < 13.5 && z > 5 && z < 14) || (x > 8 && x < 17 && z > -8 && z < 14) || (x > -14 && x < 18 && z > -18 && z < 5) || (x > -12 && x < 14 && z > 15.4 && z < 16.7)
+  g.meadow({ x: [-46, 40], z: [-32, 38], n: 52000, seed: 12, where: (x, z) => (near(x, z) ? null : grass(x, z)), size: 0.42, h: 0.085 })
   g.fallen(420, 9, (q) => { for (;;) { const x = lerp(-13, 17, q()), z = lerp(-10, 15.6, q() ** 0.6), y = grass(x, z); if (y !== null && z > (x > 8 ? -8 : 6)) return [x, y + 0.045, z] } })
   g.plant()
 }
@@ -221,5 +223,7 @@ function neighbour(stage: Stage, m: Mats, p: V3, ry: number, siding: string, shu
   const L = Math.hypot(D + 0.35, (D + 0.35) * pitch), y = H - 0.35 * pitch, B = (o: V3, x: V3, yy: V3) => { const X = new THREE.Vector3(...x), Y = new THREE.Vector3(...yy).normalize(); return new THREE.Matrix4().makeBasis(X, Y, X.clone().cross(Y)).setPosition(...o) }
   shingles(k, B([0, y + 0.06, D + 0.35], [1, 0, 0], [0, pitch, -1]), [-W - 0.3, W + 0.3], L, { tabs: false }); shingles(k, B([0, y + 0.06, -D - 0.35], [-1, 0, 0], [0, pitch, 1]), [-W - 0.3, W + 0.3], L, { tabs: false }); ridgeCaps(k, [-W - 0.3, R + 0.06, 0], [W + 0.3, R + 0.06, 0], Math.atan(pitch))
   for (const z of [-1, 1]) k.add(m.white, at(box(2 * W + 0.6, 0.24, 0.36, { bevel: 0 }), 0, H - 0.2, z * (D + 0.17))); const an = Math.atan(pitch); for (const f of [e, w]) for (const q of [-1, 1]) k.add(m.white, at(box(L, 0.2, 0.3, { bevel: 0 }), q * (D + 0.35) / 2, (y + R) / 2 - 0.1, 0.15, 0, 0, -q * an), f)
+  // the lots fall away toward the back: carry the foundation down to meet the ground
+  k.add(m.brick, at(box(2 * W - 0.1, 2.8, 2 * D - 0.1, { bevel: 0 }), 0, -2.55, 0))
   k.add(m.brick, at(box(1.1, 2.6, 0.7, { bevel: 0 }), -2.4, R + 0.3, -0.5)); k.build()
 }

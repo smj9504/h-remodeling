@@ -228,17 +228,24 @@ export class Garden {
   /** Loose leaves lying about. */
   fallen(n: number, seed: number, where: (r: () => number) => V3) { const r = rng(seed), hue = ['#b98a45', '#a8642f', '#8c5a33', '#c2a04e', '#93803f']; for (let i = Math.round(n * this.density); i > 0; i--) { const p = where(r); this.fall.push({ p, r: [(r() - 0.5) * 0.7, r() * TAU, (r() - 0.5) * 0.7], s: 0.07 + r() * 0.05, color: tint(hue[Math.floor(r() * hue.length)], 0.8 + r() * 0.3) }) } }
   private fall: FieldItem[] = []
+  /** Grass too far away to matter live. Only the path tracer, which plants real blades, gets it. */
+  private far: FieldItem[] = []
+  meadow(o: { x: [number, number]; z: [number, number]; n: number; seed: number; where: (x: number, z: number) => number | null; size: number; h: number }) {
+    const r = rng(o.seed), hue = ['#74903f', '#688538', '#7f9847', '#8f9650']
+    for (let i = o.n; i > 0; i--) { const x = lerp(...o.x, r()), z = lerp(...o.z, r()), y = o.where(x, z); if (y !== null) { const s = 0.75 + r() * 0.5; this.far.push({ p: [x, y - 0.004, z], r: [0, r() * TAU, 0], s: [o.size * s, o.h * (0.7 + r() * 0.6), o.size * s], color: tint(hue[Math.floor(r() * hue.length)], LIT * (0.8 + r() * 0.3)) }) } }
+  }
 
   /** Build the instanced fields. Call once, last. */
   plant() {
     const { stage } = this, M = stage.mats
     const mat = (k: Kind, rough: number, env: number) => { const m = M.adopt(new THREE.MeshStandardMaterial({ map: leafTexture(k), alphaTest: 0.42, side: THREE.DoubleSide, roughness: rough, metalness: 0, envMapIntensity: env })); m.alphaToCoverage = true; m.name = 'leaf-' + k; return m }
-    const put = (k: Kind, g: THREE.BufferGeometry, items: FieldItem[], rough: number, env: number, thr: number, cast = true) => { if (!items.length) return; const f = stage.field(g, mat(k, rough, env), items, { castShadow: cast }); soften(f, thr); f.name = 'foliage-' + k }
+    const put = (k: Kind, g: THREE.BufferGeometry, items: FieldItem[], rough: number, env: number, thr: number, cast = true) => { if (!items.length) return; const f = stage.field(g, mat(k, rough, env), items, { castShadow: cast }); soften(f, thr); f.name = 'foliage-' + k; if (k === 'broad' || k === 'small' || k === 'blade') f.userData.scatter = k }
     put('broad', cards(3, 5, 0.5), this.items.broad, 0.55, 0.75, 0.55)
     put('small', cards(2, 9, 1, 0.35), this.items.small, 0.5, 0.7, 0.2)
     put('spray', cards(2, 13, 1, 0.75), this.items.spray, 0.6, 0.7, 0.2)
     put('blade', blades(2), this.items.blade, 0.6, 0.85, 0.35, false)
     const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2); put('floret', flat, this.items.floret, 0.6, 0.9, 0.3)
+    if (this.far.length) stage.group.userData.scatter = [{ kind: 'blade', items: this.far }]
     if (this.fall.length) { const l = leafShape(); stage.field(l, M.plain({ color: '#ffffff', rough: 0.7, side: THREE.DoubleSide }), this.fall, { castShadow: false }) }
     if (this.wood.length) stage.add(stage.mesh(merge(this.wood), M.surface('bark')))
     if (this.cores.length) stage.add(stage.mesh(merge(this.cores), M.plain({ color: '#1b2612', rough: 1, envMapIntensity: 0.4 })))

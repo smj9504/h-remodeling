@@ -125,10 +125,50 @@ def material(m, i, tinted):
         mx = N('ShaderNodeMixShader'); L(g.outputs[0], mx.inputs[0]); L(res, mx.inputs[1]); L(N('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[2]); res = mx.outputs[0]
     L(res, out.inputs[0]); return mt
 
+def sprout(kind):
+    """One tuft of grass or one sprig, modelled leaf by leaf inside a unit cell (y up): points, triangles, brightness"""
+    R = np.random.default_rng(7); V, F, K = [], [], []; n0 = 0
+    def put(v, f, k):
+        nonlocal n0
+        V.append(v.reshape(-1, 3)); F.append((f[None] + np.arange(len(v))[:, None, None] * v.shape[1] + n0).reshape(-1, 3)); K.append(np.repeat(k, v.shape[1])); n0 += v.shape[0] * v.shape[1]
+    if kind == 'blade':
+        n = 90; a = R.uniform(0, 6.283, n); d = np.c_[np.cos(a), np.zeros(n), np.sin(a)]; side = np.c_[-np.sin(a), np.zeros(n), np.cos(a)]; o = np.c_[R.uniform(-.75, .75, n), np.zeros(n), R.uniform(-.75, .75, n)]; h = R.uniform(.55, 1.15, n); lean = R.uniform(.05, .34, n); w = R.uniform(.009, .016, n)
+        rows = [(0, 1), (.45, .95), (.8, .6)]; v = np.stack([o + d * (lean * t * t)[:, None] + side * (s * w * q)[:, None] + np.c_[np.zeros(n), h * t * (1 - .25 * t * lean), np.zeros(n)] for t, q in rows for s in (-1, 1)] + [o + d * lean[:, None] + np.c_[np.zeros(n), h * (1 - .25 * lean), np.zeros(n)]], 1)
+        put(v, np.array([(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4), (4, 5, 6)]), R.uniform(.7, 1.2, n))
+    else:
+        far = kind.endswith('-far'); n, size, up = (170, .1, .16) if kind == 'small' else (260, .11, .5) if far else (74, .205, .42); lobed = kind.startswith('lobed')
+        if lobed: t = np.linspace(-math.pi, math.pi, 17)[:-1]; r = .34 + .66 * np.max([m * np.exp(-((t - q) / .32) ** 2) for q, m in ((0, 1), (.95, .84), (-.95, .84), (1.95, .5), (-1.95, .5))], 0); ring = np.c_[.4 + np.cos(t) * r * .6, np.sin(t) * r * .62]
+        else: u = np.array([0, .2, .5, .8, 1]); wd = np.array([0, .25, .33, .2, 0]) * (1.1 if kind == 'small' else 1); ring = np.r_[np.c_[u, wd], np.c_[u[3:0:-1], -wd[3:0:-1]]]
+        leaf = np.r_[[(.42, 0, 0)], np.c_[ring[:, 0], ring[:, 1], np.zeros(len(ring))]]; leaf[:, 2] = np.abs(leaf[:, 1]) * .35 - (leaf[:, 0] - .3) ** 2 * .3; m = len(ring); tri = np.array([(0, 1 + i, 1 + (i + 1) % m) for i in range(m)])
+        # leaves spread flat to the light, tips a little down, outer ones turned outward
+        c = np.c_[R.normal(0, .27, n), R.uniform(-.5, .5, n) * up, R.normal(0, .27, n)]; c[:, 1] -= (c[:, 0] ** 2 + c[:, 2] ** 2) * .5; a = np.arctan2(c[:, 2], c[:, 0]) + R.normal(0, .8, n)
+        nn = np.c_[R.normal(0, .42, n) + c[:, 0] * .8, np.ones(n), R.normal(0, .42, n) + c[:, 2] * .8]; nn /= np.linalg.norm(nn, axis=1)[:, None]; x = np.c_[np.cos(a), R.normal(-.2, .25, n), np.sin(a)]; x -= nn * (x * nn).sum(1)[:, None]; x /= np.linalg.norm(x, axis=1)[:, None]; y = np.cross(nn, x); s = size * R.uniform(.7, 1.25, n)
+        put(c[:, None] + s[:, None, None] * (leaf[None, :, :1] * x[:, None] + leaf[None, :, 1:2] * y[:, None] + leaf[None, :, 2:] * nn[:, None]), tri, R.uniform(.72, 1.2, n))
+    return np.concatenate(V), np.concatenate(F), np.concatenate(K)
+sprouts = {}
+def plant():
+    """Real leaves and blades, one small model repeated tens of thousands of times"""
+    for g in H.get('plants', []):
+        kind = g['kind']; D = buf(g, '<f4').reshape(-1, 13)
+        if kind.startswith('lobed'): D = D.copy(); D[:, :3] += np.random.default_rng(3).normal(0, .8, (len(D), 3)) * D[:, 7:8]  # loosens the crown
+        if kind not in sprouts: sprouts[kind] = sprout(kind)
+        V, F, K = sprouts[kind]; turn = lambda P: P[:, [0, 2, 1]] * (1, -1, 1)
+        me = bpy.data.meshes.new('sprout'); me.from_pydata(turn(V).tolist(), [], F.tolist()); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); me.attributes.new('k', 'FLOAT', 'POINT').data.foreach_set('value', K.astype(np.float32)); one = bpy.data.objects.new('sprout', me); sc.collection.objects.link(one); one.hide_render = True
+        mt = bpy.data.materials.new('plant'); mt.use_nodes = True; T = mt.node_tree; T.nodes.clear(); N = T.nodes.new; L = T.links.new; at = N('ShaderNodeAttribute'); at.attribute_type = 'INSTANCER'; at.attribute_name = 'tint'; kk = N('ShaderNodeAttribute'); kk.attribute_name = 'k'
+        # Same average colour as the painted cards of the live scene
+        base = (.33, .41, .24) if kind == 'blade' else (.36, .44, .26); s = N('ShaderNodeVectorMath'); s.operation = 'SCALE'; L(at.outputs['Vector'], s.inputs[0]); L(kk.outputs['Fac'], s.inputs['Scale']); c = N('ShaderNodeVectorMath'); c.operation = 'MULTIPLY'; c.inputs[1].default_value = base; L(s.outputs[0], c.inputs[0]); th = N('ShaderNodeVectorMath'); th.operation = 'MULTIPLY'; th.inputs[1].default_value = (1.5, 1.45, .7); L(c.outputs[0], th.inputs[0])
+        b = N('ShaderNodeBsdfPrincipled'); b.inputs['Roughness'].default_value = .5; b.inputs['Specular IOR Level'].default_value = .35; L(c.outputs[0], b.inputs['Base Color']); t = N('ShaderNodeBsdfTranslucent'); L(th.outputs[0], t.inputs[0]); mx = N('ShaderNodeMixShader'); mx.inputs[0].default_value = .35; L(b.outputs[0], mx.inputs[1]); L(t.outputs[0], mx.inputs[2]); L(mx.outputs[0], N('ShaderNodeOutputMaterial').inputs[0]); me.materials.append(mt)
+        pt = bpy.data.meshes.new('spots'); n = len(D); pt.vertices.add(n); pt.vertices.foreach_set('co', turn(D[:, :3]).astype(np.float32).ravel())
+        pt.attributes.new('turn', 'QUATERNION', 'POINT').data.foreach_set('value', (D[:, [3, 4, 6, 5]] * (1, 1, -1, 1)).astype(np.float32).ravel()); pt.attributes.new('size', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', D[:, [7, 9, 8]].astype(np.float32).ravel()); pt.attributes.new('tint', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[D[:, 10:13], np.ones(n)].astype(np.float32).ravel())
+        ob = bpy.data.objects.new('spots', pt); sc.collection.objects.link(ob); ng = bpy.data.node_groups.new('scatter', 'GeometryNodeTree'); ng.interface.new_socket('g', in_out='INPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('g', in_out='OUTPUT', socket_type='NodeSocketGeometry'); N = ng.nodes.new; L = ng.links.new
+        i = N('GeometryNodeInstanceOnPoints'); o = N('GeometryNodeObjectInfo'); o.inputs['Object'].default_value = one; o.inputs['As Instance'].default_value = True; L(N('NodeGroupInput').outputs[0], i.inputs['Points']); L(o.outputs['Geometry'], i.inputs['Instance']); L(i.outputs[0], N('NodeGroupOutput').inputs[0])
+        for name, kind_, inp in (('turn', 'QUATERNION', 'Rotation'), ('size', 'FLOAT_VECTOR', 'Scale')): q = N('GeometryNodeInputNamedAttribute'); q.data_type = kind_; q.inputs['Name'].default_value = name; L(next(x for x in q.outputs if x.enabled and x.name == 'Attribute'), i.inputs[inp])
+        ob.modifiers.new('scatter', 'NODES').node_group = ng
+
 def build():
     """Set up everything the camera sees at this moment"""
     global co, cam, C
-    for kind in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras, bpy.data.worlds):
+    for kind in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras, bpy.data.worlds, bpy.data.node_groups):
         for x in list(kind): kind.remove(x)
     for x in list(bpy.data.images):
         if x.name.startswith('sky'): bpy.data.images.remove(x)
@@ -148,6 +188,7 @@ def build():
         else: me.materials.append(material(H['materials'][g['material']], gi, 'col' in g))
         if g.get('noShadow'): ob.visible_shadow = False
 
+    plant()
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; s = H['sky']; im = bpy.data.images.new('sky', s['w'], s['h'], float_buffer=True); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.minimum(buf(s, '<f4'), 40)); im.update(); im.pack()
     e = w.node_tree.nodes.new('ShaderNodeTexEnvironment'); e.image = im; w.node_tree.links.new(e.outputs[0], w.node_tree.nodes['Background'].inputs[0])
     if LOOK.get('env'):

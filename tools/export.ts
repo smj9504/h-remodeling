@@ -41,7 +41,12 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
     q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k])
     q.setIndex(Array.from({ length: count }, (_, i) => (g.index ? g.index.getX(start + i) : start + i))); portions.set(key, q); return q
   }
+  /** Leaves and grass are cards live. The path tracer grows real ones in the same places: position, turn, size, tint. */
+  const plants = new Map<string, number[]>(), qp = new THREE.Vector3(), qr = new THREE.Quaternion(), qs = new THREE.Vector3(), plant = (kind: string, m: THREE.Matrix4, c: THREE.Color, plain = false) => {
+    m.decompose(qp, qr, qs); const k = kind === 'broad' ? (plain ? 'broad' : 'lobed') + (qs.x > 0.65 ? '-far' : '') : kind; let a = plants.get(k); if (!a) plants.set(k, (a = [])); a.push(qp.x, qp.y, qp.z, qr.w, qr.x, qr.y, qr.z, qs.x, qs.y, qs.z, c.r, c.g, c.b)
+  }
   engine.scene.updateMatrixWorld(true)
+  for (const q of engine.rooms.values()) if (q.stage.group.visible) for (const f of (q.stage.group.userData.scatter ?? []) as { kind: string; items: { p: V3; r: V3; s: V3; color: THREE.Color }[] }[]) for (const i of f.items) plant(f.kind, new THREE.Matrix4().compose(new THREE.Vector3(...i.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...i.r)), new THREE.Vector3(...i.s)).premultiply(q.stage.group.matrixWorld), i.color)
   engine.scene.traverseVisible((o) => {
     const mesh = o as THREE.InstancedMesh; if (!mesh.isMesh || o.name === 'sky' || o.userData.overlay || !mesh.geometry.attributes.normal) return
     // A mesh with several finishes is exported finish by finish
@@ -51,6 +56,11 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
   function one(mesh: THREE.InstancedMesh, any: THREE.Material, geo: THREE.BufferGeometry) {
     const o = mesh as THREE.Object3D, mat = any as THREE.MeshPhysicalMaterial, shadowOnly = !!o.userData.shadowOnly
     if (!shadowOnly && !(mat as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial) return
+    if (mesh.userData.scatter && mesh.isInstancedMesh) {
+      const I = new THREE.Matrix4(), c = new THREE.Color(), uv = mesh.userData.uvShift as Float32Array
+      for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, I); if (Math.abs(I.determinant()) < 1e-12) continue; if (mesh.instanceColor) mesh.getColorAt(i, c); plant(mesh.userData.scatter, I.premultiply(mesh.matrixWorld), c, uv[i * 2 + 1] > 0.25) }
+      return
+    }
     const wu = mesh.userData.wipe as { uWipe: { value: THREE.Vector4 }; uWipeN: { value: THREE.Vector4 } } | undefined, w = wu && wu.uWipe.value.w < 1e4 ? [...wu.uWipe.value.toArray(), wu.uWipeN.value.x, wu.uWipeN.value.y] : undefined
     const key = shadowOnly ? 'shadow' : `${material(mat, w)}|${mesh.castShadow || mat.userData.glass ? '' : 'n'}`
     let bin = bins.get(key); if (!bin) bins.set(key, (bin = { g: { material: shadowOnly ? -1 : +key.split('|')[0], shadowOnly, noShadow: key.endsWith('n') }, list: [] }))
@@ -103,7 +113,7 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
   const S = new THREE.Scene(); S.add(quad); engine.renderer.setRenderTarget(rt); engine.renderer.render(S, new THREE.Camera()); const sky = new Float32Array(W * H * 4); engine.renderer.readRenderTargetPixels(rt, 0, 0, W, H, sky); engine.renderer.setRenderTarget(null)
 
   const sun = engine.sun, cam = engine.shot!, rooms = [...engine.rooms.values()].filter((q) => q.stage.group.visible), rgb = (c: THREE.ColorRepresentation, k: number) => new THREE.Color(c).toArray().map((x) => x * k), header = {
-    camera: { ...cam, fov: engine.camera.fov }, view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray(), materials, textures, groups, sky: { ...put(sky), w: W, h: H },
+    camera: { ...cam, fov: engine.camera.fov }, view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray(), plants: [...plants].map(([kind, a]) => ({ kind, n: a.length / 13, ...put(new Float32Array(a)) })), materials, textures, groups, sky: { ...put(sky), w: W, h: H },
     sun: { dir: sun.position.clone().sub(sun.target.position).normalize().toArray(), color: sun.color.toArray().map((c) => c * sun.intensity) },
     strips: rooms.flatMap((q) => ((q.stage.group.userData.strips ?? []) as { a: V3; b: V3; color: THREE.ColorRepresentation; power: number; face?: V3; on: (p: number) => number }[]).map((l) => { const o = q.origin; return { a: [l.a[0] + o.x, l.a[1] + o.y, l.a[2] + o.z], b: [l.b[0] + o.x, l.b[1] + o.y, l.b[2] + o.z], face: l.face, color: rgb(l.color, l.power * l.on(q.p)) } })).filter((l) => Math.max(...l.color) > 1e-4),
     lamps: engine.lit.map((l) => ({ ...l, color: rgb(l.color, l.power) })),
