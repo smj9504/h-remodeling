@@ -43,8 +43,8 @@ const api = {
   },
   scenesFor,
   /** One frame of a scroll strip, plus where each tape label sits in it (0..1, null = hidden) */
-  frame(o: { strip: string; p: number; order: string[]; quality: number }) {
-    showStrip(engine, o.strip, o.p, o.order); engine.render(0.016); engine.render(0.016); engine.renderer.getContext().finish()
+  frame(o: { strip: string; p: number; order: string[]; quality: number; alone?: 'a' | 'b' }) {
+    showStrip(engine, o.strip, o.p, o.order, undefined, o.alone); engine.render(0.016); engine.render(0.016); engine.renderer.getContext().finish()
     const room = o.strip.includes('-') ? null : engine.rooms.get(o.strip), v = new Vector3()
     const notes = (room?.inst.notes ?? []).map((n) => { if (o.p < n.p[0] || o.p > n.p[1]) return null; v.set(...n.at).add(room!.origin).project(engine.camera); return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? [+(v.x / 2 + 0.5).toFixed(4), +(0.5 - v.y / 2).toFixed(4)] : null })
     return { url: canvas.toDataURL('image/png'), notes, texts: (room?.inst.notes ?? []).map((n) => n.text) }
@@ -57,7 +57,7 @@ const api = {
     const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine)); a.download = 'scene.bin'; a.click()
   },
   /** One frame of a scroll strip for the path tracer: the scene as a file, plus what the path tracer does not draw (labels, flames) as a see-through picture and how bright the live frame is */
-  async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean }) {
+  async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean; alone?: 'a' | 'b' }) {
     const f = api.frame({ ...o, quality: 1 }); engine.rooms.forEach((r) => { r.stage.exporting = true; r.stage.update(r.p) })
     const small = new OffscreenCanvas(64, 64), x = small.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let live = 0; for (let i = 0; i < d.length; i += 4) live += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 / 4096
     if (o.scene !== false) save(await exportScene(engine, sent, kept), 'scene.bin')

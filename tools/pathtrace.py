@@ -252,7 +252,7 @@ if a.film:
         if not F:
             if os.path.exists(a.src + '/end') or time.time() - wait > 900: break
             time.sleep(.3); continue
-        f = f'{a.src}/{F[0]}'; t = time.time(); load(f); os.remove(f); build(); aim(H['view'], H['proj'], C['focus'], C['blur']); sc.cycles.seed = int(F[0][:3]); t1 = time.time(); q = f'{a.out}/{F[0][:3]}'
+        f = f'{a.src}/{F[0]}'; t = time.time(); load(f); os.remove(f); build(); aim(H['view'], H['proj'], C['focus'], C['blur']); sc.cycles.seed = int(F[0][:3]); t1 = time.time(); q = f'{a.out}/{F[0][:-4]}'
         np.save(q + '.part.npy', np.minimum(raw(q), 6e4).astype(np.float16)); os.replace(q + '.part.npy', q + '.npy'); wait = time.time(); print(f'frame {F[0][:3]} {t1 - t:.1f}s + {wait - t1:.1f}s', flush=True)
     sys.exit()
 

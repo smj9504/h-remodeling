@@ -53,8 +53,11 @@ const mix = (a: SunState, b: SunState, t: number): SunState => {
   return { dir: a.dir.map((v, i) => lerp(v, b.dir[i], t)) as SunState['dir'], day, dusk: n('dusk', 0), cloud: n('cloud', 0.5), intensity: n('intensity', 13), color: `#${light(a).lerp(light(b), t).getHexString()}` }
 }
 
-/** Set every loaded scene for a strip at progress p and point the camera. Scenes earlier in the walk are finished, later ones untouched. */
-export function showStrip(engine: Engine, strip: string, p: number, order: string[], parallax?: [number, number]) {
+/**
+ * Set every loaded scene for a strip at progress p and point the camera. Scenes earlier in the walk are finished, later ones untouched.
+ * `alone`: seen from a move's camera, but only the room it leaves ("a") or enters ("b"), with the sun and the garden of its own chapter. The film tool fades between the two.
+ */
+export function showStrip(engine: Engine, strip: string, p: number, order: string[], parallax?: [number, number], alone?: 'a' | 'b') {
   const { a, b } = parse(strip)
   // A move starts and ends on exactly the picture its neighbours show
   if (b && p <= 0) return showStrip(engine, a, 1, order, parallax)
@@ -71,6 +74,11 @@ export function showStrip(engine: Engine, strip: string, p: number, order: strin
   const rooms = [...engine.rooms.values()].filter((r) => r.def.room && r.stage.group.visible)
   if (!B) { engine.view(a === 'exterior' ? { room: A, p, parallax, lamps: rooms.map((r) => [r, 1]), gain: lift(A.path.at(p)) } : { room: A, p, parallax }); return }
   engine.progress(A, 1); engine.progress(B, 0)
+  if (alone) {
+    const r = alone === 'a' ? A : B, c = linkPath(A, B).at(p), own = (v: number[]) => [v[0] - r.origin.x, v[1] - r.origin.y, v[2] - r.origin.z] as [number, number, number]
+    for (const q of engine.rooms.values()) { q.stage.group.visible = q === r; if (q.gi) q.gi.grid.visible = q === r }
+    engine.view({ room: r, p: alone === 'a' ? 1 : 0, cam: { ...c, pos: own(c.pos), look: own(c.look) } }); return
+  }
   // Light the space the camera is closest to; the sun travels from where one chapter has it to where the next one does
   const first = p < 0.5, worldCam = linkPath(A, B).at(p), out = 1 - smooth(seg(p, 0.25, 0.5)), lamps = (first ? (a === 'exterior' ? rooms : [A]) : [B]).map((r): [Room, number] => [r, first ? (r === B ? 1 : out) : a === 'exterior' ? 1 : smooth(seg(p, 0.5, 0.75))])
   engine.view({ room: first ? A : B, p: first ? 1 : 0, worldCam, lamps, gain: lift(worldCam, B.def.room ? 1 : 1 - smooth(p)), sun: mix(A.inst.sun(1), B.inst.sun(0), smooth(p)) })

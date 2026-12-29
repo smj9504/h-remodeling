@@ -37,7 +37,9 @@ const feed = async (worker, ext, most, work) => {
   await writeFile(inbox + '/end', ''); await worker.done
 }
 const fresh = async () => { await rm(inbox, { recursive: true, force: true }); await mkdir(inbox, { recursive: true }) }, P = (i) => i / (n - 1)
-const info = async (i, to, r) => { const { overlay, ...rest } = r; if (overlay) await writeFile(`${to}/${id(i)}-over.png`, Buffer.from(overlay.split(',')[1], 'base64')); else await rm(`${to}/${id(i)}-over.png`, { force: true }); await writeFile(`${to}/${id(i)}.json`, JSON.stringify(rest)) }
+/** Next to a room the house and the real garden give way to the light the room has in its own chapter: how much of that a moment of a move gets, and at which end */
+const FADE = 7, alone = (i) => { const e = Math.min(i, n - 1 - i), end = i < n / 2 ? 'a' : 'b', t = e / FADE; return move && e && t < 1 && !['exterior', 'decking'].includes(strip.split('-')[end === 'a' ? 0 : 1]) ? { end, k: 1 - t * t * (3 - 2 * t) } : null }
+const info = async (i, to, r) => { const { overlay, ...rest } = r; if (overlay) await writeFile(`${to}/${i}-over.png`, Buffer.from(overlay.split(',')[1], 'base64')); else await rm(`${to}/${i}-over.png`, { force: true }); await writeFile(`${to}/${i}.json`, JSON.stringify(rest)) }
 
 async function main() {
   await mkdir(raw, { recursive: true })
@@ -52,12 +54,12 @@ async function main() {
     // From the first line of the plan on, something new stands in almost every picture, and in the finished room lamps and glass pass close by
     // the camera: a picture mixed from two others would show ghosts of them
     const work = (i) => !move && strip !== 'exterior' && P(i) > 0.13
-    real = JSON.parse(await readFile(dir + '/plan.json', 'utf8')).real; real = Array.from({ length: n }, (_, i) => i).filter((i) => real.includes(i) || work(i)); if (a.plan) { log(`${real.length} of ${n} to render`); return }
+    real = JSON.parse(await readFile(dir + '/plan.json', 'utf8')).real; real = Array.from({ length: n }, (_, i) => i).filter((i) => real.includes(i) || work(i) || alone(i)); if (a.plan) { log(`${real.length} of ${n} to render`); return }
   }
-  const todo = real.filter((i) => a.force || !existsSync(`${raw}/${id(i)}.npy`))
+  const todo = real.flatMap((i) => [{ i, name: id(i) }, ...(alone(i) ? [{ i, name: id(i) + '-alone', alone: alone(i).end }] : [])]).filter((q) => a.force || !existsSync(`${raw}/${q.name}.npy`))
   if (todo.length) {
     log(`${todo.length} moments to render`); await fresh()
-    await feed(run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--w', w, '--h', h, '--spp', a.spp ?? 5, '--look', 'tools/look.json']), '.bin', 2, async (send) => { for (const i of todo) await info(i, raw, await send('exportStrip', { p: P(i), w, h }, id(i))) })
+    await feed(run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--w', w, '--h', h, '--spp', a.spp ?? 5, '--look', 'tools/look.json']), '.bin', 2, async (send) => { for (const q of todo) await info(q.name, raw, await send('exportStrip', { p: P(q.i), w, h, alone: q.alone }, q.name)) })
   }
   const from = only.length ? raw : all
   if (!only.length) {
@@ -68,11 +70,12 @@ async function main() {
       let known = -1; const key = async (k) => { if (k > known) { await send('motion', { p: P(k), pairs: [[P(k), P(k)]], ...s }, null, { key: k }); known = k } }
       for (let i = 0; i < have.length - 1; i++) for (let j = have[i] + 1; j < have[i + 1]; j++) {
         await key(have[i]); await key(have[i + 1]); await send('motion', { p: P(j), pairs: [[P(have[i]), P(have[i + 1])]], ...s }, null, { i: j, pair: [have[i], have[i + 1]] })
-        await info(j, all, await (await page()).evaluate((o) => window.studio.exportStrip(o), { strip, order: ORDER, p: P(j), w, h, scene: false }))
+        await info(id(j), all, await (await page()).evaluate((o) => window.studio.exportStrip(o), { strip, order: ORDER, p: P(j), w, h, scene: false }))
       }
     })
     log(`${n - have.length} moments filled in`)
   }
+  await writeFile(from + '/fade.json', JSON.stringify(Object.fromEntries(real.filter(alone).map((i) => [id(i), alone(i).k]))))
   await run(py, ['tools/film.py', from, `${a.out ?? 'public/frames'}/${set}/${strip}`, ...(a.quality ? ['--quality', a.quality] : [])]).done
   if (!only.length) { await rm(all, { recursive: true, force: true }); await run(py, ['tools/moves.py', `${a.out ?? 'public/frames'}/${set}/${strip}`]).done }
   log('done')
