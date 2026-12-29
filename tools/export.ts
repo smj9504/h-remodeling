@@ -25,13 +25,13 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
     const h = t && (props.get(t).__webglTexture as WebGLTexture | undefined); if (!t || !h) return -1
     const img = t.image as { width: number; height: number }, w = img.width, hh = img.height; let i = sent.get(h); if (i !== undefined) { if (!used.has(i)) { used.add(i); textures.push({ id: i, w, h: hh }) } return i }
     const px = new Uint8Array(w * hh * 4), fb = gl.createFramebuffer()
-    engine.renderer.setRenderTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, h, 0); gl.readPixels(0, 0, w, hh, gl.RGBA, gl.UNSIGNED_BYTE, px); if (!px[3]) console.warn(`texture ${w}x${hh} came back empty: status ${gl.checkFramebufferStatus(gl.FRAMEBUFFER)}, error ${gl.getError()}, alive ${gl.isTexture(h)}`); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); engine.renderer.resetState()
+    engine.renderer.setRenderTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, h, 0); gl.readPixels(0, 0, w, hh, gl.RGBA, gl.UNSIGNED_BYTE, px); if (!px.some((v) => v)) console.warn(`texture ${w}x${hh} came back empty: status ${gl.checkFramebufferStatus(gl.FRAMEBUFFER)}, error ${gl.getError()}, alive ${gl.isTexture(h)}`); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); engine.renderer.resetState()
     i = sent.size; sent.set(h, i); used.add(i); textures.push({ id: i, ...put(px), w, h: hh }); return i
   }
   const material = (m: THREE.MeshPhysicalMaterial, wipe?: number[]): number => {
     const e = m.emissive ?? new THREE.Color(0), d = {
       name: m.name, color: m.color?.toArray() ?? [1, 1, 1], map: texture(m.map ?? null), normalMap: texture(m.normalMap ?? null), orm: texture(m.roughnessMap ?? null), rough: m.roughness ?? 1, metal: m.metalness ?? 0, normal: m.normalScale?.x ?? 1,
-      emissive: e.toArray().map((v) => v * (m.emissiveIntensity ?? 1)), coat: m.clearcoat ?? 0, coatRough: m.clearcoatRoughness ?? 0, sheen: m.sheen ?? 0, sheenColor: m.sheenColor?.toArray(), glass: !!m.userData.glass, wipe, opacity: m.transparent ? m.opacity : 1, tile: m.map ? [1 / m.map.repeat.x, 1 / m.map.repeat.y] : null, doubleSided: m.side === THREE.DoubleSide,
+      emissive: e.toArray().map((v) => v * (m.emissiveIntensity ?? 1)), coat: m.clearcoat ?? 0, coatRough: m.clearcoatRoughness ?? 0, sheen: m.sheen ?? 0, sheenColor: m.sheenColor?.toArray(), glass: !!m.userData.glass, wipe, cut: m.map && m.alphaTest ? m.alphaTest : undefined, opacity: m.transparent ? m.opacity : 1, tile: m.map ? [1 / m.map.repeat.x, 1 / m.map.repeat.y] : null, doubleSided: m.side === THREE.DoubleSide,
     }, key = JSON.stringify(d); let i = matIndex.get(key); if (i === undefined) { i = materials.length; materials.push(d); matIndex.set(key, i) } return i
   }
 

@@ -93,7 +93,7 @@ export class TourPlayer {
       const f = m.p * (n.at.length - 1), a = n.at[Math.floor(f)], b = n.at[Math.min(n.at.length - 1, Math.ceil(f))], e = els![i], t = f % 1
       if (!a || !b) { e.hidden = true; return }
       const x = (W - w) / 2 + (a[0] + (b[0] - a[0]) * t) * w, y = (H - h) / 2 + (a[1] + (b[1] - a[1]) * t) * h
-      e.hidden = x < 24 || x > W - 150 || y < 84 || y > H * 0.62; e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${i % 2 ? 1.6 : -2.2}deg)`
+      e.hidden = x < 24 || x > W - 150 || y < 84 || y > H * (m.strip === 'exterior' ? 0.83 : 0.62); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${i % 2 ? 1.6 : -2.2}deg)`
     })
   }
 

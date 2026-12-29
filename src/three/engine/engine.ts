@@ -138,7 +138,7 @@ export class Engine {
       mats.enableBoxProjection(b.min, b.max, b.getCenter(new THREE.Vector3()))
     } else this.outdoor.add(mats)
     const room: Room = { def, inst, stage, mats, origin, path: new CameraPath(inst.camera), gi, envs: null, p: -1 }
-    this.rooms.set(def.id, room)
+    this.rooms.set(def.id, room); this.skyKey = ''
     this.progress(room, 0)
     return room
   }

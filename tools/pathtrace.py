@@ -18,7 +18,7 @@ for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; c = sc.cycles
 c.device = 'CPU'; c.samples = a.spp; c.use_adaptive_sampling = True; c.adaptive_threshold = 0.02; c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'
 c.max_bounces = 10; c.diffuse_bounces = 6; c.glossy_bounces = 5; c.transparent_max_bounces = 24; c.sample_clamp_indirect = 6; c.sample_clamp_direct = 0; c.caustics_reflective = c.caustics_refractive = False; c.blur_glossy = 0.6
-if a.fast: c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transparent_max_bounces = 12; c.adaptive_threshold = .06; c.adaptive_min_samples = 4
+if a.fast: c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transparent_max_bounces = 24; c.adaptive_threshold = .06; c.adaptive_min_samples = 4
 if a.threads: sc.render.threads_mode = 'FIXED'; sc.render.threads = a.threads
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = a.w, a.h, 100
 sc.view_settings.view_transform = 'Raw'; sc.render.use_persistent_data = False
@@ -33,7 +33,8 @@ def load(path):
     for t in H['textures']:
         i = t['id']
         if i in imgs or 'off' not in t: continue
-        im = bpy.data.images.new(f't{i}', t['w'], t['h'], alpha=False); im.colorspace_settings.name = 'Non-Color'; px = buf(t, np.uint8)
+        px = buf(t, np.uint8); see = bool((px[3::4] < 255).any()); im = bpy.data.images.new(f't{i}', t['w'], t['h'], alpha=see); im.colorspace_settings.name = 'Non-Color'
+        if see: im.alpha_mode = 'CHANNEL_PACKED'
         im.pixels.foreach_set(px.astype(np.float32) / 255); im.update(); im.pack(); imgs[i] = im; means[i] = px.reshape(-1, 4)[::97, :3].astype(np.float64).mean(0) / 255
 
 scans = {}
@@ -109,6 +110,10 @@ def material(m, i, tinted):
     if m['sheen']: b.inputs['Sheen Weight'].default_value = m['sheen']; b.inputs['Sheen Tint'].default_value = (*m['sheenColor'], 1)
     if max(m['emissive']) > 0: b.inputs['Emission Color'].default_value = (*[v / max(m['emissive']) for v in m['emissive']], 1); b.inputs['Emission Strength'].default_value = max(m['emissive'])
     b.inputs['Alpha'].default_value = m['opacity']; res = b.outputs[0]
+    if m.get('cut'):
+        # Leaves: shape cut out of a card, and light shining through
+        t = N('ShaderNodeBsdfTranslucent'); L(col, t.inputs[0]); mx = N('ShaderNodeMixShader'); mx.inputs[0].default_value = .3; L(res, mx.inputs[1]); L(t.outputs[0], mx.inputs[2]); leaf = mx.outputs[0]
+        q = N('ShaderNodeMath'); q.operation = 'GREATER_THAN'; q.inputs[1].default_value = m['cut']; L(tex('map').outputs[1], q.inputs[0]); mx = N('ShaderNodeMixShader'); L(q.outputs[0], mx.inputs[0]); L(N('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[1]); L(leaf, mx.inputs[2]); res = mx.outputs[0]
     if not m['doubleSided']:
         # Room shells are one-sided on purpose: the camera looks in through their backs
         q = N('ShaderNodeMath'); q.operation = 'MULTIPLY'; L(geo.outputs['Backfacing'], q.inputs[0]); L(lp.outputs['Is Camera Ray'], q.inputs[1]); mx = N('ShaderNodeMixShader'); L(q.outputs[0], mx.inputs[0]); L(res, mx.inputs[1]); L(clear.outputs[0], mx.inputs[2]); res = mx.outputs[0]
