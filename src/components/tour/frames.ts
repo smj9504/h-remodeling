@@ -68,10 +68,10 @@ export class FramePlayer {
     return near
   }
 
-  /** Draw the strip at p. Returns false when nothing is ready yet. */
-  draw(key: string, p: number): boolean {
+  /** Draw the strip at p; once scrolling stops (`still`), exactly one picture and no blend. Returns false when nothing is ready yet. */
+  draw(key: string, p: number, still = false): boolean {
     const s = this.strip(key), x = this.ctx; if (!s || !x) return false
-    const f = p * (s.n - 1), i = Math.min(s.n - 1, Math.floor(f)), t = f - i
+    const e = p * (s.n - 1), f = still ? Math.round(e) : e, i = Math.min(s.n - 1, Math.floor(f)), t = Math.min(1, Math.max(0, (f - i - 0.3) / 0.4))
     const id = `${key}|${f.toFixed(2)}|${this.canvas.width}x${this.canvas.height}`; if (id === this.last) return true
     const a = s.blobs[i] && this.bitmap(key, i), b = t > 0.02 && i + 1 < s.n && s.blobs[i + 1] ? this.bitmap(key, i + 1) : null
     const base = a || this.nearest(key, f); if (!base) return false

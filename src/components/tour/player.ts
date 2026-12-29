@@ -55,15 +55,15 @@ export class TourPlayer {
     this.raf = 0; const dt = Math.min(0.05, (now - this.prev) / 1000); this.prev = now
     this.goal = this.read()
     const d = this.goal - this.y; this.y = Math.abs(d) > 2.5 || Math.abs(d) < 0.0006 ? this.goal : this.y + d * (1 - Math.exp(-dt * 10))
-    const m = momentAt(this.segments, this.y); this.show(m)
+    const m = momentAt(this.segments, this.y); this.show(m, this.y === this.goal)
     if (this.y !== this.goal) this.raf = requestAnimationFrame(this.tick)
   }
 
-  private show(m: Moment) {
+  private show(m: Moment, still: boolean) {
     if (m.strip !== this.strip) { this.strip = m.strip; const order = this.order(m); this.frames.want(order, m.p); this.live?.want(order) }
     const live = !!this.live?.show(m)
     this.stage.dataset.live = live ? 'on' : ''
-    if (!live && this.frames.draw(m.strip, m.p)) this.stage.dataset.ready = 'on'
+    if (!live && this.frames.draw(m.strip, m.p, still)) this.stage.dataset.ready = 'on'
     if (live) this.stage.dataset.ready = 'on'
     this.placeNotes(m)
     // Copy: a link shows the heading of the chapter it leads to
