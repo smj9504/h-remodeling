@@ -52,6 +52,8 @@ export interface View {
   /** World-space camera (used between rooms) */
   worldCam?: CamState
   sun?: SunState
+  /** Multiplies the lamps of the room, to fade them over between rooms */
+  lamps?: number
   parallax?: [number, number]
   fade?: number
 }
@@ -124,6 +126,7 @@ export class Engine {
     this.scene.add(stage.group)
     stage.group.updateMatrixWorld(true)
     const inst = def.build({ mats, stage, style: o.style, density: this.q.density })
+    this.baker.finish()
     let gi: RoomGI | null = null
     if (def.room) {
       const [x0, y0, z0, x1, y1, z1] = def.room
@@ -153,10 +156,14 @@ export class Engine {
     room.stage.update(p)
   }
 
+  /** Rooms show their own stand-in garden only while the real one is not there. */
+  private yards() { const real = !!this.rooms.get('exterior')?.stage.group.visible; this.rooms.forEach((r) => (r.stage.yard.visible = !real)) }
+
   /** Bake (or load) reflections and indirect light. `data` is a pre-baked probe file. */
   prepare(room: Room, o: { data?: ArrayBuffer | null; bounces?: number; cube?: number } = {}): Float32Array[] {
     const out: Float32Array[] = []
     if (!room.gi || !room.def.room) return out
+    this.yards()
     const states = room.inst.gi ?? [{ id: 'before', p: 0 }, { id: 'after', p: 1 }]
     const loaded = !!o.data && room.gi.loadStates(states, o.data)
     const centre = room.gi.bounds.getCenter(new THREE.Vector3()), sw = room.inst.envSwitch ?? 0.7
@@ -181,12 +188,13 @@ export class Engine {
     return out
   }
 
-  private setSun(s: SunState, room: Room) {
+  /** `whole`: shadows for the whole lot instead of one room */
+  private setSun(s: SunState, room: Room, whole = !room.def.room) {
     const dir = _d.set(...s.dir).normalize(), day = s.day ?? 1, dusk = s.dusk ?? 0
     const key = [dir.x, dir.y, dir.z, day, dusk, s.cloud].map((n) => (n ?? 0).toFixed(3)).join()
     this.sun.color.set(s.color ?? (day > 0.6 ? '#fff1dc' : '#ffcf9a')); this.sun.intensity = (s.intensity ?? 13) * (1 - dusk)
-    const interior = !!room.def.room, R = interior ? 8.5 : 17
-    if (interior) room.gi!.bounds.getCenter(_v); else _v.copy(room.origin)
+    const R = whole ? 17 : 8.5
+    if (!whole) room.gi!.bounds.getCenter(_v); else if (room.def.room) _v.set(0, 0, 0); else _v.copy(room.origin)
     this.sun.target.position.copy(_v); this.sun.position.copy(_v).addScaledVector(dir, 70)
     const c = this.sun.shadow.camera
     if (c.right !== R) { c.left = -R; c.right = R; c.top = R; c.bottom = -R; c.near = 20; c.far = 120; c.updateProjectionMatrix() }
@@ -202,13 +210,13 @@ export class Engine {
     }
   }
 
-  private setLamps(room: Room, p: number) {
+  private setLamps(room: Room, p: number, gain = 1) {
     const list = room.inst.lamps(p), sh = list.filter((l) => l.shadow), pl = list.filter((l) => !l.shadow)
     pl.unshift(...sh.splice(this.shadowLamps.length))
     const put = (s: THREE.SpotLight, l?: Lamp) => {
       if (!l || l.intensity <= 0) { s.intensity = 0; return }
       s.position.set(...l.pos).add(room.origin); s.target.position.set(...l.target).add(room.origin); s.target.updateMatrixWorld()
-      s.color.set(l.color ?? '#ffe8cf'); s.intensity = l.intensity; s.angle = l.angle ?? 0.85; s.penumbra = l.penumbra ?? 0.8; s.distance = l.distance ?? 8
+      s.color.set(l.color ?? '#ffe8cf'); s.intensity = l.intensity * gain; s.angle = l.angle ?? 0.85; s.penumbra = l.penumbra ?? 0.8; s.distance = l.distance ?? 8
     }
     this.shadowLamps.forEach((s, i) => put(s, sh[i])); this.plainLamps.forEach((s, i) => put(s, pl[i]))
   }
@@ -216,9 +224,9 @@ export class Engine {
   /** Put the world in the given state. Call render() afterwards. */
   view(v: View) {
     const { room, p } = v
-    this.progress(room, p)
+    this.progress(room, p); this.yards()
     const s = v.sun ?? room.inst.sun(p)
-    this.setSun(s, room); this.setLamps(room, p)
+    this.setSun(s, room, !!v.worldCam || !room.def.room); this.setLamps(room, p, v.lamps)
     for (const r of this.rooms.values()) {
       if (r.gi?.ready) r.gi.update(this.renderer, r.p)
       if (r.envs) r.mats.setEnvironment(r.p < (r.inst.envSwitch ?? 0.7) ? r.envs.before : r.envs.after)
@@ -233,7 +241,7 @@ export class Engine {
       this.dof.cocMaterial.worldFocusRange = Math.max(0.35, c.focus * lerp(3.2, 0.55, c.blur))
       this.dof.bokehScale = lerp(0, 5.5, c.blur) * (this.canvas.height / 1080)
     }
-    const key = `${room.def.id}|${p.toFixed(4)}|${this.skyKey}`
+    const key = `${room.def.id}|${p.toFixed(4)}|${this.skyKey}|${!!v.worldCam}|${[...this.rooms.values()].filter((r) => r.stage.group.visible).map((r) => r.def.id)}`
     if (key !== this.shadowKey) { this.shadowKey = key; this.renderer.shadowMap.needsUpdate = true }
   }
 

@@ -70,6 +70,11 @@ export function patchFragment(shader: { fragmentShader: string }) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\nvarying vec3 vWipePos;\n#ifdef USE_WIPE\nuniform vec4 uWipe; uniform vec4 uWipeN;\n#endif\nuniform vec3 uBoxMin,uBoxMax,uBoxPos; uniform float uIblDiffuse;`)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${WIPE_FRAG}`)
+    // A room's materials always read the room's own probes, clamped to its box: reveals, wells and wall tops just outside it would turn black otherwise. Outdoor materials live on sky light alone.
+    .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/if \( isInsideLightProbeGrid.*;/, `
+#ifdef USE_BOXENV
+if ( distance( probesMin[ i ], uBoxMin ) < .01 ) probeGrid = UNROLLED_LOOP_INDEX;
+#endif`))
     .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment
       .replace('return PI * envMapColor.rgb * envMapIntensity;', 'return PI * envMapColor.rgb * envMapIntensity * uIblDiffuse;')
       .replace('vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );', /* glsl */ `

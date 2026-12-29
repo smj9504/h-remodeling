@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { at, box, cyl, extrude, lathe, merge, metricUV, pipe, plane, rng, softBox, tube, type V3 } from './geo'
 import { type Opening } from './envelope'
 import type { LitMaterial } from '../engine/materials'
-import { seg, smooth, type FieldItem, type Stage } from '../engine/stage'
+import type { FieldItem, Stage } from '../engine/stage'
 
 /** Bathroom fixtures and finishes. Wall-hung pieces use wall coordinates (x along the wall, y up, z out); floor pieces stand on y=0. */
 type Mat = LitMaterial
@@ -482,14 +482,3 @@ export function sprigs(stems: number, H: number, seed = 6): { stem: G; leaves: F
   return { stem: merge(st), leaves }
 }
 export const coinLeaf = (r = 0.021) => { const g = new THREE.CircleGeometry(r, 10); const p = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) p.setZ(i, (p.getX(i) ** 2 + p.getY(i) ** 2) * 9); g.translate(0, r, 0); g.computeVertexNormals(); return metricUV(g) }
-
-/** Dimension tag for the design stage, turned to face the design camera. */
-export function dimension(stage: Stage, text: string, p: V3, eye: V3, [a, b]: [number, number]) {
-  const c = document.createElement('canvas'), x = c.getContext('2d')!, w = 200 + text.length * 44; c.width = w; c.height = 160
-  x.fillStyle = '#0d2238'; x.beginPath(); x.roundRect(6, 6, w - 12, 148, 26); x.fill(); x.strokeStyle = '#8cc8ff'; x.lineWidth = 5; x.stroke()
-  x.font = '600 100px Archivo Variable, Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#eaf5ff'; x.fillText(text, w / 2, 86)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
-  const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false }), o = new THREE.Mesh(new THREE.PlaneGeometry((0.18 * w) / 160, 0.18), m)
-  o.position.set(...p); o.lookAt(...eye); o.scale.setScalar(o.position.distanceTo(new THREE.Vector3(...eye)) / 3.4); o.renderOrder = 6; o.userData.overlay = true; stage.group.add(o)
-  stage.tween((q) => { const k = smooth(seg(q, a, a + 0.017)) * (1 - seg(q, b - 0.017, b)); o.visible = k > 0.01; m.opacity = k; m.color.setScalar(0.85) })
-}

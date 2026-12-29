@@ -44,12 +44,11 @@ export const exterior: SceneDef = {
   build({ stage, style, density }: BuildContext): SceneInstance {
     const dusk = style === 'dusk', house = buildHouse(stage), m = house.mats
     // Dozens of large textures are baked here: let the driver free its scratch targets between steps, or late ones (and the first sky light) can come out black
-    const drain = () => (stage.mats as unknown as { baker: { renderer: THREE.WebGLRenderer } }).baker.renderer.getContext().finish()
+    const drain = () => stage.mats.baker.finish()
     drain(); lot(stage, m); drain(); hardscape(stage, m); drain(); planting(stage, density)
     neighbour(stage, m, [-27, -0.75, 1.5], 0.06, '#a9aca3', '#2a3338'); neighbour(stage, m, [-50, -0.6, 4], -0.05, '#d8ccb0', '#3b2c25'); neighbour(stage, m, [33, -0.9, 3], -0.08, '#b9b7ab', '#23302b'); neighbour(stage, m, [-14, -1, 38], Math.PI, '#dcd6c6', '#26313c')
     opening(stage, m, house.panels, house.section)
     if (dusk) setHouseGlow(stage.group, 1)
-    drain()
     const night: Lamp[] = [
       { pos: [0, 2.32, 5.62], target: [0, 0, 5.9], intensity: 26, angle: 1.25, shadow: true, distance: 7, color: '#ffc07a' }, { pos: [-1.7, 1.15, 12.7], target: [-1.3, -0.9, 12.4], intensity: 26, angle: 1.35, shadow: true, distance: 8, color: '#ffbf78' },
       ...[-6.2, -3.9, 3.9, 6.2].map((x): Lamp => ({ pos: [x, -0.45, 6.05], target: [x * 0.98, 4.2, 4.8], intensity: 15, angle: 0.62, penumbra: 1, distance: 8, color: '#ffc98c' })), { pos: [11.4, -1.2, 3.4], target: [16.2, 6, 7], intensity: 18, angle: 0.8, distance: 11, color: '#ffd29a' },

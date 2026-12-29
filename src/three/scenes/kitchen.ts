@@ -3,7 +3,7 @@ import { at, box, cyl, extrude, lathe, merge, metricUV, molding, pipe, plane, rn
 import { seg, smooth, stagger, type FieldItem, type PartTiming, type Stage } from '../engine/stage'
 import type { LitMaterial, MaterialSet } from '../engine/materials'
 import type { Lamp, SceneDef, SceneInstance } from '../engine/types'
-import { batts, canLight, casing, ceilingSkin, crownRun, doorSlab, drywallSheets, floorSkin, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, type Opening, type Room6 } from '../kit/envelope'
+import { batts, canLight, casing, ceilingSkin, crownRun, doorSlab, drywallSheets, floorSkin, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, yardRing, type Opening, type Room6 } from '../kit/envelope'
 import { blueprint } from '../kit/blueprint'
 import * as job from '../kit/jobsite'
 import { barPull, cabinet, groups, hoodBand, loft, RAISED, rect, roundRect, SHAKER, SLAB, slab, sweptHood, waterfall, type CabinetOptions, type DoorStyle, type Row, type V2 } from '../kit/cabinetry'
@@ -40,13 +40,12 @@ export const kitchen: SceneDef = {
   room: LIGHT_BOX,
   build({ mats, stage, style }): SceneInstance {
     const k = new Kit(stage, mats, LOOKS[style ?? 'warm'] ?? LOOKS.warm)
-    envelope(k); before(k); roughIn(k); cabinets(k); stoneAndTile(k); machines(k); lights(k); furniture(k); stillLife(k); dining(k); jobsite(k); backyard(k)
+    envelope(k); before(k); roughIn(k); cabinets(k); stoneAndTile(k); machines(k); lights(k); furniture(k); stillLife(k); dining(k); jobsite(k); yardRing(stage, LIGHT_BOX)
     blueprint(stage, {
       window: [0.145, 0.3], thickness: 0.009, color: '#7cc0ff',
       volumes: [[ISLAND.x0, 0, ISLAND.z0, ISLAND.x1, TOP, ISLAND.z1], [-3.09, 0, -2.59, 0.84, TOP, -1.96], [-3.09, 0, -1.96, -2.46, TOP, 1.14], [-3.09, 1.4, -2.59, -2.74, 2.62, 1.14], [-2.74, 1.4, -2.59, -1.74, 2.62, -2.24], [-3.09, 1.68, IZ - 0.6, -2.55, 2.62, IZ + 0.6]],
-      dims: [{ a: [ISLAND.x0, 0.012, 0.68], b: [ISLAND.x1, 0.012, 0.68], text: '' }, { a: [1.52, 0.012, ISLAND.z1], b: [1.52, 0.012, ISLAND.z0], text: '' }, { a: [-0.35, 0.012, -1.96], b: [-0.35, 0.012, ISLAND.z0], text: '' }, { a: [-2.46, 0.012, -0.95], b: [ISLAND.x0, 0.012, -0.95], text: '' }],
+      dims: [{ a: [ISLAND.x0, 0.012, 0.68], b: [ISLAND.x1, 0.012, 0.68], text: "8'-6\"", at: [IX, 1.06, 0.45] }, { a: [1.52, 0.012, ISLAND.z1], b: [1.52, 0.012, ISLAND.z0], text: "3'-7\"", at: [1.3, 0.5, IZ + 0.1] }, { a: [-0.35, 0.012, -1.96], b: [-0.35, 0.012, ISLAND.z0], text: "4'-3\"", at: [-0.35, 0.16, -1.32] }, { a: [-2.46, 0.012, -0.95], b: [ISLAND.x0, 0.012, -0.95], text: "3'-9\"", at: [-1.9, 0.16, -0.95] }],
     })
-    dimension(k, "8'-6\"", [IX, 1.06, 0.45], 0); dimension(k, "3'-7\"", [1.3, 0.5, IZ + 0.1], 1); dimension(k, "4'-3\"", [-0.35, 0.16, -1.32], 2); dimension(k, "3'-9\"", [-1.9, 0.16, -0.95], 3)
     blueprint(stage, { window: [0.2, 0.3], thickness: 0.011, color: '#ff9d6e', volumes: [[-3.08, 0.01, PART_Z - 0.012, 3.08, H - 0.01, PART_Z - 0.012]] })
     return {
       camera: [
@@ -68,8 +67,8 @@ export const kitchen: SceneDef = {
         { p: 1, pos: [2.95, 1.5, 2.28], look: [-1.3, 1.08, -0.8], fov: 54, blur: 0.06, exposure: 1.88 },
       ],
       notes: [
-        { p: [0.03, 0.12], at: [-0.35, 2.6, -0.7], text: 'Fluorescent box' }, { p: [0.03, 0.12], at: [-1.6, 2.4, -2.23], text: 'Boxed-in soffit' }, { p: [0.19, 0.28], at: [-1.9, 1.7, PART_Z], text: 'Wall comes out' },
-        { p: [0.47, 0.52], at: [-3.1, 1.1, -0.75], text: 'New wiring' }, { p: [0.785, 0.815], at: [ISLAND.x1, 0.55, IZ], text: 'Waterfall quartz' }, { p: [0.955, 1], at: [-2.76, 2.45, -1.4], text: 'Cabinets to ceiling' },
+        { p: [0.03, 0.12], at: [-0.95, 2.42, -0.5], text: 'Fluorescent box' }, { p: [0.03, 0.12], at: [-1.6, 2.4, -2.23], text: 'Boxed-in soffit' }, { p: [0.19, 0.28], at: [0.6, 1.75, PART_Z], text: 'Wall comes out' },
+        { p: [0.47, 0.52], at: [-3.1, 1.1, -0.75], text: 'New wiring' }, { p: [0.785, 0.815], at: [-0.9, TOP, IZ], text: 'Quartz island top' }, { p: [0.965, 1], at: [-2.74, 2.4, 0.75], text: 'Cabinets to ceiling' },
       ],
       lamps: k.lamps, sun: (p) => ({ dir: REAR_SUN, day: 0.85, cloud: 0.7, intensity: 4 + 9 * smooth(seg(p, 0.42, 0.9)) }),
       gi: [{ id: 'before', p: 0.06 }, { id: 'open', p: 0.42 }, { id: 'white', p: 0.8 }, { id: 'after', p: 0.885 }], envSwitch: 0.5,
@@ -80,17 +79,6 @@ export const kitchen: SceneDef = {
       },
     }
   },
-}
-
-/** Dimension text standing at its line, turned to face the design camera. */
-function dimension(k: Kit, text: string, p: V3, i: number) {
-  const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = 512; c.height = 160
-  x.fillStyle = '#0d2238'; x.beginPath(); x.roundRect(6, 6, 500, 148, 26); x.fill(); x.strokeStyle = '#8cc8ff'; x.lineWidth = 5; x.stroke()
-  x.font = '600 104px Archivo Variable, Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#eaf5ff'; x.fillText(text, 256, 86)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
-  const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false }), o = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.194), m)
-  o.position.set(...p); o.up.set(0, 1, 0); o.lookAt(2.6, 2.5, 0.84); o.renderOrder = 6; o.userData.overlay = true; k.stage.group.add(o)
-  k.stage.tween((q) => { const a = smooth(seg(q, 0.205 + i * 0.008, 0.222 + i * 0.008)) * (1 - seg(q, 0.283, 0.3)); o.visible = a > 0.01; m.opacity = a; m.color.setScalar(0.85) })
 }
 
 /** Shared materials, wall frames and small helpers, so each trade below reads like a work order. */
@@ -165,9 +153,13 @@ function envelope(k: Kit) {
   for (const [f, ops] of [[s, [ARCH_S]], [d.n, [ARCH_D]], [d.s, [DWIN]], [d.w, []], [d.e, []], [e, []]] as [typeof n, Opening[]][]) {
     const face = skin(stage, panel(f.w, f.h, ops), k.wall); f.g.add(face); repaint.push(face.material as LitMaterial)
     if (f === e || f === d.e) sheathing(stage, f, osb, ops)
-    if (f === e || f === d.e) continue
+    if (f === e || f === d.e) continue // their trim is one-sided too, see below
     f.g.add(k.mesh(merge([trimRun(f.w, PROFILES.base, 0, ops, 0.09), ...ops.map((o) => casing(o, 0.09, 0.02)), at(crown(f.w), 0, H, 0)]), trim))
   }
+  // trim on the east walls faces the room only: the camera pulls out through them
+  const eastBase = (z0: number, z1: number) => crownRun([[3.1, z0], [3.1, z1]], 0, PROFILES.base.slice(1))
+  stage.group.add(k.mesh(merge([eastBase(DIN[2], DIN[5]), crownRun([[3.1, DIN[2]], [3.1, DIN[5]]], H)]), trim))
+  k.put(k.mesh(eastBase(R[2], R[5]), trim), { in: [0.74, 0.752], from: [-0.3, 0.2, 0] })
   const c0 = new THREE.Color('#d5c8a4'), c1 = new THREE.Color(k.look.wall); stage.tween((p) => repaint.forEach((q) => q.color.lerpColors(c0, c1, smooth(seg(p, 0.585, 0.615)))))
   s.g.add(k.mesh(jamb(ARCH_S, 0.12), trim)); d.s.g.add(k.mesh(jamb(DWIN), trim), windowUnit(stage, DWIN, { cols: 4 }))
 
@@ -358,9 +350,9 @@ function cabinets(k: Kit) {
   k.put(k.mesh(at(sweptHood(hw, hd, 1.79, H, 0.86, 0.36), RANGE, 0, 0), look.hood === 'plaster' ? m.surface('plaster', { color: '#f0ece2' }) : k.paint), { in: [0.742, 0.756], from: [0, 0, 0.8] }, w.g)
   k.put(k.mesh(at(merge([hoodBand(hw, hd, 1.67, 0.125), at(box(hw, 0.01, hd, { bevel: 0 }), 0, 1.688, hd / 2)]), RANGE, 0, 0), band), { in: [0.75, 0.762], from: [0, -0.3, 0.6] }, w.g)
 
-  // crown: one mitred run from the pantry, over the wall cabinets and straight across the hood, then on along the window wall
+  // crown: one mitred run from the pantry, over the wall cabinets and straight across the hood, along the window wall and back down the east wall
   const W = (x: number, d: number): V2 => [-3.1 + d, 2.6 - x], f0 = 0.006, f1 = D + 0.022, f2 = 0.662
-  k.put(k.mesh(crownRun([W(0, f2), W(1.6, f2), W(1.6, f1), [-3.1 + f1, -2.6 + f1], [-1.74, -2.6 + f1], [-1.74, -2.6 + f0], [3.1, -2.6 + f0]], H), k.paint), { in: [0.757, 0.768], from: [0.12, -0.3, 0.12] })
+  k.put(k.mesh(crownRun([W(0, f2), W(1.6, f2), W(1.6, f1), [-3.1 + f1, -2.6 + f1], [-1.74, -2.6 + f1], [-1.74, -2.6 + f0], [3.1, -2.6 + f0], [3.1, 2.6]], H), k.paint), { in: [0.757, 0.768], from: [0.12, -0.3, 0.12] })
 
   // island: drawers face the sink, slatted back under the overhang
   const wood = look.island === 'oak', isl = wood ? k.oak : low, iw = ISLAND.x1 - ISLAND.x0 - 2 * STONE - 0.004, dep = 0.74, gI = new THREE.Group(); gI.position.set(ISLAND.x1 - STONE - 0.002, 0, ISLAND.z0 + 0.02 + dep); gI.rotation.y = Math.PI
@@ -566,21 +558,4 @@ function jobsite(k: Kit) {
   put(job.debris(stage, 0.75, 90, 3), [-1.9, 0, -1.0], 0, 0.365, 0.444); put(job.debris(stage, 0.6, 60, 8), [-0.2, 0, 0.75], 0.5, 0.385, 0.444); put(job.trashBag(stage), [1.5, 0, 0.55], 0, 0.37, 0.448); put(job.trashBag(stage, 3), [1.95, 0, 0.35], 1, 0.38, 0.45)
   put(job.ladder(stage), [-0.9, 0, -1.5], 0.5, 0.455, 0.6); put(job.sawhorses(stage), [-0.9, 0, 1.75], 0.12, 0.46, 0.612); put(job.drill(stage), [-0.5, 0.798, 1.6], 0.7, 0.465, 0.61); put(job.bucket(stage, '#e8e6df', { mud: '#e9e6de' }), [-1.5, 0, -0.5], 0, 0.545, 0.615); put(job.bucket(stage, '#d8622a'), [-1.95, 0, -0.2], 1, 0.55, 0.615); put(job.drywallStack(stage, 9), [0.2, 0, -0.35], 0.06, 0.5, 0.56); put(job.shopVac(stage), [-2.2, 0, 1.3], 2.2, 0.45, 0.616)
   const paper = job.floorPaper(stage, 2.7, 1.0); put(paper, [0.1, 0.001, 1.25], 0, 0.68, 0.835)
-}
-
-/** Ring of wooded back yard around the house, seen only from inside: other scenes bring their own garden. */
-function backyard(k: Kit) {
-  const t = k.m.baker.get('yardView'), [w, h] = t.size, r = 22, o = k.stage.group.position, box = LIGHT_BOX
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { map: { value: t.map }, orm: { value: t.orm }, lo: { value: new THREE.Vector3(box[0], box[1], box[2]).add(o) }, hi: { value: new THREE.Vector3(box[3], box[4], box[5]).add(o) } },
-    // probe and reflection captures (square 90 degree views) get the yard without its green, as a photographer would white-balance it
-    vertexShader: 'varying vec2 q; varying float cap; uniform vec3 lo,hi; void main(){ q=uv; vec2 f=abs(vec2(projectionMatrix[0][0],projectionMatrix[1][1])); cap=step(max(abs(f.x-1.),abs(f.y-1.)),.002); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); vec3 i=step(lo,cameraPosition)*step(cameraPosition,hi); if(i.x*i.y*i.z<.5) gl_Position=vec4(2.,2.,2.,1.); }',
-    fragmentShader: 'varying vec2 q; varying float cap; uniform sampler2D map,orm; void main(){ vec3 c=texture2D(map,q).rgb*1.9; c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(1.02,1.,.95),cap*.9); gl_FragColor=vec4(c,texture2D(orm,q).b); }',
-  })
-  const g = new THREE.CylinderGeometry(r, r, h, 72, 1, true), uv = g.attributes.uv as THREE.BufferAttribute, n = Math.round((2 * Math.PI * r) / w)
-  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n)
-  // the lawn runs from the house to the foot of the trees, using the grass band of the same picture
-  const lawn = new THREE.RingGeometry(2.3, r, 40, 3, 0.031).rotateX(Math.PI / 2), lp = lawn.attributes.position, lu = lawn.attributes.uv as THREE.BufferAttribute
-  for (let i = 0; i < lu.count; i++) lu.setXY(i, lp.getX(i) / w, 0.12 + 0.045 * (lp.getZ(i) / r)); lawn.translate(0, 3 - h / 2 - 0.8, 0)
-  const mesh = new THREE.Mesh(merge([g, lawn]), mat); mesh.position.y = h / 2 - 3; mesh.renderOrder = -5; k.stage.group.add(mesh)
 }

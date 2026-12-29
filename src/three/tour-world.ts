@@ -1,8 +1,10 @@
+import { Color } from 'three'
 import { CameraPath, type CamState } from './engine/camera-path'
 import type { Engine, Room } from './engine/engine'
 import { SCENES } from './scenes/index'
 import { HOUSE, placeOf } from './scenes/house-plan'
-import type { SceneId } from './engine/types'
+import type { SceneId, SunState } from './engine/types'
+import { lerp, seg, smooth } from './engine/stage'
 
 /**
  * The whole house as one world: which scenes a strip needs, what state each one is in, and where the camera is.
@@ -11,10 +13,16 @@ import type { SceneId } from './engine/types'
  */
 const parse = (strip: string) => { const [a, b] = strip.split('-') as [SceneId, SceneId?]; return { a, b } }
 
-/** Interiors are drawn alone; the deck needs the house and the kitchen behind it; moves need everything they pass. */
+/** From here on the opening looks into the house: the first gable panel lifts off. */
+export const GABLE_OPENS = 0.54
+
+/**
+ * Interiors are drawn alone; the deck needs the house and the kitchen behind it; the opening and the moves need everything they pass.
+ * `order` lists the scenes of the walk. The live view passes none, so its opening stays one scene and is only complete up to GABLE_OPENS.
+ */
 export function scenesFor(strip: string, order: string[]): SceneId[] {
   const { a, b } = parse(strip)
-  if (b) return [...new Set<SceneId>(['exterior', ...(order.filter((c) => c !== 'exterior') as SceneId[])])]
+  if (b || a === 'exterior') return [...new Set<SceneId>(['exterior', ...(order.filter((c) => c !== 'exterior') as SceneId[])])]
   if (a === 'decking') return ['decking', 'exterior', 'kitchen']
   return [a]
 }
@@ -30,7 +38,7 @@ const world = (c: CamState, r: Room): CamState => ({ ...c, pos: [c.pos[0] + r.or
 function linkPath(A: Room, B: Room): CameraPath {
   const a = world(A.path.at(1), A), b = world(B.path.at(0), B), ex = 1.05
   const out = (r: Room, near: CamState) => (r.def.room ? { pos: [HOUSE.x[1] + 2.2, r.origin.y + 1.45, r.origin.z + (near.pos[2] - r.origin.z) * 0.4] as [number, number, number], look: [r.origin.x, r.origin.y + 1.2, r.origin.z] as [number, number, number] } : null)
-  const oa = out(A, a), ob = out(B, b), key = (p: number, c: CamState) => ({ p, pos: c.pos, look: c.look, fov: c.fov, blur: 0, exposure: c.exposure })
+  const oa = out(A, a), ob = out(B, b), key = (p: number, c: CamState) => ({ p, ...c })
   const midY = (a.pos[1] + b.pos[1]) / 2 + 0.6, midZ = -2.2
   const yard = !B.def.room ? { pos: [13, b.pos[1] + 1.4, -9] as [number, number, number], look: [3, -0.5, -5.5] as [number, number, number] } : null
   return new CameraPath([
@@ -40,18 +48,27 @@ function linkPath(A: Room, B: Room): CameraPath {
   ])
 }
 
+const mix = (a: SunState, b: SunState, t: number): SunState => {
+  const n = (k: 'day' | 'dusk' | 'cloud' | 'intensity', d: number) => lerp(a[k] ?? d, b[k] ?? d, t), day = n('day', 1), light = (s: SunState) => new Color(s.color ?? ((s.day ?? 1) > 0.6 ? '#fff1dc' : '#ffcf9a'))
+  return { dir: a.dir.map((v, i) => lerp(v, b.dir[i], t)) as SunState['dir'], day, dusk: n('dusk', 0), cloud: n('cloud', 0.5), intensity: n('intensity', 13), color: `#${light(a).lerp(light(b), t).getHexString()}` }
+}
+
 /** Set every loaded scene for a strip at progress p and point the camera. Scenes earlier in the walk are finished, later ones untouched. */
 export function showStrip(engine: Engine, strip: string, p: number, order: string[], parallax?: [number, number]) {
-  const { a, b } = parse(strip), need = new Set<string>(scenesFor(strip, order)), at = order.indexOf(b ?? a)
+  const { a, b } = parse(strip)
+  // A move starts and ends on exactly the picture its neighbours show
+  if (b && p <= 0) return showStrip(engine, a, 1, order, parallax)
+  if (b && p >= 1) return showStrip(engine, b, 0, order, parallax)
+  const need = new Set<string>(scenesFor(strip, order)), at = order.indexOf(b ?? a)
   for (const [id, r] of engine.rooms) {
-    const on = need.has(id); r.stage.group.visible = on; if (r.gi) r.gi.grid.visible = on; if (!on) continue
+    const on = need.has(id) && !(a === 'exterior' && !b && p < GABLE_OPENS && r.def.room); r.stage.group.visible = on; if (r.gi) r.gi.grid.visible = on; if (!on) continue
     if (id === 'exterior') { if (a !== 'exterior' || b) engine.progress(r, a === 'decking' && !b ? 0 : 1); continue }
     if (id !== a && id !== b) engine.progress(r, order.indexOf(id) < at ? 1 : 0)
   }
   const A = engine.rooms.get(a)!, B = b && engine.rooms.get(b)
   if (!B) { engine.view({ room: A, p, parallax }); return }
   engine.progress(A, 1); engine.progress(B, 0)
-  // Light the space the camera is closest to
+  // Light the space the camera is closest to; the sun travels from where one chapter has it to where the next one does
   const first = p < 0.5
-  engine.view({ room: first ? A : B, p: first ? 1 : 0, worldCam: linkPath(A, B).at(p), sun: engine.rooms.get('exterior')!.inst.sun(1) })
+  engine.view({ room: first ? A : B, p: first ? 1 : 0, worldCam: linkPath(A, B).at(p), lamps: first ? 1 - smooth(seg(p, 0.25, 0.5)) : smooth(seg(p, 0.5, 0.75)), sun: mix(A.inst.sun(1), B.inst.sun(0), smooth(p)) })
 }

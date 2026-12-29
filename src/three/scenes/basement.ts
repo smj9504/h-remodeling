@@ -3,7 +3,7 @@ import type { BuildContext, Lamp, SceneDef, SceneInstance } from '../engine/type
 import { lerp, seg, smooth, stagger, type FieldItem, type PartTiming } from '../engine/stage'
 import type { LitMaterial } from '../engine/materials'
 import { at, box, cyl, extrude, lathe, merge, metricUV, pipe, plane, rng, softBox, tube, wall, type V3 } from '../kit/geo'
-import { batts, casing, circle, doorSlab, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, type Opening } from '../kit/envelope'
+import { batts, casing, circle, doorSlab, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, yardRing, type Opening } from '../kit/envelope'
 import { blueprint } from '../kit/blueprint'
 import * as job from '../kit/jobsite'
 import * as F from '../kit/furniture'
@@ -118,7 +118,7 @@ function shell({ m, stage, M, frames }: Kit) {
   const hd = new Parts(), rim = DECK - JOIST, ry = (JOIST + DECK) / 2
   for (const q of [0.06, 0.02]) hd.add(M.joist, at(box(2.6 - x1 + 0.1, rim, 0.038, { grain: 'x' }), cx, ry, z - q))
   hd.add(M.joist, at(box(0.038, rim, d + 0.1, { grain: 'z' }), x1 - 0.02, ry, cz), at(box(0.038, rim, d + 0.1, { grain: 'z' }), 2.62, ry, cz))
-  for (const s of [-1, 1]) hd.add(M.joist, at(box(W + 0.2, rim, 0.038, { grain: 'x' }), 0, ry, s * 3.9), at(box(0.038, rim, D + 0.2, { grain: 'z' }), s * 4.25, ry, 0), at(box(W + 0.24, 0.038, 0.14, { grain: 'x' }), 0, JOIST - 0.02, s * 3.96), at(box(0.14, 0.038, D + 0.24, { grain: 'z' }), s * 4.31, JOIST - 0.02, 0))
+  for (const s of [-1, 1]) hd.add(M.joist, at(box(W + 0.2, rim, 0.038, { grain: 'x' }), 0, ry, s * 3.9), at(box(0.038, rim, D + 0.2, { grain: 'z' }), s * 4.25, ry, 0), at(box(W + 0.2, 0.038, 0.14, { grain: 'x' }), 0, JOIST - 0.02, s * 3.9), at(box(0.14, 0.038, D + 0.2, { grain: 'z' }), s * 4.25, JOIST - 0.02, 0))
   const X: FieldItem[] = []
   for (let i = 0; i < 20; i++) for (const q of [-1.5, 1.85]) for (const s of [1, -1]) X.push({ p: [R[0] + 0.06 + (i + 0.5) * sp + (q > 0 ? 0.04 : 0), ry, q + s * 0.022], r: [0, 0, s * 0.5] })
   stage.field(box(0.42, 0.06, 0.018), M.joist, X, { uvJitter: [2, 0.5] })
@@ -316,7 +316,8 @@ function build(k: Kit) {
   const nj = new Parts().add(M.trim, jamb(WIN, 0.2), jamb(DOOR, 0.2)); stage.add(nj.group(stage), { in: [0.63, 0.65], from: [0, 0, 0.3] }, frames.n.g)
   tr(merge([casing(WIN), casing(DOOR), trimRun(8.3, PROFILES.base, FF, [DOOR])]), frames.n.g, 0)
   tr(merge([casing(mdoor), jamb(mdoor, 0.115), trimRun(3.55, PROFILES.base, FF, gym ? [mdoor] : [mdoor, [1.18, 0, 3.55, 1]])]), frames.bar.g, 1)
-  tr(trimRun(7.6, PROFILES.base, FF, gym ? [] : [[-0.1, 0, 1.92, 1], [3.45, 0, 7.6, 1]]), frames.w.g, 4); tr(trimRun(7.6, PROFILES.base, FF), frames.e.g, 5); tr(trimRun(0.4, PROFILES.base, FF), frames.nib.g, 5)
+  tr(trimRun(7.6, PROFILES.base, FF, gym ? [] : [[-0.1, 0, 1.92, 1], [3.45, 0, 7.6, 1]]), frames.w.g, 4); tr(trimRun(7.6, PROFILES.base, FF), frames.e.g, 5); tr(trimRun(0.415, PROFILES.base, FF), frames.nib.g, 5) // runs past the wall end to close the outside corner
+  tr(at(trimRun(3.6 - 0.06, PROFILES.base, FF), 0.06, 0, -0.001), frames.stair.g, 6); tr(trimRun(R[3] - ST.x0, PROFILES.base, FF), frames.s.g, 6)
   const dr = new Parts().add(M.trim, at(doorSlab(0.77, 2.0), 0, FF + 0.005, 0)).add(M.brass, at(lathe([[0, 0], [0.026, 0], [0.026, 0.006], [0.011, 0.012], [0.011, 0.03], [0.026, 0.042], [0.028, 0.052], [0.018, 0.064], [0, 0.066]], 24), 0.71, 0.96, 0.018, Math.PI / 2))
   place(dr, { in: part(W.trim, 6, 8, 0.4), from: [0, 0, 0.6] }, [mdoor[0] + 0.006, 0, -0.045], 0, frames.bar.g)
   const pl = new Parts(), sw1 = m.plain({ color: '#f7f5f0', rough: 0.35 }); for (const [x, y] of [[3.62, 0.38], [0.6, 0.38]]) pl.add(sw1, at(plate(), x, y, 0.003)); pl.add(sw1, at(plate('switch'), 4.98, 1.15, 0.003), at(plate('switch'), 4.905, 1.15, 0.003))
@@ -415,16 +416,14 @@ function jobsite({ stage, place, m }: Kit) {
   place(ct, on(0.685, 0.755), [2.4, 0, -2.6], 0.2)
 }
 
-/** Patio, lawn and hedge seen through the slider. */
-function outside({ m, stage, density }: Kit) {
+/** Patio, lawn and woods seen through the slider. */
+function outside({ m, stage }: Kit) {
   const day = (mat: LitMaterial, k: number) => { const c = m.copy(mat); c.emissiveMap = c.map; c.emissive.set('#cfe0ff'); c.emissiveIntensity = k; return c }
   const y = 0.03, r = rng(9)
-  stage.add(stage.mesh(at(plane(16, 9.4, 'y'), 2, y, -8.75), day(m.surface('grass'), 0.35)))
+  stage.yard.add(stage.mesh(at(plane(16, 9.4, 'y'), 2, y, -8.75), day(m.surface('grass'), 0.35)))
   const pav: FieldItem[] = []; for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) pav.push({ p: [-1 + i * 0.75 + (j % 2) * 0.2, y + 0.012, -4.35 - j * 0.5], color: ['#ffffff', '#dfe3e6', '#cfd3d4', '#ece8e0'][Math.floor(r() * 4)] })
-  stage.field(box(0.74, 0.04, 0.49, { bevel: 0.004 }), day(m.surface('concrete', { color: '#b9bec2', k: [0.15, 0.25, 0, 0] }), 0.3), pav, { uvJitter: [3, 3], castShadow: false })
-  const lv: FieldItem[] = [], n = Math.round(2600 * density)
-  for (let i = 0; i < n; i++) { const bush = Math.floor(r() * 13), cx = -5.5 + bush * 1.15, h = 1.5 + ((bush * 37) % 10) * 0.12, a = r() * 6.283, b = Math.acos(2 * r() - 1), q = 0.82 + r() * 0.2; lv.push({ p: [cx + Math.sin(b) * Math.cos(a) * 0.78 * q, y + h * 0.5 + Math.cos(b) * h * 0.55 * q, -11 + Math.sin(b) * Math.sin(a) * 0.7 * q], r: [r() * 6, r() * 6, r() * 6], s: 0.1 + r() * 0.08, color: ['#55763a', '#6b8a47', '#40602c', '#7c9a52'][Math.floor(r() * 4)] }) }
-  const leafM = m.copy(m.plain({ color: '#ffffff', rough: 0.6, side: THREE.DoubleSide, emissive: '#26351a', emissiveIntensity: 1 })); stage.field(F.leaf(1, 0.6, 0.6, 3), leafM, lv, { castShadow: false })
+  stage.field(box(0.74, 0.04, 0.49, { bevel: 0.004 }), day(m.surface('concrete', { color: '#b9bec2', k: [0.15, 0.25, 0, 0] }), 0.3), pav, { uvJitter: [3, 3], castShadow: false }, stage.yard)
+  yardRing(stage, R, -2.2)
 }
 
 // ---- finished rooms ----------------------------------------------------------------------------------
@@ -663,7 +662,7 @@ function story({ stage, style }: Kit): SceneInstance {
     notes: [
       { p: [0.03, 0.13], at: [-1.15, 1.75, BEAM], text: 'Steel stays put' }, { p: [0.03, 0.13], at: [0.2, 2.28, 0.13], text: 'Low main duct' },
       { p: [0.18, 0.3], at: [-4, 1.3, -1.6], text: 'Media wall' }, { p: [0.18, 0.3], at: [-2.4, 1, 1.9], text: 'Wet bar' },
-      { p: [0.5, 0.57], at: [0.2, LOW, 0.05], text: 'Soffit hides duct' }, { p: [0.95, 1], at: [-0.4, HIGH - 0.02, -3.3], text: 'Lit tray ceiling' },
+      { p: [0.5, 0.57], at: [0.2, LOW, 0.05], text: 'Soffit hides duct' }, { p: [0.95, 1], at: [TRAY.x0, 2.45, -2.6], text: 'Lit tray ceiling' },
     ],
     lamps, sun: () => ({ dir: REAR_SUN, day: 0.85, cloud: 0.4 }),
     gi: [{ id: 'before', p: 0.1 }, { id: 'frame', p: 0.5 }, { id: 'board', p: 0.66 }, { id: 'trim', p: 0.82 }, { id: 'after', p: 1 }], envSwitch: 0.72,

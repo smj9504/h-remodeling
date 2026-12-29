@@ -473,5 +473,5 @@ function standIns(stage: Stage, m: Mats) {
   })
   // rooms can be added at any time, so look for them whenever the house is drawn
   const probe = stage.mesh(box(0.02, 0.02, 0.02, { bevel: 0 }), m.osb, [-3, 4, 0]); probe.frustumCulled = false; stage.group.add(probe)
-  probe.onBeforeRender = () => { const all = stage.group.parent?.children ?? []; groups.forEach((g, i) => { g.visible = !all.some((o) => o.name === ids[i]) }) }
+  probe.onBeforeRender = () => { const all = stage.group.parent?.children ?? []; groups.forEach((g, i) => { g.visible = !all.some((o) => o.visible && o.name === ids[i]) }) }
 }

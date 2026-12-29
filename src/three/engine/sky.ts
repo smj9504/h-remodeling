@@ -23,7 +23,10 @@ export class Sky {
         vec3 far=mix(vec3(.17,.22,.17),hor,.42)*mix(1.,.16,dusk), near=mix(vec3(.050,.075,.028),vec3(.11,.085,.03),ss(.45,.7,fbm(vec2(a,y*3.),ivec2(60,6),3,9)))*mix(1.,.14,dusk);
         near*=.55+.9*fbm(vec2(a,y*2.+.1),ivec2(260,26),4,11);
         c=mix(c,far,ss(.002,-.002,y-r1)*trees); c=mix(c,near*1.5,ss(.0015,-.0015,y-r2)*trees);
-        if(y<0.){ vec3 g=vec3(.075,.105,.035)*mix(1.,.12,dusk); c=mix(c,g*(.5+.5*day)+hor*.03,ss(0.,-.02,y)); }
+        // Distant lawns and fields: muted, patchy, and hazy towards the horizon. This is also the light that comes up from below, so it has to stay close to neutral.
+        if(y<0.){ float n=fbm(vec2(a,-y*2.2),ivec2(34,9),4,31), m=fbm(vec2(a,-y*1.3+.4),ivec2(9,4),3,37);
+          vec3 g=mix(mix(vec3(.092,.099,.052),vec3(.132,.123,.078),ss(.35,.7,m)),vec3(.062,.070,.036),ss(.52,.75,n)*.6)*mix(1.,.13,dusk)*(.55+.45*day);
+          g=mix(g,near*1.2+vec3(.05),exp(y*16.)*.55); c=mix(c,g+hor*.012,ss(0.,-.012,y)); }
         gl_FragColor=vec4(c,1.); }`,
     }))
     this.mesh.name = 'sky'; this.mesh.frustumCulled = false; this.mesh.renderOrder = -10

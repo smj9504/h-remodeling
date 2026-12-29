@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { batts, canLight, casing, drywallSheets, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, type Opening, type Room6 } from '../kit/envelope'
+import { batts, canLight, casing, drywallSheets, jamb, panel, plate, PROFILES, sheathing, skin, studs, trimRun, wallFrame, windowUnit, yardRing, type Opening, type Room6 } from '../kit/envelope'
 import { at, box, cyl, lathe, merge, metricUV, pipe, plane, softBox, tube, type V3 } from '../kit/geo'
-import { blueprint, type Box6 } from '../kit/blueprint'
+import { blueprint } from '../kit/blueprint'
 import * as job from '../kit/jobsite'
 import * as bath from '../kit/bath'
 import { seg, smooth, stagger, type FieldItem, type PartTiming } from '../engine/stage'
@@ -43,7 +43,7 @@ export const bathroom: SceneDef = {
       porcelain: m.plain({ color: '#f1efea', rough: 0.1, clearcoat: 0.7 }), chrome: m.surface('brushed', { color: '#c9cbcc', rough: 0.35 }),
     }
     shell(env); before(env); design(env); construction(env); finish(env); styling(env)
-    bath.ledStrips(stage, ledPlan(env))
+    bath.ledStrips(stage, ledPlan(env)); yardRing(stage, R, -6.1)
     return story(L.classic ? 1.6 : 1.85)
   },
 }
@@ -95,12 +95,10 @@ function design({ ctx: { stage } }: Env) {
   const y = 0.03, tub: [number, number, number, number, number, number] = [-0.19, y, -1.64, 1.51, 0.6, -0.86]
   blueprint(stage, {
     window: [0.14, 0.345], thickness: 0.007,
-    volumes: [[X0, y, Z0 + 0.01, S.x1, H - 0.3, S.z], [S.x0, y, S.z, S.x1, H - 0.3, S.screen], tub, [0.08, y, Z1 - 0.54, 1.91, 0.87, Z1 - 0.01], [X0 + 0.02, y, 0.97, X0 + 0.71, 0.46, 1.37], [X0 + 0.005, NICHE[1], Z1 - NICHE[2], X0 + 0.02, NICHE[3], Z1 - NICHE[0]], [X0, y, Z0 + 0.01, S.x0, S.benchH, S.bench],
-      // Dimension lines with their end ticks
-      [-0.36, y, Z0 + 0.05, -0.36, y, S.z], ...[Z0 + 0.05, S.z].map((z): Box6 => [-0.43, y, z, -0.29, y, z]), [-0.19, y, -0.72, 1.51, y, -0.72], ...[-0.19, 1.51].map((x): Box6 => [x, y, -0.79, x, y, -0.65])],
+    volumes: [[X0, y, Z0 + 0.01, S.x1, H - 0.3, S.z], [S.x0, y, S.z, S.x1, H - 0.3, S.screen], tub, [0.08, y, Z1 - 0.54, 1.91, 0.87, Z1 - 0.01], [X0 + 0.02, y, 0.97, X0 + 0.71, 0.46, 1.37], [X0 + 0.005, NICHE[1], Z1 - NICHE[2], X0 + 0.02, NICHE[3], Z1 - NICHE[0]], [X0, y, Z0 + 0.01, S.x0, S.benchH, S.bench]],
+    dims: [{ a: [-0.36, y, Z0 + 0.05], b: [-0.36, y, S.z], text: "7'-3\"", at: [-0.36, 0.2, -0.75] }, { a: [-0.19, y, -0.72], b: [1.51, y, -0.72], text: '67"', at: [0.6, 0.16, -0.72] }],
+    tags: [{ text: "6'-0\"", at: [0.3, 0.95, 1.27] }, { text: "Niche 6'-1\"", at: [X0 + 0.05, 1.37, -0.69] }],
   })
-  const tags: [string, V3][] = [["7'-3\"", [-0.36, 0.2, -0.75]], ['67"', [0.6, 0.16, -0.72]], ["6'-0\"", [0.3, 0.95, 1.27]], ["Niche 6'-1\"", [X0 + 0.05, 1.37, -0.69]]]
-  tags.forEach(([t, p], i) => bath.dimension(stage, t, p, [2.55, 1.95, 0.7], [0.215 + i * 0.012, 0.325]))
 }
 
 /** The tired 1990s bathroom and how it is taken apart. */
@@ -426,8 +424,8 @@ function story(ex: number): SceneInstance {
     envSwitch: 0.765,
     notes: [
       { p: [0.03, 0.12], at: [-1.2, 1.75, 1.0], text: 'Cramped shower' }, { p: [0.03, 0.12], at: [-1.1, 0.5, -0.75], text: 'Unused corner tub' },
-      { p: [0.6, 0.632], at: [X0, 1.9, -0.7], text: 'Waterproof membrane' }, { p: [0.7, 0.75], at: [0.2, 1.8, Z0], text: 'Leveling clips' },
-      { p: [0.965, 1], at: [X0, NICHE[3], Z1 - 2.5], text: 'Lit niche' }, { p: [0.965, 1], at: [0.66, 0.62, -0.95], text: 'Soaking tub' },
+      { p: [0.608, 0.632], at: [X0, 1.9, -0.7], text: 'Waterproof membrane' }, { p: [0.7, 0.75], at: [X0, 1.9, -1.2], text: 'Leveling clips' },
+      { p: [0.965, 1], at: [X0, NICHE[3], Z1 - 2.5], text: 'Lit niche' }, { p: [0.985, 1], at: [-0.2, 0.85, -1.1], text: 'Soaking tub' },
     ],
     stills: {
       card: { p: 1, pos: [3.0, 1.46, 0.74], look: [-1.0, 1.04, -0.5], fov: 50, exposure: ex },

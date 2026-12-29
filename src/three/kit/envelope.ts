@@ -237,3 +237,22 @@ export function plate(kind: 'outlet' | 'switch' = 'outlet'): THREE.BufferGeometr
   if (kind === 'outlet') for (const y of [0.02, -0.02]) p.push(at(box(0.033, 0.028, 0.003, { bevel: 0.001 }), 0, y, 0.007)); else p.push(at(box(0.032, 0.066, 0.004, { bevel: 0.0015 }), 0, 0, 0.0075, 0.06))
   return merge(p)
 }
+
+// ---- view out of the windows -------------------------------------------------------------------------
+
+/** Ring of wooded back yard for a room shown on its own, seen only from in and close around it. `base` is the foot of the picture, 2.2 m below the lawn. */
+export function yardRing(stage: Stage, box: Room6, base = -3) {
+  const t = stage.mats.baker.get('yardView', {}, stage.mats), [w, h] = t.size, r = 22, o = stage.group.position
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { map: { value: t.map }, orm: { value: t.orm }, lo: { value: new THREE.Vector3(box[0], box[1], box[2]).add(o).subScalar(1) }, hi: { value: new THREE.Vector3(box[3], box[4], box[5]).add(o).addScalar(1) } },
+    // probe and reflection captures (square 90 degree views) get the yard without its green, as a photographer would white-balance it
+    vertexShader: 'varying vec2 q; varying float cap; uniform vec3 lo,hi; void main(){ q=uv; vec2 f=abs(vec2(projectionMatrix[0][0],projectionMatrix[1][1])); cap=step(max(abs(f.x-1.),abs(f.y-1.)),.002); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); vec3 i=step(lo,cameraPosition)*step(cameraPosition,hi); if(i.x*i.y*i.z<.5) gl_Position=vec4(2.,2.,2.,1.); }',
+    fragmentShader: 'varying vec2 q; varying float cap; uniform sampler2D map,orm; void main(){ vec3 c=texture2D(map,q).rgb*1.9; c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(1.02,1.,.95),cap*.9); gl_FragColor=vec4(c,texture2D(orm,q).b); }',
+  })
+  const g = new THREE.CylinderGeometry(r, r, h, 72, 1, true), uv = g.attributes.uv as THREE.BufferAttribute, n = Math.round((2 * Math.PI * r) / w)
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * n)
+  // the lawn runs from the house to the foot of the trees, using the grass band of the same picture
+  const lawn = new THREE.RingGeometry(2.3, r, 40, 3, 0.031).rotateX(Math.PI / 2), lp = lawn.attributes.position, lu = lawn.attributes.uv as THREE.BufferAttribute
+  for (let i = 0; i < lu.count; i++) lu.setXY(i, lp.getX(i) / w, 0.12 + 0.045 * (lp.getZ(i) / r)); lawn.translate(0, 3 - h / 2 - 0.8, 0)
+  const mesh = new THREE.Mesh(merge([g, lawn]), mat); mat.name = 'yardView'; mesh.position.y = h / 2 + base; mesh.renderOrder = -5; stage.yard.add(mesh)
+}
