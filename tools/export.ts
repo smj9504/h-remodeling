@@ -33,15 +33,25 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
   }
 
   const bins = new Map<string, { g: Omit<Group, 'pos' | 'nrm' | 'uv' | 'idx' | 'col' | 'count'>; list: { geo: THREE.BufferGeometry; m: THREE.Matrix4; uvm: THREE.Matrix3 | null; stretch?: number[]; shift: [number, number]; col: number[] }[] }>()
+  const portions = new Map<string, THREE.BufferGeometry>(), portion = (g: THREE.BufferGeometry, start: number, count: number) => {
+    const key = `${g.id}|${start}`; let q = portions.get(key); if (q) return q
+    q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k])
+    q.setIndex(Array.from({ length: count }, (_, i) => (g.index ? g.index.getX(start + i) : start + i))); portions.set(key, q); return q
+  }
   engine.scene.updateMatrixWorld(true)
   engine.scene.traverseVisible((o) => {
     const mesh = o as THREE.InstancedMesh; if (!mesh.isMesh || o.name === 'sky' || o.userData.overlay || !mesh.geometry.attributes.normal) return
-    const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshPhysicalMaterial, shadowOnly = !!o.userData.shadowOnly
+    // A mesh with several finishes is exported finish by finish
+    if (Array.isArray(mesh.material) && mesh.geometry.groups.length) for (const q of mesh.geometry.groups) one(mesh, mesh.material[q.materialIndex ?? 0], portion(mesh.geometry, q.start, q.count))
+    else one(mesh, Array.isArray(mesh.material) ? mesh.material[0] : mesh.material, mesh.geometry)
+  })
+  function one(mesh: THREE.InstancedMesh, any: THREE.Material, geo: THREE.BufferGeometry) {
+    const o = mesh as THREE.Object3D, mat = any as THREE.MeshPhysicalMaterial, shadowOnly = !!o.userData.shadowOnly
     if (!shadowOnly && !(mat as unknown as THREE.MeshStandardMaterial).isMeshStandardMaterial) return
     const key = shadowOnly ? 'shadow' : `${material(mat)}|${mesh.castShadow || mat.userData.glass ? '' : 'n'}`
     let bin = bins.get(key); if (!bin) bins.set(key, (bin = { g: { material: shadowOnly ? -1 : +key.split('|')[0], shadowOnly, noShadow: key.endsWith('n') }, list: [] }))
     const uvm = mat.map ? (mat.map.updateMatrix(), mat.map.matrix) : null
-    if (!mesh.isInstancedMesh) { bin.list.push({ geo: mesh.geometry, m: mesh.matrixWorld, uvm, shift: [0, 0], col: [1, 1, 1] }); return }
+    if (!mesh.isInstancedMesh) { bin.list.push({ geo, m: mesh.matrixWorld, uvm, shift: [0, 0], col: [1, 1, 1] }); return }
     const life = mesh.userData.life as { life: Float32Array; from: Float32Array; to: Float32Array } | null, shift = mesh.userData.uvShift as Float32Array, I = new THREE.Matrix4(), c = new THREE.Color(), axes = mesh.userData.uvScale as number[] | undefined, v = new THREE.Vector3()
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, I); const m = I.clone()
@@ -51,9 +61,9 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
         m.multiply(new THREE.Matrix4().makeRotationY(e * F[i * 4 + 3] + f * T[i * 4 + 3])); for (let k = 0; k < 3; k++) m.elements[12 + k] += e * F[i * 4 + k] + f * T[i * 4 + k]
       }
       if (mesh.instanceColor) mesh.getColorAt(i, c); else c.setRGB(1, 1, 1)
-      bin.list.push({ geo: mesh.geometry, m: m.premultiply(mesh.matrixWorld), uvm, stretch: axes ? axes.map((k) => (k < 0 ? 1 : v.setFromMatrixColumn(I, k).length())) : undefined, shift: shift ? [shift[i * 2], shift[i * 2 + 1]] : [0, 0], col: c.toArray() })
+      bin.list.push({ geo, m: m.premultiply(mesh.matrixWorld), uvm, stretch: axes ? axes.map((k) => (k < 0 ? 1 : v.setFromMatrixColumn(I, k).length())) : undefined, shift: shift ? [shift[i * 2], shift[i * 2 + 1]] : [0, 0], col: c.toArray() })
     }
-  })
+  }
 
   // Faces that lie exactly on top of each other shadow one another black in a path tracer. Lift every loose piece by its own hair's breadth (under 0.12 mm).
   const pieces = new Map<THREE.BufferGeometry, Uint32Array>(), piece = (geo: THREE.BufferGeometry) => {

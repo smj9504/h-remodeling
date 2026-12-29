@@ -334,6 +334,9 @@ function cabinets(k: Kit) {
   // bases, one by one from the corner outward
   const y1 = TOP - STONE, B: [typeof n, number, number, Row[], number?][] = [[w, 3.78, 0.78, two], [w, RANGE + 0.459, 3.78 - RANGE - 0.459, three], [n, 0.66, 0.59, three], [n, 1.25, SINK - 0.45 - 1.25, one], [n, SINK - 0.45, 0.9, [{ n: 2 }], y1 - 0.255], [n, SINK + 0.45 + 0.6, 3.92 - SINK - 1.05, one], [w, 1.6, RANGE - 0.459 - 1.6, three]]
   B.forEach(([f, x, cw, rows, top], i) => cab(f, x, { w: cw, y0: 0, y1: top ?? y1, d: BASE_D, toe: 0.1, rows, seed: i }, low, stagger(i, B.length, 0.685, 0.722, 0.32), [0, 0, 1.3]))
+  // painted fillers and toe boards close the inside corner, where the two runs of doors meet
+  const corner = (x: number, cw: number) => merge([at(box(cw, y1 - 0.104, 0.02), x, (y1 + 0.1) / 2, BASE_D - 0.012), at(box(cw + 0.06, 0.1, 0.018), x, 0.05, BASE_D - 0.075)])
+  for (const [f, x, cw] of [[w, 4.585, 0.054], [n, 0.628, 0.068]] as [typeof n, number, number][]) k.put(k.mesh(corner(x, cw), low), { in: [0.716, 0.724], from: [0, 0, 0.6] }, f.g)
   // wall cabinets: tall doors with a short row above, up to the crown
   const D = 0.34, stack = (nd: number): Row[] => [{ h: 0.34, n: nd, pull: 'none' }, { n: nd }], U: [typeof n, number, number, number][] = [[w, 4.07, 0.79, 2], [w, 3.31, 0.76, 2], [n, 0.36, 1.0, 2], [w, 1.6, RANGE - 0.6 - 1.6 - 0.005, 1]]
   U.forEach(([f, x, cw, nd], i) => cab(f, x, { w: cw, y0: 1.4, y1: 2.63, d: D, rows: stack(nd), upper: true, seed: i + 20 }, k.paint, stagger(i, U.length, 0.706, 0.738, 0.4), [0, 0.1, 0.9]))

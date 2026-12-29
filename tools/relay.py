@@ -88,7 +88,7 @@ if __name__ == '__main__':
     todo = [k for k in ks if not os.path.exists(f'{src}/key{k:03d}.png')]; pipe = None
     if todo:
         import torch; from diffusers import Flux2KleinPipeline; import hashlib; torch.set_grad_enabled(False)
-        text = {(k, b): words(a.strip, k / max(n - 1, 1), b) for k in todo for b in (False, True)}; cache = f'{a.work}/words'; os.makedirs(cache, exist_ok=True); at = lambda q: f'{cache}/{hashlib.sha1(q.encode()).hexdigest()[:14]}.pt'
+        text = {(k, b): words(a.strip, json.load(open(f'{src}/{k:03d}.json'))['p'], b) for k in todo for b in (False, True)}; cache = f'{a.work}/words'; os.makedirs(cache, exist_ok=True); at = lambda q: f'{cache}/{hashlib.sha1(q.encode()).hexdigest()[:14]}.pt'
         new = [q for q in dict.fromkeys(text.values()) if not os.path.exists(at(q))]
         if new:
             pipe = Flux2KleinPipeline.from_pretrained(a.model, transformer=None, vae=None, dtype=torch.bfloat16)
