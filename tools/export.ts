@@ -55,15 +55,24 @@ export async function exportScene(engine: Engine, room: Room, p: number, camera:
     }
   })
 
+  // Faces that lie exactly on top of each other shadow one another black in a path tracer. Lift every loose piece by its own hair's breadth (under 0.12 mm).
+  const pieces = new Map<THREE.BufferGeometry, Uint32Array>(), piece = (geo: THREE.BufferGeometry) => {
+    let r = pieces.get(geo); if (r) return r
+    r = new Uint32Array(geo.attributes.position.count).map((_, i) => i); const R = r, find = (i: number) => { while (R[i] !== i) i = R[i] = R[R[i]]; return i }, x = geo.index, n = x ? x.count : R.length
+    for (let i = 0; i < n; i += 3) { const a = find(x ? x.getX(i) : i), b = find(x ? x.getX(i + 1) : i + 1); R[Math.max(a, b)] = Math.min(a, b); const c = find(x ? x.getX(i + 2) : i + 2), d = Math.min(a, b); R[Math.max(c, d)] = Math.min(c, d) }
+    for (let i = 0; i < R.length; i++) R[i] = find(i)
+    pieces.set(geo, R); return R
+  }
   const groups: Group[] = [], v = new THREE.Vector3(), N = new THREE.Matrix3(), t2 = new THREE.Vector2()
   for (const { g, list } of bins.values()) {
     let nv = 0, ni = 0; for (const q of list) { const n = q.geo.attributes.position.count; nv += n; ni += q.geo.index?.count ?? n }
     if (!nv) continue
     const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni), col = new Float32Array(nv * 3); let a = 0, b = 0, tinted = false
-    for (const q of list) {
-      const P = q.geo.attributes.position, Q = q.geo.attributes.normal, U = q.geo.attributes.uv, C = q.geo.attributes.color, n = P.count, x = q.geo.index, flip = q.m.determinant() < 0; N.getNormalMatrix(q.m)
+    for (const [qi, q] of list.entries()) {
+      const lift = piece(q.geo), P = q.geo.attributes.position, Q = q.geo.attributes.normal, U = q.geo.attributes.uv, C = q.geo.attributes.color, n = P.count, x = q.geo.index, flip = q.m.determinant() < 0; N.getNormalMatrix(q.m)
       for (let i = 0; i < n; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(q.m).toArray(pos, (a + i) * 3); v.fromBufferAttribute(Q, i).applyMatrix3(N).normalize().toArray(nrm, (a + i) * 3)
+        const h = Math.sin((lift[i] + 1) * 12.9898 + (qi + groups.length * 131) * 78.233) * 43758.5453, up = (h - Math.floor(h)) * 1.2e-4; for (let k = 0; k < 3; k++) pos[(a + i) * 3 + k] += nrm[(a + i) * 3 + k] * up
         if (U) { t2.fromBufferAttribute(U as THREE.BufferAttribute, i); if (q.uvm) t2.applyMatrix3(q.uvm); uv[(a + i) * 2] = t2.x + q.shift[0]; uv[(a + i) * 2 + 1] = t2.y + q.shift[1] }
         for (let k = 0; k < 3; k++) { const w = q.col[k] * (C ? C.getComponent(i, k) : 1); col[(a + i) * 3 + k] = w; if (w !== 1) tinted = true }
       }

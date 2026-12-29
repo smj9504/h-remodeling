@@ -69,7 +69,11 @@ def material(m, i, tinted):
     L(res, out.inputs[0]); return mt
 
 for gi, g in enumerate(H['groups']):
-    P = buf(g['pos'], '<f4').reshape(-1, 3)[:, [0, 2, 1]] * (1, -1, 1); Q = buf(g['nrm'], '<f4').reshape(-1, 3)[:, [0, 2, 1]] * (1, -1, 1); I = buf(g['idx'], '<u4').astype(np.int32); f = len(I) // 3
+    P = buf(g['pos'], '<f4').reshape(-1, 3)[:, [0, 2, 1]] * (1, -1, 1); Q = buf(g['nrm'], '<f4').reshape(-1, 3)[:, [0, 2, 1]] * (1, -1, 1); I = buf(g['idx'], '<u4').astype(np.int32)
+    # The same face laid down twice is invisible live, but a path tracer shadows one with the other and paints it black
+    T = I.reshape(-1, 3); keep = np.unique(np.round(P[T].reshape(-1, 9), 4), axis=0, return_index=True)[1]
+    if len(keep) < len(T): print(f"{len(T) - len(keep)} doubled faces dropped in {H['materials'][g['material']]['name'] if g['material'] >= 0 else 'shadow'}", flush=True); I = T[np.sort(keep)].ravel()
+    f = len(I) // 3
     me = bpy.data.meshes.new(f'g{gi}'); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.astype(np.float32).ravel()); me.loops.add(f * 3); me.loops.foreach_set('vertex_index', I); me.polygons.add(f); me.polygons.foreach_set('loop_start', np.arange(0, f * 3, 3, dtype=np.int32))
     U = buf(g['uv'], '<f4').reshape(-1, 2); l = me.uv_layers.new(name='uv'); l.data.foreach_set('uv', U[I].ravel())
     if 'col' in g: k = me.color_attributes.new('col', 'FLOAT_COLOR', 'POINT'); k.data.foreach_set('color', np.c_[buf(g['col'], '<f4').reshape(-1, 3), np.ones(len(P), np.float32)].astype(np.float32).ravel())
