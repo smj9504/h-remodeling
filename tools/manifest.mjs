@@ -10,7 +10,8 @@ for (const set of await ls('public/frames')) for (const strip of await ls(`publi
   frames[`${set}/${strip}`] = pics.length; for (const f of pics) hash.update(f + (await stat(`public/frames/${set}/${strip}/${f}`)).size)
   if (files.includes('moves.json')) hash.update(await readFile(`public/frames/${set}/${strip}/moves.json`))
   const notes = []; for (const f of files.filter((q) => /^\d+\.json$/.test(q))) notes.push(JSON.parse(await readFile(`public/frames/${set}/${strip}/${f}`)))
-  if (set === 'wide' && notes.length === pics.length) tracks[strip] = notes[0].texts.map((text, i) => ({ text, at: notes.map((q) => q.notes[i]) }))
+  if (set === 'wide' && notes.length === pics.length) // By wording, not by position: a strip can hold pictures from before a label was added
+    tracks[strip] = [...new Set(notes.flatMap((q) => q.texts))].map((text) => ({ text, at: notes.map((q) => q.notes[q.texts.indexOf(text)] ?? null) })).filter((n) => n.at.some(Boolean))
 }
 for (const f of (await ls('public/renders')).filter((q) => q.endsWith('.webp'))) {
   const p = `public/renders/${f}`, m = await sharp(p).metadata(), blur = await sharp(p).resize(16, 16, { fit: 'inside' }).webp({ quality: 40 }).toBuffer()

@@ -26,6 +26,12 @@ export class FramePlayer {
   private ctx: CanvasRenderingContext2D | null
   private last = ''
   private before = 0
+  /** How far, in pictures, the film stands from where the scroll puts it: at rest it comes to stop on a whole picture */
+  private lean = 0
+  /** Where the film was last drawn (0..1), and whether it has come to rest there */
+  shown = 0
+  rested = true
+  private spare: HTMLCanvasElement | null = null
   /** The last request, repeated after a failed download */
   private asking: [keys: string[], p: number, moved: boolean] = [[], 0, false]
   private again: ReturnType<typeof setTimeout> | undefined
@@ -98,26 +104,55 @@ export class FramePlayer {
 
   /**
    * Draw the strip at p. Between two pictures both follow the camera, so one glides into the other instead of
-   * doubling up; once scrolling stops (`still`) only the nearer one is left. Returns false when nothing is ready yet.
+   * doubling up; once scrolling stops (`still`) the film eases onto the nearest whole picture. `dt` is the time since
+   * the last drawing. Returns false when nothing is ready yet.
    */
-  draw(key: string, p: number, still = false): boolean {
+  draw(key: string, p: number, still: boolean, dt: number): boolean {
+    this.shown = p; this.rested = true
     const s = this.strip(key), x = this.ctx; if (!s || !x) return false
-    const f = p * (s.n - 1), i = Math.min(s.n - 1, Math.floor(f)), t = f - i, mix = still ? Math.round(t) : Math.min(1, Math.max(0, (t - 0.3) / 0.4)), two = i + 1 < s.n && t > 0.004
-    const id = `${key}|${f.toFixed(3)}|${mix.toFixed(2)}|${this.canvas.width}x${this.canvas.height}`; if (id === this.last) return true
+    const at = p * (s.n - 1), goal = still ? Math.round(at) - at : 0
+    this.lean += (goal - this.lean) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - this.lean) < 0.003) this.lean = goal; else this.rested = !still
+    let f = Math.min(s.n - 1, Math.max(0, at + this.lean)); if (Math.abs(f - Math.round(f)) < 0.003) f = Math.round(f)
+    this.shown = f / (s.n - 1)
+    const i = Math.floor(f), t = f - i, mix = Math.min(1, Math.max(0, (t - 0.3) / 0.4)), two = t > 0
+    const id = `${key}|${f.toFixed(3)}|${this.canvas.width}x${this.canvas.height}`; if (id === this.last) return true
     const a = s.blobs[i] && this.bitmap(key, i), b = two && s.blobs[i + 1] ? this.bitmap(key, i + 1) : null
     if (a && b) {
       const m = s.moves[i] ?? STILL, now = part(m, t), next = after(now, m)
-      // The edge one picture leaves bare as it moves is filled by the other
-      this.put(a); this.put(b, 1, next); if (mix < 1) this.put(a, 1 - mix, now)
+      // The edge one picture leaves bare as it moves is filled by the other, and the seam between them is soft
+      this.put(a); this.put(a, 1, now); this.lay(b, 1, next); if (mix < 1) this.lay(a, 1 - mix, now)
     } else { const base = a || b || this.nearest(key, f); if (!base) return false; this.put(base) }
     if (a && (b || !two || !s.blobs[i + 1])) this.last = id
     // Get the next pictures in the direction of travel ready
     const go = f >= this.before ? 1 : -1; this.before = f; for (const j of [i + go * 2, i + go * 3]) if (s.blobs[j]) this.bitmap(key, j)
     return true
   }
-  private put(b: ImageBitmap, alpha = 1, m = STILL) {
-    const x = this.ctx!, { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), w = b.width * k, h = b.height * k
-    x.globalAlpha = alpha; x.setTransform(m[0] * w, m[1] * h, m[2] * w, m[3] * h, (W - w) / 2 + m[4] * w, (H - h) / 2 + m[5] * h); x.drawImage(b, 0, 0, 1, 1); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1
+  private put(b: ImageBitmap, alpha = 1, m = STILL, x = this.ctx!) {
+    x.globalAlpha = alpha; this.space(b, m, x); x.drawImage(b, 0, 0, 1, 1); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1
+  }
+  /** Draw in fractions of the moved picture, which covers the canvas when it has not moved */
+  private space(b: ImageBitmap, m: Affine, x: CanvasRenderingContext2D) {
+    const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), w = b.width * k, h = b.height * k
+    x.setTransform(m[0] * w, m[1] * h, m[2] * w, m[3] * h, (W - w) / 2 + m[4] * w, (H - h) / 2 + m[5] * h)
+  }
+  /** Like `put`, but a side of the picture that ends inside the canvas fades out, over more of it the further in it ends */
+  private lay(b: ImageBitmap, alpha: number, m: Affine) {
+    const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), u = (1 - W / (b.width * k)) / 2, v = (1 - H / (b.height * k)) / 2
+    // The corners of the canvas in the moved picture: beyond 0..1 there is nothing to show
+    const back = after(STILL, m), C = [[u, v], [1 - u, v], [u, 1 - v], [1 - u, 1 - v]].map(([x, y]) => [back[0] * x + back[2] * y + back[4], back[1] * x + back[3] * y + back[5]])
+    const X = C.map((c) => c[0]), Y = C.map((c) => c[1]), bare = [-Math.min(...X), Math.max(...X) - 1, -Math.min(...Y), Math.max(...Y) - 1]
+    if (Math.max(...bare) < 0.0005) return this.put(b, alpha, m)
+    const c = (this.spare ??= document.createElement('canvas')); if (c.width !== W || c.height !== H) { c.width = W; c.height = H }
+    const x = c.getContext('2d'); if (!x) return this.put(b, alpha, m)
+    x.clearRect(0, 0, W, H); this.put(b, 1, m, x); this.space(b, m, x); x.globalCompositeOperation = 'destination-out'
+    bare.forEach((g, side) => {
+      if (g <= 0) return
+      const w = Math.min(0.2, g * 4), g0 = side % 2 ? 1 : 0, g1 = side % 2 ? 1 - w : w, fade = side < 2 ? x.createLinearGradient(g0, 0, g1, 0) : x.createLinearGradient(0, g0, 0, g1)
+      fade.addColorStop(0, '#000'); fade.addColorStop(0.5, 'rgba(0,0,0,.5)'); fade.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = fade
+      if (side < 2) x.fillRect(side ? g1 : -0.01, -0.01, w + 0.01, 1.02); else x.fillRect(-0.01, side === 3 ? g1 : -0.01, 1.02, w + 0.01)
+    })
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'
+    const o = this.ctx!; o.globalAlpha = alpha; o.drawImage(c, 0, 0); o.globalAlpha = 1
   }
   invalidate() { this.last = '' }
   dispose() { this.dead = true; this.stop(); this.decoded.forEach((b) => b.close()); this.decoded.clear(); this.strips.clear() }
