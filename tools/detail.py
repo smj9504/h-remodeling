@@ -16,10 +16,10 @@ rgb = lambda x: np.clip(cv2.cvtColor(x.astype(np.float32), cv2.COLOR_LAB2RGB), 0
 def quiet(base, px):
     """Where detail belongs to the surface itself: not on an outline or a strong pattern, where the model is a pixel off here and there"""
     L = base[..., 0]; k = np.ones((3, 3)); e = (cv2.dilate(L, k) - cv2.erode(L, k) > 11).astype(np.uint8); return 1 - G(cv2.dilate(e, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * px + 1,) * 2)).astype(np.float32), 1.2)
-def added(photo, design, light=.85, colour=.9, most=40):
+def added(photo, design, light=.9, colour=.95, wide=28, hue=8, most=22):
     """What the model added, without the broad changes of colour and brightness it made as well"""
     A = lab(design); D = lab(cv2.resize(photo, design.shape[1::-1], interpolation=cv2.INTER_CUBIC)) - A; s = design.shape[1] / 1024
-    D[..., 0] -= light * G(D[..., 0], 60 * s); D[..., 1:] -= colour * G(D[..., 1:], 14 * s); D[..., 0] = np.clip(D[..., 0], -most, most); return D * quiet(A, max(1, round(2 * s)))[..., None]
+    D[..., 0] -= light * G(D[..., 0], wide * s); D[..., 1:] -= colour * G(D[..., 1:], hue * s); D[..., 0] = np.clip(D[..., 0], -most, most); return D * quiet(A, max(1, round(2 * s)))[..., None]
 class Detail:
     """Detail for the pictures of a room. What a picture shares with the first one has the same detail in both, only the parts that are new have their own: so a layer differs from the room by its material and nothing else"""
     def __init__(self, folder, first): self.folder, self.first, self.got = folder, first, {}

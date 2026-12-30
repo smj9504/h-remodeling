@@ -3,7 +3,7 @@
   "first": "Turn this image into a real photograph taken with a phone. Same room, same camera angle, same framing, same colours and brightness, every object unchanged and in the same place. Do not add any object, do not remove any object. Only make the surfaces and light look like a real photo: ….",
   "rooms": {
     "kitchen": {
-      "room": "a finished shaker kitchen with …, soft satin brass, brushed stainless steel, tan leather stools with oak legs",
+      "room": "a finished shaker kitchen with …, a smooth matte off-white plaster range hood with a plain oak band, satin brass, brushed stainless steel, tan leather stools with oak legs",
       "cabinets": {
         "white": "satin painted white wood",
         "navy": "satin painted navy blue wood",
@@ -17,7 +17,7 @@
         "dark": "honed near-black stone with a few thin pale veins"
       },
       "backsplash": {
-        "zellige": "off-white hand-glazed tile with a slightly uneven surface",
+        "zellige": "off-white zellige tile with small differences in tone from tile to tile",
         "subway": "glossy white subway tile",
         "stacked": "glossy white stacked tile",
         "large": "large matte off-white porcelain tile"
@@ -29,15 +29,15 @@
       }
     },
     "bathroom": {
-      "room": "a finished bathroom with …, polished chrome with soft reflections, clear glass",
+      "room": "a finished bathroom with …, polished chrome with soft reflections, clear glass, a white ceiling",
       "walls": {
-        "warm": "honed warm marble look porcelain wall tile with natural veins",
-        "charcoal": "honed charcoal marble look porcelain wall tile with quiet pale veins",
+        "warm": "matte cool greige stone-look porcelain wall tile with quiet pale veins",
+        "charcoal": "matte charcoal stone-look porcelain wall tile with quiet pale veins",
         "subway": "glossy white subway wall tile"
       },
       "floor": {
-        "warm": "honed warm marble look floor tile",
-        "charcoal": "honed charcoal marble look floor tile",
+        "warm": "matte light greige stone-look floor tile with quiet pale veins",
+        "charcoal": "matte charcoal stone-look floor tile with quiet pale veins",
         "hex": "small white marble hexagon floor tile"
       },
       "tub": {
