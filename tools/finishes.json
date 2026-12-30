@@ -48,10 +48,14 @@
         "builtin": "a glossy white built-in tub",
         "tiled": "a white tub set flush into a surround of the same wall tile"
       },
+      "vanity": {
+        "standing": "a double vanity with a thick plain matte white quartz counter and white sinks",
+        "floating": "a floating double vanity with a thick plain matte white quartz counter and white sinks"
+      },
       "wood": {
-        "oak": "a natural oak vanity with fine grain",
-        "white": "a satin painted white vanity",
-        "walnut": "a walnut vanity with fine grain"
+        "oak": "vanity fronts of natural oak with fine grain",
+        "white": "vanity fronts of satin painted white wood",
+        "walnut": "vanity fronts of walnut with fine grain"
       },
       "screen": {
         "slats": "natural oak slats with fine grain"
