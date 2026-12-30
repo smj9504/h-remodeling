@@ -16,10 +16,13 @@ rgb = lambda x: np.clip(cv2.cvtColor(x.astype(np.float32), cv2.COLOR_LAB2RGB), 0
 def quiet(base, px):
     """Where detail belongs to the surface itself: not on an outline or a strong pattern, where the model is a pixel off here and there"""
     L = base[..., 0]; k = np.ones((3, 3)); e = (cv2.dilate(L, k) - cv2.erode(L, k) > 11).astype(np.uint8); return 1 - G(cv2.dilate(e, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * px + 1,) * 2)).astype(np.float32), 1.2)
+def invented(photo, design):
+    """0..1, where the model put something the render does not have. Real grain is small; a cabinet where there was a bare wall stands out by its size"""
+    s = design.shape[1] / 800; d = lab(cv2.resize(photo, design.shape[1::-1], interpolation=cv2.INTER_CUBIC)) - lab(design); d = d - G(d, 45 * s); t = np.clip((G(np.abs(G(d, 3 * s)).max(-1).astype(np.float32), 8 * s) - 7) / 5, 0, 1); return t * t * (3 - 2 * t)
 def added(photo, design, light=.9, colour=.95, wide=28, hue=8, most=22):
     """What the model added, without the broad changes of colour and brightness it made as well"""
     A = lab(design); D = lab(cv2.resize(photo, design.shape[1::-1], interpolation=cv2.INTER_CUBIC)) - A; s = design.shape[1] / 1024
-    D[..., 0] -= light * G(D[..., 0], wide * s); D[..., 1:] -= colour * G(D[..., 1:], hue * s); D[..., 0] = np.clip(D[..., 0], -most, most); return D * quiet(A, max(1, round(2 * s)))[..., None]
+    D[..., 0] -= light * G(D[..., 0], wide * s); D[..., 1:] -= colour * G(D[..., 1:], hue * s); D[..., 0] = np.clip(D[..., 0], -most, most); return D * (quiet(A, max(1, round(2 * s))) * (1 - invented(photo, design)))[..., None]
 def moved(photo, design):
     """How many pixels of the design the model shifted the whole picture. Its lines are what counts, not its brightness"""
     line = lambda x: (lambda L: np.log1p(np.hypot(cv2.Sobel(L, cv2.CV_64F, 1, 0), cv2.Sobel(L, cv2.CV_64F, 0, 1))))(G(lab(x)[..., 0], 1)); H, W = design.shape[:2]
@@ -51,7 +54,9 @@ def widen(net):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('dir'); ap.add_argument('names', nargs='*'); ap.add_argument('--model', default=os.environ.get('KLEIN', 'black-forest-labs/FLUX.2-klein-4B')); ap.add_argument('--w', type=int, default=0, help='width the model works at; 0 = as rendered'); ap.add_argument('--seed', type=int, default=3); ap.add_argument('--look', default=f'{HERE}/look.json')
     a = ap.parse_args(); C = json.load(open(f'{HERE}/finishes.json')); P = json.load(open(f'{a.dir}/plan.json')); R = C['rooms'][P['room']]; LIGHT = settings(json.load(open(a.look)), [[P['room'], 1]]) | {'grain': 0}; t0 = time.time(); say = lambda m: print(f'{time.time() - t0:7.0f}s {m}', flush=True)
-    out = f'{a.dir}/detail'; os.makedirs(out, exist_ok=True); picks = P['picks']; first = next(iter(picks)); words = lambda n: C['first'].replace('…', R['room'].replace('…', ', '.join(R[k][v] for k, v in picks[n].items() if v in R.get(k, {}))))
+    out = f'{a.dir}/detail'; os.makedirs(out, exist_ok=True); picks = P['picks']; first = next(iter(picks))
+    # Only what is in the picture: told of an oak vanity, the model builds one into an empty room
+    there = lambda q, k: q.get(R.get('of', {}).get(k, k)) != 'none'; words = lambda n: C['first'].replace('…', R['room'].replace('…', ', '.join(R[k][v] for k, v in picks[n].items() if k != 'of' and there(picks[n], k) and v in R.get(k, {}))))
     tag = lambda n: hashlib.sha1(f'{words(n)}|{a.w}|{a.seed}'.encode()).hexdigest()[:16]; done = lambda n: os.path.exists(f'{out}/{n}.npy') and os.path.exists(f'{out}/{n}.{tag(n)}')  # another wording, size or seed is another picture
     def spot(q, n):
         """Where the part that is new in this picture stands, with some of the room around it. The rest need not be done again"""
@@ -87,6 +92,6 @@ def main():
                 say(f'{n}: shifted by {off:.1f} pixels')
             else: x = cv2.resize(d, x.shape[1::-1], interpolation=cv2.INTER_AREA)  # better plain than doubled outlines
             Image.fromarray((x * 255 + .5).astype(np.uint8)).save(f'{out}/{n}-model.jpg', quality=92)
-            D = np.zeros((*q['light'].shape[:2], 3), np.float16); D[y0:y1, x0:x1] = added(x, d); np.save(f'{out}/{n}.part.npy', D); os.replace(f'{out}/{n}.part.npy', f'{out}/{n}.npy'); [os.remove(f'{out}/{f}') for f in os.listdir(out) if f.startswith(n + '.') and f != n + '.npy']; open(f'{out}/{n}.{tag(n)}', 'w').close(); say(n)
+            new = float(invented(x, d).mean()); new > .02 and say(f'{n}: {new:.0%} of it is made up and left out'); D = np.zeros((*q['light'].shape[:2], 3), np.float16); D[y0:y1, x0:x1] = added(x, d); np.save(f'{out}/{n}.part.npy', D); os.replace(f'{out}/{n}.part.npy', f'{out}/{n}.npy'); [os.remove(f'{out}/{f}') for f in os.listdir(out) if f.startswith(n + '.') and f != n + '.npy']; open(f'{out}/{n}.{tag(n)}', 'w').close(); say(n)
 
 if __name__ == '__main__': main()

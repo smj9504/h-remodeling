@@ -17,8 +17,8 @@ test('every material on the list has its pictures', () => {
 test('every surface on the list has its words for the photographic detail', () => {
   const { rooms } = JSON.parse(readFileSync('tools/finishes.json', 'utf8'))
   for (const r of ROOMS) {
-    const { room, ...words } = rooms[r]; assert.ok(room.includes('…'), r)
-    for (const [id, list] of Object.entries<Record<string, string>>(words)) { const p = partsOf(r).find((q) => q.id === id); assert.ok(p, `${r}: there is no part ${id}`); for (const o of p.options) assert.ok(list[o.id] || o.bare && id === 'screen', `${r}: tools/finishes.json says nothing about ${id}.${o.id}`) }
+    const { room, of = {}, ...words } = rooms[r]; assert.ok(room.includes('…'), r); for (const id of Object.entries<string>(of).flat()) assert.ok(partsOf(r).some((q) => q.id === id), `${r}: there is no part ${id}`)
+    for (const [id, list] of Object.entries<Record<string, string>>(words)) { const p = partsOf(r).find((q) => q.id === id); assert.ok(p, `${r}: there is no part ${id}`); for (const o of p.options) assert.ok(list[o.id] || o.bare && ['screen', 'shower'].includes(id), `${r}: tools/finishes.json says nothing about ${id}.${o.id}`) }
   }
 })
 test('picks survive the address, next to a price and in either order', () => {

@@ -1,5 +1,5 @@
 {
-  "about": "Wording for tools/detail.py: what the surfaces of \"Try your finishes\" are, one entry for every material in src/content/finishes.ts. A material without an entry is left out.",
+  "about": "Wording for tools/detail.py: what the surfaces of \"Try your finishes\" are, one entry for every material in src/content/finishes.ts. A material without an entry is left out. `of`: a part that is in the picture only together with another one (no vanity, no wood). Never name a thing that a picture does not show: the model adds it.",
   "first": "Turn this image into a real photograph taken with a phone. Same room, same camera angle, same framing, same colours and brightness, every object unchanged and in the same place. Do not add any object, do not remove any object. Only make the surfaces and light look like a real photo: ….",
   "rooms": {
     "kitchen": {
@@ -29,7 +29,7 @@
       }
     },
     "bathroom": {
-      "room": "a finished bathroom with …, polished chrome with soft reflections, clear glass, a white ceiling",
+      "room": "a finished bathroom with …, polished chrome with soft reflections, a white ceiling",
       "walls": {
         "warm": "matte cool greige stone-look porcelain wall tile with quiet pale veins",
         "matte": "large matte plain beige limestone-look porcelain wall panels without any veins, hairline joints",
@@ -55,6 +55,13 @@
       },
       "screen": {
         "slats": "natural oak slats with fine grain"
+      },
+      "shower": {
+        "panel": "a fixed panel of clear glass at the shower",
+        "booth": "a clear glass shower enclosure with a slim chrome frame"
+      },
+      "of": {
+        "wood": "vanity"
       }
     }
   }
