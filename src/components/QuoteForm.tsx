@@ -14,7 +14,8 @@ export function QuoteForm() {
   const e = sel && estimate(sel)
 
   async function submit(ev: FormEvent<HTMLFormElement>) {
-    ev.preventDefault(); const form = ev.currentTarget, data = Object.fromEntries(new FormData(form)); delete data.attach
+    ev.preventDefault(); if (state === 'sending') return
+    const form = ev.currentTarget, data = Object.fromEntries(new FormData(form)); delete data.attach
     setState('sending'); setError(''); setFields({})
     try {
       const r = await fetch('/api/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, ...(attach && sel ? { selection: sel } : {}) }) }), j = (await r.json()) as { error?: string; fields?: Record<string, string> }
@@ -28,7 +29,7 @@ export function QuoteForm() {
   const field = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
     <label className="field">{label}<input name={name} aria-invalid={!!fields[name]} aria-describedby={fields[name] ? `${name}-err` : undefined} {...props} />{fields[name] && <small id={`${name}-err`} className="err">{fields[name]}</small>}</label>)
   return (
-    <form className="quote-form" onSubmit={submit} noValidate>
+    <form className="quote-form" method="post" action="/api/quote" onSubmit={submit} noValidate>
       {field('name', 'Name', { autoComplete: 'name', required: true, maxLength: 100 })}
       <div className="two">{field('phone', 'Phone', { type: 'tel', autoComplete: 'tel', maxLength: 40 })}{field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 200 })}</div>
       {field('zip', 'ZIP code of the home', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 5 })}
@@ -36,7 +37,7 @@ export function QuoteForm() {
       <label className="hp" aria-hidden="true">Leave this empty<input name="hr_check" tabIndex={-1} autoComplete="off" /></label>
       {sel && e && <label className="attach"><input type="checkbox" name="attach" checked={attach} onChange={() => setAttach(!attach)} /><span>Include my price range: {SERVICE_NAMES[sel.service]}, {sel.size.toLocaleString('en-US')} sq ft, {PRICING[sel.service].tiers.find((t) => t.id === sel.tier)?.name.toLowerCase()}, {usd(e.low)} to {usd(e.high)}</span></label>}
       {error && <p className="err" role="alert">{error}</p>}
-      <button className="btn" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Request a quote'}</button>
+      <button className="btn" aria-disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Request a quote'}</button>
     </form>
   )
 }

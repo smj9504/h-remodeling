@@ -14,9 +14,16 @@ function tooMany(ip: string) {
   return list.length > 5
 }
 
+/** Without scripts the browser posts the plain form and shows the answer as a page, so that answer is one readable sentence. */
 export async function POST(req: Request) {
+  if (/json/.test(req.headers.get('content-type') ?? '')) return handle(req, () => req.json())
+  const r = await handle(req, async () => Object.fromEntries(await req.formData())), j = (await r.json()) as { error?: string; fields?: Record<string, string> }
+  return new Response(r.ok ? 'Thank you. Your request is on its way, and we will get back to you.' : [j.error, ...Object.values(j.fields ?? {}), 'Use the back button to return to the form.'].join('\n'), { status: r.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
+}
+
+async function handle(req: Request, read: () => Promise<unknown>) {
   if (Number(req.headers.get('content-length') ?? 0) > 20_000) return reply(413, { error: 'That message is too long.' })
-  let body: unknown; try { body = await req.json() } catch { return reply(400, { error: 'The form did not arrive in one piece. Please try again.' }) }
+  let body: unknown; try { body = await read() } catch { return reply(400, { error: 'The form did not arrive in one piece. Please try again.' }) }
   const parsed = QuoteSchema.safeParse(body)
   if (!parsed.success) return reply(422, { error: 'Please check the marked fields.', fields: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) })
   if (parsed.data.hr_check) return reply(400, { error: `Your request was not sent. ${CALL}` })

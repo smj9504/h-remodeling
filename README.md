@@ -13,8 +13,9 @@ npm run build && npm run e2e
 
 | What | File |
 |---|---|
-| Prices | `src/lib/pricing.ts` (the only file with numbers; the formula is explained at the top) |
-| Phone, email, hours, license numbers, towns, all page copy | `src/content/site.ts` |
+| Prices, finish levels and options | `src/lib/pricing.ts` (the only file with numbers; the formula is explained at the top) |
+| Phone, email, hours, license numbers, towns, text of the four rooms and the add-ons | `src/content/site.ts` |
+| Home headline, section headings, home search description | `src/app/page.tsx`, `src/components/Sections.tsx`, `src/app/layout.tsx` |
 | Rooms and finishes in 3D | `src/three/scenes/*` (read `src/three/README.md` first) |
 
 The quote form sends mail through Gmail. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (see `.env.example`). Use a separate Gmail account for sending: when it is the same as the inbox that receives the requests, Reply goes back to yourself. Without the password the form tells visitors to call instead.

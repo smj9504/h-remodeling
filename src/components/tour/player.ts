@@ -32,22 +32,33 @@ export class TourPlayer {
   private notes = new Map<string, HTMLElement[]>()
   private off = new AbortController()
   private seen = true
+  /** The visitor has jumped: the picture on screen belongs to another place in the house */
+  private cut = false
 
   constructor(private root: HTMLElement, private stage: HTMLElement, frameCanvas: HTMLCanvasElement, private glCanvas: HTMLCanvasElement, private noteLayer: HTMLElement, private chapters: string[], withHouse: boolean) {
     this.segments = buildTimeline(chapters, withHouse).segments
     const upright = () => innerWidth / innerHeight < 0.8, player = () => new FramePlayer(frameCanvas, tall ? 'tall' : 'wide', () => this.wake())
     let tall = upright(); this.frames = player()
+    // Below the film: what is at mid-screen, and how far down it. The film changes length with the window, which would push all that away.
+    let W = innerWidth, H = innerHeight, held: { el: Element; f: number } | null = null
+    const hold = () => {
+      if (innerWidth !== W || innerHeight !== H) return
+      held = null; if (root.getBoundingClientRect().bottom > H / 2) return
+      const el = document.elementFromPoint(W / 2, H / 2); if (el) { const r = el.getBoundingClientRect(); held = { el, f: (H / 2 - r.top) / (r.height || 1) } }
+    }
     const signal = this.off.signal, resize = () => {
-      const was = this.h, y = this.y; if (tall !== upright()) { tall = !tall; this.frames.dispose(); this.frames = player(); this.asked = ''; stage.dataset.ready = '' }
+      const was = this.h, y = this.y, turned = innerWidth !== W; W = innerWidth; H = innerHeight
+      if (tall !== upright()) { tall = !tall; this.frames.dispose(); this.frames = player(); this.asked = ''; this.cut = y > 0.5 }
       const r = stage.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, tall ? 2 : 1.5); this.h = r.height || 1; this.bar = parseFloat(getComputedStyle(stage).top) || 0
       const w = Math.round(r.width * d), h = Math.round(r.height * d); if (frameCanvas.width !== w || frameCanvas.height !== h) { frameCanvas.width = w; frameCanvas.height = h; this.frames.invalidate() }
       // Turning the phone changes how long the film is on the page: stay at the same moment
-      if (was > 1 && was !== this.h && y > 0 && y <= this.end) { scrollTo({ top: root.getBoundingClientRect().top + scrollY - this.bar + y * this.h, behavior: 'instant' }); this.y = this.read() }
+      if (held?.el.isConnected) { if (turned || was !== this.h) { const b = held.el.getBoundingClientRect(); scrollTo({ top: scrollY + b.top + held.f * b.height - H / 2, behavior: 'instant' }) } }
+      else if (was > 1 && was !== this.h && y > 0 && y <= this.end + 1) { scrollTo({ top: root.getBoundingClientRect().top + scrollY - this.bar + y * this.h, behavior: 'instant' }); this.y = this.read() }
       this.live?.resize(r.width, r.height); this.wake()
     }
-    addEventListener('resize', resize, { signal }); addEventListener('scroll', () => this.wake(), { signal, passive: true }); addEventListener('online', () => { this.asked = ''; this.wake() }, { signal })
+    addEventListener('resize', resize, { signal }); addEventListener('scroll', () => { this.wake(); hold() }, { signal, passive: true }); addEventListener('online', () => { this.asked = ''; this.wake() }, { signal })
     const io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; this.live?.pause(!this.seen); this.wake() }, { rootMargin: '20%' }); io.observe(root); signal.addEventListener('abort', () => io.disconnect())
-    resize(); this.y = this.read(); this.wake()
+    resize(); this.y = this.read(); this.cut = this.y > 0.5; hold(); this.wake()
     if (!tall && canGoLive()) this.goLive(resize)
   }
 
@@ -65,7 +76,7 @@ export class TourPlayer {
   private tick = (now: number) => {
     this.raf = 0; const dt = Math.min(0.05, Math.max(0, now - this.prev) / 1000); this.prev = now
     this.goal = this.read()
-    const d = this.goal - this.y; this.y = Math.abs(d) > 2.5 || Math.abs(d) < 0.0006 ? this.goal : this.y + d * (1 - Math.exp(-dt * 10))
+    const d = this.goal - this.y; if (Math.abs(d) > 2.5) this.cut = true; this.y = Math.abs(d) > 2.5 || Math.abs(d) < 0.0006 ? this.goal : this.y + d * (1 - Math.exp(-dt * 10))
     const m = momentAt(this.segments, this.y), resting = this.show(m, this.y === this.goal, dt)
     if (this.y !== this.goal || !resting) this.raf = requestAnimationFrame(this.tick)
   }
@@ -77,9 +88,11 @@ export class TourPlayer {
     if (gone) { this.frames.stop(); this.asked = '' } else if (ask !== this.asked) { this.asked = ask; const order = this.order(m); this.frames.want(order, m.p, this.moved); this.live?.want(order) }
     const live = !!this.live?.show(m)
     this.stage.dataset.live = live ? 'on' : ''
-    const film = !live && !gone; if (film && this.frames.draw(m.strip, m.p, still, dt)) this.stage.dataset.ready = 'on'
-    if (live) this.stage.dataset.ready = 'on'
-    this.placeNotes(m, film ? this.frames.shown : m.p)
+    const film = !live && !gone, drawn = live || (film && this.frames.draw(m.strip, m.p, still, dt))
+    if (drawn) { this.cut = false; this.stage.dataset.ready = 'on' }
+    // After a jump, rather a dark moment than the new headline over a picture of another room. Between strips the last picture stays.
+    else if (film && this.cut && this.frames.empty(m.strip)) this.stage.dataset.ready = this.stage.dataset.cut = 'wait'
+    this.placeNotes(m, film ? this.frames.shown : m.p, drawn && !(film && this.frames.tall(m.strip)))
     // Copy: a link shows the heading of the chapter it leads to
     const s = m.seg, chapter = s.kind === 'phase' ? s.chapter : s.kind === 'link' ? (m.t > 0.45 ? s.to : s.from) : '', key = s.kind === 'opening' ? (m.t < 0.42 ? 'opening' : '') : s.kind === 'link' ? (m.t > 0.45 ? `${s.to}.title` : '') : s.key
     if (key !== this.activeKey) {
@@ -99,8 +112,9 @@ export class TourPlayer {
     return [list[i], list[i + 1], list[i + 2], list[i - 1]].filter(Boolean)
   }
 
-  private placeNotes(m: Moment, p: number) {
-    const list = this.root.clientWidth >= 900 ? NOTES[m.strip] : undefined
+  /** The labels are placed on the wide pictures only */
+  private placeNotes(m: Moment, p: number, on: boolean) {
+    const list = on && this.root.clientWidth >= 900 ? NOTES[m.strip] : undefined
     for (const [k, els] of this.notes) if (k !== m.strip || !list) els.forEach((e) => (e.hidden = true))
     if (!list) return
     let els = this.notes.get(m.strip)
@@ -117,7 +131,7 @@ export class TourPlayer {
   /** Scroll to a phase, or to the start of a chapter. */
   jump(key: string) {
     const k = key.includes('.') || key === 'exterior' ? key : `${key}.before`, top = this.root.getBoundingClientRect().top + scrollY - this.bar + offsetOf(this.segments, k) * this.h
-    scrollTo({ top, behavior: 'instant' }); this.y = this.read(); this.wake()
+    scrollTo({ top, behavior: 'instant' }); this.y = this.read(); this.cut = true; this.wake()
   }
   get names() { return this.chapters.map((c) => CHAPTERS.find((q) => q.id === c)!.name) }
   dispose() { this.off.abort(); cancelAnimationFrame(this.raf); this.frames.dispose(); this.live?.dispose(); this.notes.forEach((l) => l.forEach((e) => e.remove())) }

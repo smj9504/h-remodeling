@@ -39,14 +39,31 @@ test('quote form explains what is missing and never claims a failed send worked'
 
 test('the quote form carries the price range only once the visitor has chosen something', async ({ page }) => {
   await page.goto('/#estimate'); await expect(page.locator('.est-range')).toContainText('$'); await expect(page.locator('.attach')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Garage epoxy' }).click(); await expect(page.locator('.attach')).toContainText('Garage epoxy')
+  await page.getByRole('button', { name: 'Garage epoxy' }).click(); await expect(page.locator('.attach')).toHaveCount(0); await page.getByRole('radio', { name: /^Solid color/ }).check(); await expect(page.locator('.attach')).toContainText('Garage epoxy')
   await page.goto('/kitchen'); await expect(page.locator('.attach')).toHaveCount(0); await page.getByRole('link', { name: 'Ask for a real quote' }).click(); await expect(page.locator('.attach')).toContainText('Kitchen')
 })
 
 test('own answers survive another picture, and a typed count is corrected to what is priced', async ({ page }) => {
   await page.goto('/decking#estimate'); const size = page.locator('.size-now output'), radio = (name: RegExp) => page.getByRole('radio', { name })
-  await page.getByRole('button', { name: /Table for four/ }).click(); await radio(/^Premium Dark/).check(); await expect(size).toHaveText('140'); await expect(page.getByText('Pergola and fire pit are priced separately.')).toBeVisible()
+  await page.getByRole('button', { name: /Table for four/ }).click(); await radio(/^Premium Dark/).check(); await expect(size).toHaveText('140'); await expect(page.getByText('Pergola, fire pit and patio are priced separately.')).toBeVisible()
   await radio(/^Composite Warm/).check(); await page.getByLabel('Glass railing').check(); const count = page.getByRole('spinbutton'); await count.fill('900'); await count.blur(); await expect(count).toHaveValue('120')
+})
+
+test('answers survive a reload, the back button and a look at another service', async ({ page }) => {
+  await page.goto('/?service=kitchen#estimate'); const range = page.locator('.est-range'), pressed = page.locator('.est-services [aria-pressed=true]'); await expect(pressed).toHaveText('Kitchen'); await expect(page.locator('.attach')).toHaveCount(0)
+  await page.getByRole('radio', { name: /U-shape/ }).check(); await page.getByRole('radio', { name: /^Essential/ }).check(); const mine = (await range.textContent())!
+  await page.reload(); await expect(range).toHaveText(mine); await expect(page.locator('.attach')).toContainText('essential')
+  await page.locator('.est-services').getByRole('button', { name: 'Deck' }).click(); await expect(pressed).toHaveText('Deck'); await page.locator('.est-services').getByRole('button', { name: 'Kitchen' }).click(); await expect(page.getByRole('radio', { name: /U-shape/ })).toBeChecked()
+  await page.goto('/bathroom'); await page.goBack(); await expect(page.getByRole('radio', { name: /U-shape/ })).toBeChecked()
+})
+
+test('turning the phone below the film keeps the same part of the page on screen', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only'); await page.goto('/'); await page.locator('#garage-epoxy').scrollIntoViewIfNeeded(); await page.locator('#garage-epoxy h3').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(300)
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(400); await expect(page.locator('#garage-epoxy')).toBeInViewport(); await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(400); await expect(page.locator('#garage-epoxy')).toBeInViewport()
+})
+
+test('without scripts the quote form still answers in words', async ({ request }) => {
+  const r = await request.post('/api/quote', { form: { name: 'A', phone: '', email: '', zip: '', message: '' } }); expect(r.status()).toBe(422); expect(await r.text()).toContain('Please tell us your name.')
 })
 
 test('a price link works twice, and every page keeps "See prices" on its own tool', async ({ page }) => {

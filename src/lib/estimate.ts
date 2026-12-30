@@ -1,3 +1,4 @@
+import { CHAPTERS } from '../content/site.ts'
 import { PRICING, type Extra, type Layout, type Pair, type ServiceId, type Tier, type TierId } from './pricing.ts'
 
 /** Everything a visitor can choose. `extras` maps an option id to its count (1 for plain yes/no options). */
@@ -43,10 +44,11 @@ export function estimate(input: Selection): Estimate {
   let factor = layout?.factor ?? 1
   for (const x of chosen) if (x.per === 'factor') factor *= x.price[0]
   const total = [0, 1].map((i) => (tier.base[i] + tier.rate[i] * s.size) * factor) as [number, number]
-  lines.push({ label: tier.name, range: [...total] })
+  // An option that scales the whole job has no price of its own, so it is named with the work it applies to
+  lines.push({ label: [tier.name, ...chosen.filter((x) => x.per === 'factor').map((x) => x.name.toLowerCase())].join(', with '), range: [...total] })
   const add = (label: string, r: Pair) => { total[0] += r[0]; total[1] += r[1]; lines.push({ label, range: r }) }
   const la = layout?.add?.[s.tier]; if (layout && la) add(layout.name, la)
-  for (const x of chosen) { if (x.per === 'factor') continue; const k = x.per === 'sqft' ? s.size : x.per === 'count' ? s.extras[x.id] : 1; add(x.name, [x.price[0] * k, x.price[1] * k]) }
+  for (const x of chosen) { if (x.per === 'factor') continue; const k = x.per === 'sqft' ? s.size : x.per === 'count' ? s.extras[x.id] : 1, price = x.at?.[s.tier] ?? x.price; add(x.name, [price[0] * k, price[1] * k]) }
   const r = (v: number) => Math.round(v / m.round) * m.round
   return { low: r(total[0]), high: r(total[1]), exact: total, lines, tier, layout }
 }
@@ -69,9 +71,9 @@ export function fromQuery(q: URLSearchParams): Selection | null {
 
 /** Plain-text summary for the quote request e-mail. */
 export function describe(s: Selection): string[] {
-  const n = normalize(s), m = PRICING[n.service], e = estimate(n)
+  const n = normalize(s), m = PRICING[n.service], e = estimate(n), picture = CHAPTERS.find((c) => c.id === n.service)?.styles.find((x) => x.id === n.style)?.name
   return [
-    `Range shown: ${usd(e.low)} - ${usd(e.high)}`, `Finish level: ${e.tier.name}`, ...(n.style ? [`Style: ${n.style}`] : []), ...(e.layout ? [`Layout: ${e.layout.name}`] : []), `${m.size.what}: ${n.size.toLocaleString('en-US')} sq ft`,
+    `Range shown: ${usd(e.low)} - ${usd(e.high)}`, `Finish level: ${e.tier.name}`, ...(picture ? [`Picture: ${picture}`] : []), ...(e.layout ? [`Layout: ${e.layout.name}`] : []), `${m.size.what}: ${n.size.toLocaleString('en-US')} sq ft`,
     ...m.extras.filter((x) => n.extras[x.id]).map((x) => `Extra: ${x.name}${x.count ? ` (${n.extras[x.id]} ${x.count.unit})` : ''}`),
   ]
 }

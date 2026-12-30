@@ -1,6 +1,6 @@
 import { frameUrl, movesUrl, RENDERS, type FrameSet } from '../../content/renders.ts'
 
-interface Strip { set: FrameSet; n: number; blobs: (Blob | null)[]; asked: Uint8Array; moves: Affine[] }
+interface Strip { set: FrameSet; n: number; blobs: (Blob | null)[]; asked: Uint8Array; moves: Affine[]; movesAsked: boolean }
 /** x' = a x + c y + e, y' = b x + d y + f, in fractions of the picture */
 type Affine = [number, number, number, number, number, number]
 const STILL: Affine = [1, 0, 0, 1, 0, 0]
@@ -46,26 +46,38 @@ export class FramePlayer {
     const set = RENDERS.frames[`${this.set}/${key}`] ? this.set : 'wide', n = RENDERS.frames[`${set}/${key}`]; if (!n) return null
     let s = this.strips.get(key)
     if (!s) {
-      const fresh: Strip = (s = { set, n, blobs: new Array(n).fill(null), asked: new Uint8Array(n), moves: [] }); this.strips.set(key, s)
-      // Without this file the pictures simply dissolve into each other
-      fetch(movesUrl(set, key)).then((r) => (r.ok ? r.json() : [])).then((m) => { if (Array.isArray(m) && m.length === n - 1) { fresh.moves = m; this.last = ''; this.changed() } }, () => {})
+      s = { set, n, blobs: new Array(n).fill(null), asked: new Uint8Array(n), moves: [], movesAsked: false }; this.strips.set(key, s)
     }
     return s
   }
+  /** How the camera moves in a strip. Without it the pictures simply dissolve into each other, so a failed request is made again later. */
+  private getMoves(key: string, s: Strip) {
+    if (s.movesAsked) return
+    s.movesAsked = true
+    fetch(movesUrl(s.set, key)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((m) => { if (Array.isArray(m) && m.length === s.n - 1) { s.moves = m; this.last = ''; this.changed() } }, () => { s.movesAsked = false })
+  }
+  /** Nothing of this strip has arrived yet */
+  empty(key: string) { return !this.strips.get(key)?.blobs.some(Boolean) }
+  /** This strip has pictures made for upright screens */
+  tall(key: string) { return this.strips.get(key)?.set === 'tall' }
 
   /**
-   * Strips in order of need. Until the visitor scrolls (`moved`) a few pictures of the first one are enough. After that
-   * it is loaded coarsely, then fully around the playhead, and the strips that follow get a coarse set.
+   * Strips in order of need: the one on screen, the next two, the one before. Until the visitor scrolls (`moved`) a few
+   * pictures of the first are enough. After that the next one gets a coarse set before this one is filled in, so the
+   * film does not stop at the seam on a slow line.
    */
   want(keys: string[], p: number, moved: boolean) {
     this.asking = [keys, p, moved]; clearTimeout(this.again); this.again = undefined
     const q: typeof this.queue = []
-    keys.forEach((key, rank) => {
-      const s = rank && !moved ? null : this.strip(key); if (!s) return
-      const at = Math.round(p * (s.n - 1)), add = (step: number, from = 0, to = s.n - 1) => { const L: number[] = []; for (let i = Math.max(0, from); i <= Math.min(to, s.n - 1); i += step) if (!s.asked[i]) L.push(i); if (!rank) L.sort((a, b) => Math.abs(a / s.n - p) - Math.abs(b / s.n - p)); L.forEach((i) => q.push({ key, i })) }
-      add(8); if (!moved) return
-      if (!rank) { add(3); if (!this.light) add(1, at - 10, at + 30) } else if (rank === 1 && !this.light) add(3)
-    })
+    const add = (rank: number, step: number, before?: number, after = 0) => {
+      const key = keys[rank], s = key ? this.strip(key) : null; if (!s) return
+      this.getMoves(key, s)
+      const at = Math.round(p * (s.n - 1)), L: number[] = []; for (let i = before === undefined ? 0 : Math.max(0, at - before); i <= (before === undefined ? s.n - 1 : Math.min(at + after, s.n - 1)); i += step) if (!s.asked[i]) L.push(i)
+      if (!rank) L.sort((a, b) => Math.abs(a / s.n - p) - Math.abs(b / s.n - p))
+      L.forEach((i) => q.push({ key, i }))
+    }
+    add(0, 8)
+    if (moved) { add(1, 8); add(0, 3); if (!this.light) { add(0, 1, 10, 30); add(1, 3) } add(2, 8); add(3, 8) }
     const seen = new Set<string>(); this.queue = q.filter((e) => { const k = e.key + e.i; if (seen.has(k)) return false; seen.add(k); return true })
     this.pump()
   }

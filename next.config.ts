@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next'
 
 /** The previous site had /en, /ko and /zh versions of these pages. */
-const OLD: [string, string][] = [['services', '/#services'], ['projects', '/'], ['projects/:slug*', '/'], ['about', '/'], ['contact', '/#quote'], ['', '/']]
+const OLD: [string, string][] = [['services', '/'], ['projects', '/'], ['projects/:slug*', '/'], ['about', '/'], ['contact', '/#quote'], ['', '/']]
 
 const config: NextConfig = {
   poweredByHeader: false,

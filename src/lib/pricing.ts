@@ -17,6 +17,8 @@ export interface Extra {
   id: string; name: string
   /** Price each; `per` says what it multiplies by. 'factor' multiplies the job itself. */
   price: Pair; per: 'each' | 'sqft' | 'count' | 'factor'
+  /** Where a finish level has a price of its own */
+  at?: Partial<Record<TierId, Pair>>
   count?: { unit: string; min: number; max: number; start: number; step?: number }
   /** Offered only with these tiers / not with these layouts */
   tiers?: TierId[]; notLayouts?: string[]; onlyLayouts?: string[]
@@ -42,12 +44,12 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     layouts: [
       { id: 'open', name: 'One open room', about: 'Family room, gym or play space' },
       { id: 'bedroom', name: 'Family room + bedroom', about: 'Legal bedroom with egress window', add: { good: [9000, 15000], better: [10000, 18000], best: [13000, 24000] } },
-      { id: 'suite', name: 'Bedroom, bath and bar', about: 'A full second living level', add: { good: [28000, 42000], better: [42000, 66000], best: [55000, 82000] } },
+      { id: 'suite', name: 'Bedroom, bath and bar', about: 'A full second living level', add: { good: [28000, 42000], better: [42000, 73000], best: [55000, 82000] } },
     ],
     extras: [
-      { id: 'fullbath', name: 'Full bathroom', price: [18000, 30000], per: 'each', notLayouts: ['suite'] },
+      { id: 'fullbath', name: 'Full bathroom', price: [18000, 30000], at: { good: [12000, 17000] }, per: 'each', notLayouts: ['suite'] },
       { id: 'halfbath', name: 'Half bathroom', price: [8000, 15000], per: 'each', notLayouts: ['suite'] },
-      { id: 'bar', name: 'Wet bar or kitchenette', price: [12000, 25000], per: 'each', notLayouts: ['suite'] },
+      { id: 'bar', name: 'Wet bar or kitchenette', price: [12000, 25000], at: { good: [7000, 10000] }, per: 'each', notLayouts: ['suite'] },
       { id: 'theater', name: 'Home theater room', price: [25000, 50000], per: 'each' },
       { id: 'egress', name: 'Extra egress window', price: [4000, 8000], per: 'each' },
       { id: 'sump', name: 'Sump pump or interior drain', price: [2000, 8000], per: 'each' },
@@ -56,11 +58,11 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
   },
   bathroom: {
     id: 'bathroom', round: 1000,
-    size: { min: 20, max: 180, start: 40, step: 5, what: 'Bathroom floor area', marks: [{ size: 25, label: 'Powder room' }, { size: 40, label: '5 × 8 hall bath' }, { size: 100, label: 'Primary bath' }] },
+    size: { min: 20, max: 180, start: 40, step: 5, what: 'Bathroom floor area', marks: [{ size: 25, label: 'Small, about 5 × 5 ft' }, { size: 40, label: '5 × 8 ft' }, { size: 100, label: 'Large, about 10 × 10 ft' }] },
     tiers: [
       { id: 'good', name: 'Essential', includes: 'New fixtures in the same places, basic ceramic or acrylic surround, stock vanity, new floor, fan, light and permit.', base: [13000, 19000], rate: [155, 215] },
       { id: 'better', name: 'Mid-range', includes: 'Down to the studs: porcelain tile floor and wet walls, full waterproofing, semi-custom vanity with quartz, recessed lighting, permit.', base: [17000, 25000], rate: [270, 410] },
-      { id: 'best', name: 'High-end', includes: 'Large-format porcelain or stone, frameless glass, custom vanity, designer fixtures, heated floor, niches, layered lighting, permit.', base: [30000, 44000], rate: [330, 480] },
+      { id: 'best', name: 'High-end', includes: 'Large-format porcelain or stone, custom vanity, designer fixtures, heated floor, layered lighting, permit. Frameless glass and niches where there is a shower.', base: [30000, 44000], rate: [330, 480] },
     ],
     layouts: [
       { id: 'powder', name: 'Powder room', about: 'Toilet and sink only', factor: 0.7, typical: 25 },
@@ -79,7 +81,7 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     id: 'kitchen', round: 1000,
     size: { min: 60, max: 350, start: 150, step: 10, what: 'Kitchen floor area', marks: [{ size: 80, label: 'Condo or townhouse' }, { size: 150, label: 'Typical colonial' }, { size: 250, label: 'Large eat-in' }] },
     tiers: [
-      { id: 'good', name: 'Essential', includes: 'Same footprint. Refaced or stock cabinets, entry-level quartz or laminate, simple backsplash, new sink and lighting, standard appliances, permit.', base: [17000, 26000], rate: [100, 150] },
+      { id: 'good', name: 'Essential', includes: 'Sink and stove stay where they are. Refaced or stock cabinets, entry-level quartz or laminate, simple backsplash, new sink and lighting, standard appliances, permit.', base: [17000, 26000], rate: [100, 150] },
       { id: 'better', name: 'Mid-range', includes: 'Full remodel. Semi-custom cabinets, quartz, tile backsplash, flooring, recessed and under-cabinet lighting, mid-range appliances, design and permit.', base: [30000, 45000], rate: [200, 290] },
       { id: 'best', name: 'High-end', includes: 'Custom cabinets to the ceiling, premium quartz or quartzite, full-height backsplash, premium appliances, layered lighting, design and permit.', base: [45000, 62000], rate: [360, 520] },
     ],
@@ -102,7 +104,7 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     id: 'decking', round: 1000,
     size: { min: 100, max: 800, start: 320, step: 10, what: 'Deck area', marks: [{ size: 140, label: 'Table for four' }, { size: 320, label: '16 × 20 ft' }, { size: 500, label: 'Dining + lounge' }] },
     tiers: [
-      { id: 'good', name: 'Wood', includes: 'Footings, frame, pressure-treated boards (cedar is an option below), wood railing, one short stair, permit.', base: [2800, 4500], rate: [48, 70] },
+      { id: 'good', name: 'Wood', includes: 'Footings, frame, pressure-treated boards (cedar is an option below), wood railing, one stair, permit.', base: [2800, 4500], rate: [48, 70] },
       { id: 'better', name: 'Composite', includes: 'Pressure-treated frame, mid-range composite boards, composite or aluminum railing, one stair, permit.', base: [5000, 7000], rate: [64, 95] },
       { id: 'best', name: 'Premium composite or PVC', includes: 'Top-line boards with hidden fasteners and a border, aluminum or cable railing, one stair, permit.', base: [4500, 6800], rate: [98, 138] },
     ],
@@ -149,7 +151,7 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
       { id: 'two', name: 'Two stories', about: 'Most colonials', factor: 1 },
       { id: 'one', name: 'One story', about: 'Rambler or cottage', factor: 0.8 },
       { id: 'three', name: 'Three stories', about: 'Including a walkout level', factor: 1.25 },
-      { id: 'town', name: 'Townhouse', about: 'Front and back only', factor: 0.65 },
+      { id: 'town', name: 'Townhouse', about: 'Front and back only', factor: 0.65, typical: 1500 },
     ],
     extras: [
       { id: 'heavy', name: 'Heavy green algae or black stains', price: [1.35, 1.35], per: 'factor' },
@@ -168,7 +170,7 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     ],
     layouts: [],
     extras: [
-      { id: 'metallic', name: 'Metallic finish', price: [4, 8], per: 'sqft', tiers: ['better'] },
+      { id: 'metallic', name: 'Metallic finish instead of flakes', price: [4, 8], per: 'sqft', tiers: ['better', 'best'] },
       { id: 'strip', name: 'Remove an old coating', price: [2, 4], per: 'sqft' },
       { id: 'moisture', name: 'Moisture barrier primer', price: [1, 2], per: 'sqft' },
       { id: 'crack', name: 'Crack repair', price: [6, 18], per: 'count', count: { unit: 'ft of cracks', min: 5, max: 100, start: 15, step: 5 } },

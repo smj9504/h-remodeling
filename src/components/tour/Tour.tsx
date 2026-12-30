@@ -18,11 +18,11 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
   const { segments, length } = buildTimeline(chapters, house), first = house ? 'exterior' : chapters[0], poster = frameAt('wide', first, 0), key = chapters.join()
 
   useEffect(() => {
-    if (document.documentElement.dataset.motion !== 'on') { const i = key.split(',').indexOf(location.hash.slice(1)); if (i >= 0) root.current!.querySelectorAll('.story')[i].scrollIntoView(); return }
+    if (document.documentElement.dataset.motion !== 'on') { const i = key.split(',').indexOf(location.hash.slice(1)); const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined; if (i >= 0 && nav?.type !== 'reload' && nav?.type !== 'back_forward') root.current!.querySelectorAll('.story')[i].scrollIntoView(); return }
     // A canvas handed to a worker cannot be reused, so each run gets its own
     const c = document.createElement('canvas'); c.className = 'gl'; gl.current!.append(c)
     const p = (player.current = new TourPlayer(root.current!, stage.current!, frames.current!, c, notes.current!, key.split(','), house))
-    const hash = location.hash.slice(1); if (hash && key.split(',').includes(hash)) p.jump(hash)
+    // A room in the address is found by its anchor, and a reload keeps the visitor where they were
     const onHash = () => { const h = location.hash.slice(1); if (key.split(',').includes(h)) p.jump(h) }
     addEventListener('hashchange', onHash)
     return () => { removeEventListener('hashchange', onHash); p.dispose(); c.remove(); player.current = null }

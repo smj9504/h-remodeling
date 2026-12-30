@@ -39,7 +39,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'basement', name: 'Basement finishing', title: 'From bare concrete to the best room in the house',
     lead: 'An unfinished basement already has the walls, the slab and the space. We add everything that makes it a place you use every day.',
-    metaDescription: 'Basement finishing in Virginia and Maryland. Scroll through a full project, from bare slab to finished family room, and see a price range for your own basement.',
+    metaDescription: 'Basement finishing in Virginia and Maryland. Scroll through a 3D rendering, from bare slab to finished family room, and see a price range for your own.',
     phases: {
       before: { label: 'Unfinished', text: 'Bare slab, open joists, pipes and a few bulbs. Plenty of space that nobody uses.' },
       design: { label: 'Design', text: 'We lay the rooms out at full size on your floor, so you can walk the plan before anything is built.' },
@@ -57,12 +57,12 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'kitchen', name: 'Kitchen remodeling', title: 'Take out one wall and the whole floor changes',
     lead: 'Most colonials close the kitchen off from the rooms people live in. Opening it up is often the biggest single change you can make to the house.',
-    metaDescription: 'Kitchen remodeling in Virginia and Maryland. Watch a closed-off kitchen become an open one with an island, step by step, and get a price range for yours.',
+    metaDescription: 'Kitchen remodeling in Virginia and Maryland. A 3D rendering shows a closed-off kitchen opening up, step by step. Get a price range for yours.',
     phases: {
       before: { label: 'Before', text: 'Orange oak, a low soffit, and a wall between the cook and everyone else.' },
       design: { label: 'Design', text: 'Cabinets, island and walkways drawn to size in your own kitchen.' },
       demolition: { label: 'Demolition', text: 'Cabinets and floor come out and the walls are opened, so old pipes and wiring can be seen and dealt with. The wall comes down once the ceiling is held up.', steps: [[0, 'Appliances and cabinets out'], [0.344, 'Soffit and walls opened'], [0.376, 'Drywall off the dividing wall'], [0.4085, 'Ceiling held up, studs cut out'], [0.431, 'Cleared to the studs']] },
-      construction: { label: 'Construction', text: 'New drains, water lines and wiring go in first and are tested. Then drywall, paint and floor, cabinets, stone, and tile last.', steps: [[0, 'Floor opened for plumbing'], [0.4485, 'New drain under the floor'], [0.4645, 'Water, gas and wiring'], [0.4805, 'Pipes tested and inspected'], [0.4885, 'New subfloor over the pipes'], [0.504, 'Insulation'], [0.527, 'Drywall'], [0.556, 'Joints taped and finished'], [0.579, 'Paint'], [0.6155, 'Floor scraped, felt rolled out'], [0.6315, 'Oak floor'], [0.675, 'Cabinet boxes, set level'], [0.7475, 'Counters measured and set'], [0.7755, 'Tile'], [0.7895, 'Sink connected, doors hung'], [0.8075, 'Appliances and lights']] },
+      construction: { label: 'Construction', text: 'New drains, water lines and wiring go in first and are tested. Then drywall, paint and floor, cabinets, stone and tile, and last the sink, doors and appliances.', steps: [[0, 'Floor opened for plumbing'], [0.4485, 'New drain under the floor'], [0.4645, 'Water, gas and wiring'], [0.4805, 'Pipes tested and inspected'], [0.4885, 'New subfloor over the pipes'], [0.504, 'Insulation'], [0.527, 'Drywall'], [0.556, 'Joints taped and finished'], [0.579, 'Paint'], [0.6155, 'Floor scraped, felt rolled out'], [0.6315, 'Oak floor'], [0.675, 'Cabinet boxes, set level'], [0.7475, 'Counters measured and set'], [0.7755, 'Tile'], [0.7895, 'Sink connected, doors hung'], [0.8075, 'Appliances and lights']] },
       finished: { label: 'Finished', text: 'White shaker, warm wood, quartz and gold, with an island everyone ends up at.' },
     },
     styles: [
@@ -75,7 +75,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'bathroom', name: 'Bathroom remodeling', title: 'Stone, wood, gold, and a tub that stands on its own',
     lead: 'A look many homeowners ask for: large marble-look tile, a glass shower with a lit niche, warm wood and brushed gold.',
-    metaDescription: 'Bathroom remodeling in Virginia and Maryland. See a dated bathroom become a walk-in shower and freestanding tub, then get a price range for your own.',
+    metaDescription: 'Bathroom remodeling in Virginia and Maryland. See a dated bathroom become a walk-in shower and freestanding tub in 3D, then get a price range.',
     phases: {
       before: { label: 'Before', text: 'A corner tub nobody fills, a tight shower stall and a row of globe lights.' },
       design: { label: 'Design', text: 'Shower, tub and vanity placed to the inch, with the drains in mind.' },
@@ -85,7 +85,7 @@ export const CHAPTERS: Chapter[] = [
     },
     styles: [
       { id: 'woodland', name: 'Stone, wood and gold', about: 'Marble-look tile, oak vanity', tier: 'best', layout: 'primary' },
-      { id: 'classic', name: 'Classic white', about: 'Subway tile, marble floor, nickel', tier: 'better', layout: 'primary' },
+      { id: 'classic', name: 'Classic white', about: 'Subway tile, marble-look mosaic floor, nickel', tier: 'better', layout: 'primary', extras: { glass: 1 } },
       { id: 'dark', name: 'Dark and warm', about: 'Charcoal stone, walnut, black', tier: 'best', layout: 'primary' },
     ],
     scope: ['Walk-in showers and glass', 'Freestanding tubs', 'Large-format tile and stone', 'Niches and layered lighting', 'Vanities and fixtures', 'Waterproofing and plumbing'],
@@ -93,7 +93,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'decking', name: 'Decks', title: 'One more room, and it has the best view',
     lead: 'A deck built on proper footings, with a solid frame, tight railings and stairs you trust.',
-    metaDescription: 'Deck building in Virginia and Maryland. Follow a deck from footings to furniture, compare wood, cedar and composite, and see a price range for your size.',
+    metaDescription: 'Deck building in Virginia and Maryland. Follow a deck in 3D from footings to furniture, compare wood, cedar and composite, and see a price range.',
     phases: {
       before: { label: 'Before', text: 'Gray, cupped boards, loose balusters, and posts that lean.' },
       design: { label: 'Design', text: 'Size, stairs and railing drawn in place, one story up, before we order a board.' },
@@ -102,9 +102,9 @@ export const CHAPTERS: Chapter[] = [
       finished: { label: 'Finished', text: 'Room to cook, eat and sit out until the lights come on.' },
     },
     styles: [
-      { id: 'composite', name: 'Composite', about: 'Warm gray-brown boards, white railing', tier: 'better', layout: 'raised' },
-      { id: 'cedar', name: 'Cedar', about: 'Real wood, black balusters', tier: 'good', layout: 'raised', extras: { cedar: 1 } },
-      { id: 'premium', name: 'Premium', about: 'Dark boards, pergola, fire pit', tier: 'best', layout: 'multi', apart: 'Pergola and fire pit are priced separately.' },
+      { id: 'composite', name: 'Composite', about: 'Warm gray-brown boards, white railing', tier: 'better', layout: 'raised', extras: { lights: 1 }, apart: 'The patio underneath is priced separately.' },
+      { id: 'cedar', name: 'Cedar', about: 'Real wood, black balusters', tier: 'good', layout: 'raised', extras: { cedar: 1, lights: 1 }, apart: 'The patio underneath is priced separately.' },
+      { id: 'premium', name: 'Premium', about: 'Dark boards, pergola, fire pit', tier: 'best', layout: 'multi', extras: { lights: 1 }, apart: 'Pergola, fire pit and patio are priced separately.' },
       { id: 'classic', name: 'Pressure-treated', about: 'Stained wood, simple rail', tier: 'good', layout: 'raised' },
     ],
     scope: ['Composite, PVC, cedar and pressure-treated', 'Raised and multi-level decks', 'Stairs, railings and lighting', 'Pergolas and benches', 'Old deck removal', 'Footings and permits'],

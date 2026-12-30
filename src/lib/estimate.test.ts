@@ -65,3 +65,15 @@ test('every layout charges for every tier it offers', () => {
   for (const id of IDS) for (const l of PRICING[id].layouts) if (l.add) for (const t of PRICING[id].tiers) assert.ok(l.add[t.id], `${id}.${l.id} has no price for ${t.id}`)
   assert.match(describe(pick('sanding', 'good', 500, undefined, { stairs: 13 })).join('\n'), /Stairs \(13 steps\)/)
 })
+
+test('a full basement suite never costs less than its rooms added one by one', () => {
+  for (const { id } of PRICING.basement.tiers) for (const size of [400, 1000, 2000]) {
+    const suite = estimate(pick('basement', id, size, 'suite')).exact, parts = estimate(pick('basement', id, size, 'bedroom', { fullbath: 1, bar: 1 })).exact
+    assert.ok(suite[0] >= parts[0] && suite[1] >= parts[1], `${id} ${size}: ${suite} vs ${parts}`)
+  }
+})
+
+test('the quote mail names the picture as the site does, and drops made-up ones', () => {
+  assert.match(describe({ ...pick('decking', 'good', 320, 'raised'), style: 'classic' }).join('\n'), /Picture: Pressure-treated/)
+  assert.doesNotMatch(describe({ ...pick('decking', 'good', 320, 'raised'), style: 'nosuch' }).join('\n'), /Picture/)
+})

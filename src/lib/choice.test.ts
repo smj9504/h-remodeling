@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CHAPTERS } from '../content/site.ts'
-import { fromSelection, opening, pickStyle, selected, stylesOf } from './choice.ts'
-import { estimate } from './estimate.ts'
+import { fromSelection, opening, pickStyle, readSaved, resume, selected, stylesOf, type Saved } from './choice.ts'
+import { estimate, fromQuery, toQuery } from './estimate.ts'
 import { PRICING } from './pricing.ts'
 
 test('every picture names the layout it shows, and has a price of its own whatever was clicked before it', () => {
@@ -20,4 +20,23 @@ test("the visitor's own answers survive another picture and a look at another fi
   const high = { ...mine, tier: 'best' as const }; assert.deepEqual(selected(high).extras, { gas: 1 }); assert.deepEqual(selected({ ...high, tier: 'better' }).extras, { gas: 1, appliances: 1 })
   const s = selected(mine); assert.deepEqual(selected(fromSelection(s)), s)
   assert.ok(estimate(s).low > 0)
+})
+
+test('an unticked picture option stays unticked, and a link repeats it', () => {
+  const lounge = opening('basement'), off = { ...lounge, extras: { bar: 0 } }
+  assert.deepEqual(selected(lounge).extras, { bar: 1 }); assert.deepEqual(selected(off).extras, {}); assert.deepEqual(selected(fromSelection(selected(off))).extras, {})
+})
+
+test('somebody opening a link can still switch pictures and get the size and layout of the new one', () => {
+  const [first, , other] = stylesOf('decking'), link = fromSelection(selected(opening('decking'))); assert.deepEqual(link.own, {})
+  assert.deepEqual(selected(pickStyle(link, other)), selected(pickStyle(opening('decking'), other))); assert.notEqual(first.layout, other.layout)
+})
+
+test('answers come back for the address they were given under, and only then', () => {
+  const now = opening('basement'), mine = { ...opening('kitchen'), tier: 'good' as const, untouched: false }, saved: Saved = { query: 'service=kitchen', now: 'kitchen', all: { kitchen: mine } }
+  const at = (q: string, c = now, v: Saved | null = saved) => resume(q, fromQuery(new URLSearchParams(q)), c, v)
+  assert.equal(at('service=kitchen'), mine); assert.equal(at('service=decking').untouched, true); assert.equal(at('service=decking').service, 'decking')
+  assert.equal(at(''), now); assert.equal(at('service=kitchen', mine, null), mine)
+  const link = toQuery(selected(opening('epoxy'))); assert.equal(at(link).service, 'epoxy'); assert.ok(!at(link).untouched)
+  assert.deepEqual(readSaved(JSON.stringify(saved)), saved); for (const bad of [null, '', '{}', '[]', '{"query":"","now":"pool","all":{}}', '{"query":"","now":"kitchen","all":{"kitchen":{"service":"pool"}}}']) assert.equal(readSaved(bad), null)
 })
