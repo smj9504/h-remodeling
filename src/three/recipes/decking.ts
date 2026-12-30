@@ -12,6 +12,10 @@ vec3 pt=mix(vec3(.150,.040,.026),vec3(.215,.075,.050),fbm(uv,ivec2(9,14),4,S+64)
 col=mix(col,pt,keep*.95); col=mix(col,vec3(.30,.24,.20),edge*.25);
 float moss=ss(.58,.78,fbm(uv,ivec2(6,5),5,S+71)); col=mix(col,vec3(.060,.075,.030),moss*.5); col=mix(col,vec3(.016,.012,.009),crack*.85);
 h=.45+.2*(grain-.5)-.45*crack+.28*keep; rough=mix(.92,.62,keep*(1.-moss)); ` },
+  /** The same boards where feet have worn the last paint off: bare silver grey, checked, a little green */
+  deckGrey: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0015, cA: '#a29d93', cB: '#817b70', cC: '#46413a', k: [8, 0.07, 0.7, 1], seed: 307, glsl: WOOD + /* glsl */ `
+float grain=fbm(vec2(uv.x,uv.y+bend*k.y),ivec2(5,90),4,S+60); float crack=ss(.68,.77,fbm(vec2(uv.x,uv.y+bend*k.y),ivec2(3,64),3,S+61)); float big=fbm(uv,ivec2(3,4),4,S+62); col*=(.84+.3*fib2)*(.82+.34*big);
+float moss=ss(.62,.8,fbm(uv,ivec2(6,5),5,S+71)); col=mix(col,vec3(.070,.080,.040),moss*.4); col=mix(col,vec3(.018,.014,.010),crack*.85); h=.5+.25*(grain-.5)-.45*crack; rough=.92;` },
   /** Fresh pressure-treated southern pine: greenish tan, knots, mill stamp stains. */
   ptLumber: { size: [2.4, 0.6], res: [1024, 512], relief: 0.0006, cA: '#b9a878', cB: '#a08e5c', cC: '#75663c', k: [7, 0.05, 0.7, 1], seed: 311, glsl: WOOD + /* glsl */ `
 vec3 w=worley(uv,ivec2(4,3),S+77); float kn=1.-ss(.05,.12,w.x*(.8+.5*fbm(uv,ivec2(9,9),2,S))); if(w.z>.5) col=mix(col,vec3(.13,.075,.035),kn*.8);

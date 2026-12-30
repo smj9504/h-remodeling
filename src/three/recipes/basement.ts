@@ -14,6 +14,22 @@ h=.55+.18*(f-.5)-.28*pit+.10*(arc-.5)+.12*(sw-.5); rough=.80+.12*f-.14*wet-.06*(
 vec2 q=warp(uv,ivec2(14,14),.02,S); vec3 a=worley(q,ivec2(24,24),S+1),b=worley(q+.31,ivec2(52,52),S+5); float f=fbm(uv,ivec2(110,110),3,S+7),c=fbm(uv,ivec2(6,6),5,S+9); float sa=(1.-ss(.30,.36,a.x))*step(.42,a.z), sb=(1.-ss(.30,.38,b.x))*step(.5,b.z);
 col=mix(cB,cA,ss(.3,.7,c))*(.80+.36*f); vec3 st=mix(cC,vec3(.20,.19,.18),step(.78,fract(a.z*7.3))); st=mix(st,vec3(.36,.33,.30),step(.6,fract(a.z*13.7))); col=mix(col,st*(.86+.25*f),sa*.8); col=mix(col,mix(cC,vec3(.24,.23,.22),step(.6,fract(b.z*9.1))),sb*.62);
 h=.40+.30*(c-.5)+.24*(f-.5)+.26*sa*(1.-a.x)+.14*sb*(1.-b.x); rough=.94; metal=0.;` },
+  /** Crushed stone as it lies under a slab: broken faces of every size over and between each other, fines in the gaps */
+  crushedStone: { size: [0.62, 0.62], res: [2048, 2048], relief: 0.011, cA: '#969188', cB: '#6b665f', cC: '#a3947b', seed: 251, glsl: /* glsl */ `
+float f=fbm(uv,ivec2(120,120),3,S+1),g=fbm(uv,ivec2(5,5),4,S+2); h=.10+.16*f+.10*g; col=mix(cB*.62,cA*.86,ss(.3,.75,f))*(.82+.3*g);
+for(int l=0;l<7;l++){ int n=l<1?19:l<2?27:l<4?39:l<6?58:88; vec2 p=(uv+.1731*float(l))*float(n); ivec2 b=ivec2(floor(p));
+for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=b+ivec2(i,j),w=pmod(q,ivec2(n)); vec3 r=h3(w,S+l*13+3),t=h3(w,S+l*13+8); if(t.z>(l<1?.34:.6)) continue; vec2 d=p-vec2(q)-.5-.7*(r.xy-.5); float z=.36+.26*r.z,a=t.x*6.283,m=0.; d=vec2(d.x*cos(a)+d.y*sin(a),d.y*cos(a)-d.x*sin(a))*vec2(1.,1.+.7*t.y)/z;
+for(int e=0;e<6;e++){ float k=float(e)*1.0472+.8*(fract(r.x*17.3+float(e)*.37)-.5); m=max(m,dot(d,vec2(cos(k),sin(k)))/(.62+.38*fract(r.y*23.1+float(e)*.618))); } if(m>1.) continue;
+float R=z*30./float(n),y=.12+.42*t.y*sqrt(R)+R*(.55*min(1.,(1.-m)*(2.2+5.*r.z))+.42*d.x*(t.x-.5)+.42*d.y*(r.y-.5)); if(y>h){ h=y; float u=fract(t.y*9.7+r.x*3.1); vec3 c=u<.46?cA:u<.68?cB:u<.86?cC:u<.94?vec3(.52,.50,.46):vec3(.13,.13,.135); col=c*(.74+.5*fract(r.z*31.))*(.86+.28*fbm(uv,ivec2(210,210),2,S+30))*(.55+.45*ss(0.,.22,1.-m)); } } }
+col*=.42+.58*ss(.12,.46,h); rough=.94; metal=0.;` },
+  /** Dug subsoil close up: crumbs on crumbs, damp and dark in between, here and there a grain of stone */
+  earth: { size: [0.9, 0.9], res: [2048, 2048], relief: 0.009, cA: '#6b5f53', cB: '#3f372f', cC: '#8f887c', seed: 257, glsl: /* glsl */ `
+float f=fbm(uv,ivec2(150,150),4,S+1),g=fbm(uv,ivec2(6,6),5,S+2),d2=fbm(uv,ivec2(30,30),4,S+3); h=.14*f+.2*d2; float v=.35+.4*d2; vec3 hue=vec3(1.); float grain=0.;
+for(int l=0;l<5;l++){ int n=l<1?42:l<2?66:l<3?96:l<4?96:140; vec2 p=(warp(uv,ivec2(50,50),.006,S+60)+.137*float(l))*float(n); ivec2 b=ivec2(floor(p));
+for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=b+ivec2(i,j),w=pmod(q,ivec2(n)); vec3 r=h3(w,S+l*13+3),t=h3(w,S+l*13+8); if(t.z>(l<1?.3:.66)) continue; vec2 e=p-vec2(q)-.5-.7*(r.xy-.5); float z=.34+.3*r.z,a=t.x*6.283,m=0.; e=vec2(e.x*cos(a)+e.y*sin(a),e.y*cos(a)-e.x*sin(a))*vec2(1.,1.+.5*t.y)/z;
+m=.55*length(e); for(int k=0;k<5;k++){ float o=float(k)*1.2566+.8*(fract(r.x*17.3+float(k)*.37)-.5); m=max(m,dot(e,vec2(cos(o),sin(o)))/(.7+.3*fract(r.y*23.1+float(k)*.618))); } if(m>1.) continue;
+float R=z*60./float(n),y=.1+.3*t.y*sqrt(R)+R*(.6*min(1.,(1.-m)*2.6)+.2*e.x*(t.x-.5))+.12*(f-.5); if(y>h){ h=y; v=.42+.5*fract(r.z*31.)*(.55+.45*ss(0.,.3,1.-m)); grain=l>1?step(.955,fract(t.y*13.3+r.z*7.)):0.; } } }
+col=mix(cB,cA,sat(v*(.72+.56*f)))*(.80+.42*g); col=mix(col,cC*(.8+.4*f),grain*.85); col*=.34+.66*ss(.06,.4,h); rough=.97; metal=0.;` },
   /** Concrete just floated by hand: overlapping arcs of the trowel, fine grit, no cracks */
   concreteNew: { size: [2.4, 2.4], res: [1024, 1024], relief: 0.0022, cA: '#a3a29d', cB: '#8f8e8a', seed: 235, glsl: /* glsl */ `
 float c=fbm(warp(uv,ivec2(4,4),.1,S),ivec2(4,4),5,S+1); float f=fbm(uv,ivec2(90,90),4,S+7); float arc=.5, top=-1., rim=0.; vec2 p=uv*6.; ivec2 b=ivec2(floor(p));

@@ -64,21 +64,60 @@ export function limp(s: Stage, path: V2[], w: number, foil: LitMaterial, wool: L
   const pt = (u: number, v: number, side: 1 | -1): [V3, V2] => {
     const a = 2 * u - 1, X = a * w * 0.5 * (1 - R * 0.75 * n(v * L * 7 + (a > 0 ? 40 : 0), 3.3, 3) * Math.abs(a)), cut = 1 - R * 0.55 * n(u * w * 9, 9.1, 3), t = Math.min(1, v * cut)
     c.getPointAt(t, P); c.getTangentAt(t, D); const m = o.turn ? -1 : 1, nx1 = D.y * m, ny1 = -D.x * m, e = Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 7)) * Math.sqrt(Math.max(0, 1 - Math.abs(2 * v - 1) ** 14))
-    const th = T * (0.12 + 0.88 * e) * (0.5 + 0.7 * n(X * 3.1 + 11, t * L * 3.1, 2)), sway = K * 2 * (n(X * 2.3, t * L * 2.3 + 20, 2) - 0.5), wr = side * (side > 0 ? K * 0.55 * ridge(X * 5 + 3, t * L * 5) + 0.0025 * ridge(X * 26, t * L * 26) : 0.35 * T * (n(X * 15, t * L * 15, 3) - 0.5) * e)
+    const th = T * (0.12 + 0.88 * e) * (0.5 + 0.7 * n(X * 3.1 + 11, t * L * 3.1, 2)), sway = K * 2 * (n(X * 2.3, t * L * 2.3 + 20, 2) - 0.5), wr = side * (side > 0 ? K * 0.55 * ridge(X * 5 + 3, t * L * 5) + 0.012 * ridge(X * 4 + 50, t * L * 17) ** 5 + 0.004 * ridge(X * 26, t * L * 26) - 0.02 * crease(n, X, t * L) : 0.35 * T * (n(X * 15, t * L * 15, 3) - 0.5) * e)
     const q = side * th * 0.5 + sway + wr; return [[X, Math.max(side > 0 ? 0.004 : 0.003, P.y + ny1 * q + K * 1.2 * (n(X * 1.7 + 60, t * L * 1.5, 2) - 0.5)), P.x + nx1 * q], [X, t * L]]
   }
+  const front = sheet(nx, nt, (u, v) => pt(u, v, 1)); front.setAttribute('color', grimy(front, n, (x, y) => y))
   const edge = (u: number) => sheet(1, nt, (q, v) => { const [p, t] = pt(u, v, q > 0.5 ? 1 : -1); return [p, [t[0] + q * T, t[1]]] }, u > 0.5), g = new THREE.Group()
   const back = merge([sheet(nx, nt, (u, v) => pt(u, v, -1), true), edge(0), edge(1), sheet(nx, 1, (u, q) => { const [p, t] = pt(u, 1, q > 0.5 ? -1 : 1); return [p, [t[0], t[1] + q * T]] })])
   const two = (m: LitMaterial) => { const k = s.mats.copy(m); k.side = THREE.DoubleSide; return k }
-  g.add(s.mesh(sheet(nx, nt, (u, v) => pt(u, v, 1)), two(foil)), s.mesh(back, two(wool))); return g
+  g.add(s.mesh(front, two(foil)), s.mesh(back, two(wool))); return g
 }
-/** Cross-section of a blanket rolled up on the floor, foil out: for `limp` */
-export function rolled(r = 0.17, turns = 2.6, tail = 0.25): V2[] { const p: V2[] = [], n = Math.round(turns * 10); for (let i = 0; i <= n; i++) { const a = (i / 10) * 6.283, q = 0.045 + (r - 0.045) * (i / n); p.push([Math.sin(a - turns * 6.283) * q, r + 0.03 + -Math.cos(a - turns * 6.283) * q]) } if (tail) p.push([-tail * 0.6, 0.032], [-tail, 0.03]); return p }
-/** Wisps of glass wool lying about */
-export function tufts(s: Stage, spots: V3[], m: LitMaterial, size = 0.05, seed = 2): THREE.InstancedMesh {
-  const r = rng(seed), n = field2(seed), g = mergeVertices(new THREE.IcosahedronGeometry(1, 5).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3()
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.45 + 1.1 * n(v.x * 2 + v.z * 1.3 + 9, v.y * 2 + v.z + 4, 3); p.setXYZ(i, v.x * k, v.y * k * 0.55, v.z * k) } g.computeVertexNormals()
-  return s.field(metricUV(g), m, spots.map((q) => { const k = size * (0.35 + 1.5 * r() ** 2); return { p: [q[0], q[1] + k * 0.3, q[2]] as V3, r: [r() - 0.5, r() * 6.28, r() - 0.5] as V3, s: [k * (0.7 + r()), k * (0.5 + 0.5 * r()), k * (0.7 + r())] as V3 } }), { uvJitter: [0.8, 0.8] })
+/** How sharply the facing is folded at a place, 0 to 1: a few long creases, crossing */
+const crease = (n: ReturnType<typeof field2>, x: number, y: number) => Math.max((1 - Math.abs(2 * n(x * 2.6 + y * 1.1 + 31, y * 1.9 - x * 0.7, 2) - 1)) ** 14, (1 - Math.abs(2 * n(x * 1.5 - y * 2.7 + 71, y * 1.2 + x * 2.2, 2) - 1)) ** 16 * 0.8)
+/** Years of cellar on the facing: runs down it, brown where it lay or stood on the floor, grey along the creases. `down`: which way the runs go */
+function grimy(g: Geo, n: ReturnType<typeof field2>, down: (x: number, y: number) => number): THREE.BufferAttribute {
+  const P = g.attributes.position, U = g.attributes.uv, c = new Float32Array(P.count * 3), st = (a: number, b: number, v: number) => smooth(Math.max(0, Math.min(1, (v - a) / (b - a))))
+  for (let i = 0; i < P.count; i++) { const x = U.getX(i), y = U.getY(i), d = down(x, y), run = st(0.6, 0.8, n(x * 13 + 5, d * 1.3, 3)) * st(0.35, 0.6, n(x * 2 + 40, d * 2, 2)), low = st(0.1, 0.01, P.getY(i) + 0.08 * (n(x * 6, y * 6 + 9, 3) - 0.5)), k = Math.min(0.9, 0.6 * run + 0.6 * low + 0.45 * st(0.5, 0.76, n(x * 4 + 90, y * 4, 4)) + 0.4 * crease(n, x, y)), v = 1.04 - 0.14 * n(x * 1.6, y * 1.6 + 50, 3); c.set([v * (1 - 0.6 * k), v * (1 - 0.7 * k), v * (1 - 0.82 * k)], i * 3) }
+  return new THREE.BufferAttribute(c, 3)
+}
+export interface RollOptions { r?: number; turns?: number; seed?: number; /** How far it has sunk in on itself, 0 to 1 */ flat?: number; /** Weight lying on it: where along its length, how deep */ press?: V2 }
+/** Blanket rolled up in a hurry, facing out, along x with y = 0 under it: loose turns that do not end level, the facing longer than the wool, creased, split and dirty */
+export function roll(s: Stage, w: number, foil: LitMaterial, wool: LitMaterial, o: RollOptions = {}): THREE.Group {
+  const R = o.r ?? 0.17, turns = o.turns ?? 3, sd = o.seed ?? 1, F = o.flat ?? 0.12, E = turns * 6.283, n = field2(sd * 1.7 + 2), g = new THREE.Group(), [px, pd] = o.press ?? [0, 0], H = 2 * R * (1 - F), two = (m: LitMaterial) => { const k = s.mats.copy(m); k.side = THREE.DoubleSide; return k }
+  const at0 = (a: number, X: number, out: number): V3 => {
+    const k = a / E, q = 0.034 + (R - 0.05) * k ** 0.92 + 0.02 * (n(a * 0.55 + 3, X * 0.8, 2) - 0.5) + 0.03 * k * k * (n(a * 0.9 + 20, X * 1.9, 3) - 0.5), t = 0.016 + 0.016 * n(a * 1.4, X * 3 + 9, 2), h = a * R, cr = k * k * (0.022 * crease(n, X, h) - 0.013 * (1 - Math.abs(2 * n(X * 15 + 50, h * 5, 2) - 1)) ** 5 + 0.005 * (1 - Math.abs(2 * n(X * 21, h * 21, 2) - 1))), u = q + (out * t) / 2 - (out > 0 ? cr : 0) + 0.004 * (out < 0 ? n(X * 24, h * 24, 2) - 0.5 : 0), f = a - E - 2.5
+    let y = u * Math.cos(f) * (1 - F) + H / 2; const top = H + 0.02 - pd * Math.exp(-(((X - px) / 0.17) ** 2)), d = 0.05; if (y < d) y = d * Math.exp((y - d) / d) + 0.001; if (y > top - d) y = top - d * Math.exp((top - d - y) / d)
+    return [X, y, u * Math.sin(f) * (1 + 0.5 * F)]
+  }
+  // the turns shifted against each other at both ends
+  const end = (a: number, e: 1 | -1, beyond: number) => e * (w / 2 + 0.085 * (n(a * 0.33 + (e > 0 ? 50 : 0), 5, 2) - 0.5) - 0.03 * (1 - a / E) + beyond * (0.4 + 1.2 * n(a * 3 + 7 * e, 6, 3)) + 0.012 * (n(a * 9, 8 * e, 2) - 0.5))
+  const part = (a0: number, a1: number, na: number, nx: number, x0: (a: number) => number, x1: (a: number) => number, out: number) => { const q = sheet(na, nx, (u, v) => { const a = a0 + (a1 - a0) * u, X = x0(a) + (x1(a) - x0(a)) * v, p = at0(a, X, out); return [p, [X, a * R]] }, out < 0); return q }
+  // split where it caught on the pins: the wool shows
+  const torn: Geo[] = [], split = (q: Geo): Geo => {
+    const U = q.attributes.uv, I = q.index!.array, k: number[] = [], l: number[] = [], P: number[] = []; for (let i = 0; i < I.length; i += 3) { const x = (U.getX(I[i]) + U.getX(I[i + 1]) + U.getX(I[i + 2])) / 3, y = (U.getY(I[i]) + U.getY(I[i + 1]) + U.getY(I[i + 2])) / 3; (n(x * 3.4 + y * 2 + 11, y * 1.7 + 60, 2) + 0.16 * (n(x * 34, y * 34, 2) - 0.5) < 0.8 ? k : l).push(I[i], I[i + 1], I[i + 2]) } q.setIndex(k)
+    if (l.length) { for (const i of l) { const x = U.getX(i), y = U.getY(i), v = at0(y / R, x, 0.3 + 0.8 * (n(x * 60, y * 60, 2) - 0.5)); P.push(...v) } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(l.flatMap((i) => [U.getX(i), U.getY(i)]), 2)); const e = mergeVertices(g, 1e-4); e.computeVertexNormals(); torn.push(e) } return q
+  }
+  const A = E - 7.9, near = (e: 1 | -1, b: number) => [(a: number) => end(a, e, b) - e * 0.17, (a: number) => end(a, e, b)] as const, skin = [part(A, E, 104, 84, (a) => end(a, -1, 0.024), (a) => end(a, 1, 0.024), 1), ...([-1, 1] as const).map((e) => { const [p, q] = near(e, 0.02), f = e > 0 ? [p, q] : [q, p]; return part(0, A, Math.round(A * 5), 9, f[0], f[1], 1) })].map(split)
+  for (const q of skin) q.setAttribute('color', grimy(q, n, (x) => x * 0.2 + 3))
+  const edge = (e: 1 | -1) => sheet(Math.round(E * 9), 3, (u, v) => { const a = E * u, X = end(a, e, 0), I = at0(a, X, -1), O = at0(a, X, 1), z = [0, 0.33, 0.67, 1][Math.round(v * 3)], b = e * (z > 0 && z < 1 ? 0.004 + 0.016 * n(a * 6, z * 9 + e, 2) : 0); return [[X + b, I[1] + (O[1] - I[1]) * z * 0.96, I[2] + (O[2] - I[2]) * z * 0.96], [a * R, z * 0.03]] }, e < 0)
+  const fill = merge([part(A, E, 60, 42, (a) => end(a, -1, 0), (a) => end(a, 1, 0), -1), ...([-1, 1] as const).map((e) => { const [p, q] = near(e, 0), f = e > 0 ? [p, q] : [q, p]; return part(0, A, Math.round(A * 4), 6, f[0], f[1], -1) }), edge(1), edge(-1), sheet(40, 1, (u, v) => { const X = end(E, -1, 0) * (1 - u) + end(E, 1, 0) * u; return [at0(E, X, v > 0.5 ? 1 : -1), [X, v * 0.03]] })])
+  g.add(...skin.map((q) => s.mesh(q, two(foil))), s.mesh(fill, two(wool)), ...torn.map((q) => s.mesh(q, two(wool)))); return g
+}
+/** Glass wool pulled apart: a loose core and a halo of single fibres one can see through. `spots`: x, z and how wide each is */
+export function tufts(s: Stage, spots: V3[], m: LitMaterial, seed = 2): THREE.InstancedMesh[] {
+  const r = rng(seed * 7), sets: FieldItem[][] = [[], [], [], []], two = s.mats.copy(m); two.side = THREE.DoubleSide
+  for (const [x, z, k] of spots) sets[k > 0.02 ? Math.floor(r() * 3) : 3].push({ p: [x, 0.001, z], r: [0, r() * 6.28, 0], s: [k * (0.75 + 0.5 * r()), k * (0.5 + 0.35 * r()), k * (0.7 + 0.4 * r())], color: ['#ffffff', '#f6ecd0', '#e9d9ae', '#fff6dc', '#dccba4'][Math.floor(r() * 5)] })
+  return sets.map((f, i) => {
+    const a = rng(i * 13 + seed), n = field2(i + 4), pos: number[] = [], g = () => (a() + a() + a() - 1.5) * 0.8, big = i < 3
+    if (big) { const c = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('uv').deleteAttribute('normal')), P = c.attributes.position, q = (j: number): V3 => { const [x, y, z] = [P.getX(j), P.getY(j), P.getZ(j)], k = 0.05 + 0.75 * n(x * 1.7 + 9, z * 1.7 + y, 3) ** 1.3 + 0.22 * (n(x * 7 + y * 5 + 9, z * 7 + 3, 2) - 0.5); return [x * k, Math.max(0, (y + 0.35) * k * 0.7), z * k * 0.8] }; for (const j of c.index!.array) pos.push(...q(j)) }
+    for (let j = 0; j < (big ? 640 : 80); j++) { // each fibre bent once
+      const w = a() * 6.283, d = big ? 0.95 * Math.sqrt(a()) : 0.4 * a(), k = 0.1 + 0.95 * n(Math.cos(w) * 1.7 + 9, Math.sin(w) * 1.7, 3) ** 1.3, x = Math.cos(w) * d * k * 1.3, z = Math.sin(w) * d * k, y = 0.48 * a() * (1 - d) * (big ? 1 : 0.7), l = 0.16 + 0.5 * a() ** 1.5, b = w + g() * 1.6, up = 0.5 * a() - 0.14, e = 0.006 + 0.007 * a()
+      const p1: V3 = [x + Math.cos(b) * l * 0.5, Math.max(0.004, y + up * l * 0.7), z + Math.sin(b) * l * 0.5], t = b + g(), p2: V3 = [p1[0] + Math.cos(t) * l * 0.6, Math.max(0.002, p1[1] - 0.16 * l), p1[2] + Math.sin(t) * l * 0.6], u: V3 = [-Math.sin(b) * e, e * 0.7, Math.cos(b) * e]
+      pos.push(x - u[0], y, z - u[2], x + u[0], y + u[1], z + u[2], p1[0] + u[0], p1[1] + u[1], p1[2] + u[2], x - u[0], y, z - u[2], p1[0] + u[0], p1[1] + u[1], p1[2] + u[2], p1[0] - u[0], p1[1], p1[2] - u[2], p1[0] - u[0], p1[1], p1[2] - u[2], p1[0] + u[0], p1[1] + u[1], p1[2] + u[2], ...p2)
+    }
+    const v = new THREE.BufferGeometry(); v.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); v.computeVertexNormals(); return s.field(metricUV(v), two, f, { uvJitter: [0.8, 0.8] })
+  }).filter((q) => q.count > 0)
 }
 
 // ---- opening the slab ---------------------------------------------------------------------------------
@@ -106,24 +145,26 @@ export function kerf(s: Stage, o: V2[], over = 0.08): THREE.Mesh {
  * Sides and bottom of the opening: a clean sawn edge at the top, broken concrete with bits of wire mesh under it, then soil.
  * `depth` is how far down the crew has got; `bed` what they stand on.
  */
-export function pit(s: Stage, o: V2[], q: { depth: number; bed: LitMaterial; /** Sides below the slab */ earth?: LitMaterial; slab?: number; seed?: number; /** Bits lying about on the ground */ stones?: number; /** Bed of crushed stone instead, in these tones */ crushed?: string[]; rough?: number }): THREE.Group {
+export function pit(s: Stage, o: V2[], q: { depth: number; bed: LitMaterial; /** Sides below the slab */ earth?: LitMaterial; /** Broken face of the slab */ broken?: LitMaterial; slab?: number; seed?: number; /** Bits lying about on the ground */ stones?: number; /** Bed of crushed stone instead, in these tones */ crushed?: string[]; /** What the breaking left on the ground: crumbs in these tones, and powder if `bed` takes colours */ crumbs?: string[]; rough?: number }): THREE.Group {
   const g = new THREE.Group(), t = q.slab ?? 0.1, n = field2(q.seed ?? 4), r = rng((q.seed ?? 4) * 11), T = trace(o, 0.028), D = q.depth
   const off = T.map((_, i) => { const k = i * 0.028; return [0, 0.001 * r(), (n(k * 6, 1, 3) - 0.45) * 0.045 + 0.004 * r(), (n(k * 5, 4, 3) - 0.35) * 0.055 + 0.005 * r(), -0.03 + 0.03 * n(k * 4, 7, 2), 0.02 * n(k * 3, 11, 3), 0.03 + 0.07 * n(k * 3, 14, 3), 0.05 + 0.09 * n(k * 2.4, 17, 3)] })
-  const Y = [0, -t * 0.42, -t * 0.55, -t, -t - 0.004, -t - (D - t) * 0.35, -t - (D - t) * 0.7, -D - 0.03].map((y) => Math.max(y, -D - 0.03))
+  const Y = [0.001, -t * 0.42, -t * 0.55, -t, -t - 0.004, -t - (D - t) * 0.35, -t - (D - t) * 0.7, -D - 0.03].map((y) => Math.max(y, -D - 0.03))
   const strip = (a: number, b: number, flat: boolean): Geo => {
     const pos: number[] = [], pt = (i: number, k: number): V3 => { const w = T[i % T.length], d = off[i % T.length][k]; return [w.p[0] + w.n[0] * d, Y[k] + (k > 1 && k < 4 ? 0.008 * (n(i * 0.3, k * 5, 2) - 0.5) : 0), w.p[1] + w.n[1] * d] }
     for (let k = a; k < b; k++) { if (Y[k] <= Y[k + 1] + 1e-5) continue; for (let i = 0; i < T.length; i++) { const A = pt(i, k), B = pt(i + 1, k), C = pt(i, k + 1), E = pt(i + 1, k + 1); pos.push(...A, ...C, ...B, ...B, ...C, ...E) } }
     let m: Geo = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos.length ? pos : [0, 0, 0, 0, 0, 0, 0, 0, 0], 3)); if (!flat) m = mergeVertices(m, 1e-4); m.computeVertexNormals(); return metricUV(m)
   }
   const two = (m: LitMaterial) => { const k = s.mats.copy(m); k.side = THREE.DoubleSide; return k }
-  g.add(s.mesh(strip(0, 1, false), two(s.mats.surface('concrete', { color: '#d9d4ca', scale: 0.4 }))), s.mesh(strip(1, 3, true), two(s.mats.surface('concrete', { color: '#cdc6b9', scale: 0.22, normal: 2.6, k: [0.2, 0, 0, 0] }))))
+  g.add(s.mesh(strip(0, 1, false), two(s.mats.surface('concrete', { color: '#d9d4ca', scale: 0.4 }))), s.mesh(strip(1, 3, true), two(q.broken ?? s.mats.surface('concrete', { color: '#cdc6b9', scale: 0.22, normal: 2.6, k: [0.2, 0, 0, 0] }))))
   // the stones of the old mix, some still in the broken face
   const agg: FieldItem[] = []; T.forEach((w, i) => { for (let c = 0; c < 2; c++) { const a = r(), k = 0.0035 + 0.0075 * r() ** 1.6, d = off[i][2] * (1 - a) + off[i][3] * a - k * 0.35; agg.push({ p: [w.p[0] + w.n[0] * d + (r() - 0.5) * 0.02 * Math.abs(w.n[1]), -t * (0.5 + 0.48 * a), w.p[1] + w.n[1] * d + (r() - 0.5) * 0.02 * Math.abs(w.n[0])], r: [r() * 6, r() * 6, r() * 6], s: [k * 1.2, k * 0.85, k], color: ['#f4efe4', '#c9bfae', '#a89c8b', '#8f8a84'][Math.floor(r() * 4)] }) } })
   s.field(pebble(), s.mats.surface('concrete', { color: '#ffffff', scale: 0.2, k: [0, 0, 0, 0] }), agg, { uvJitter: [1, 1] }, g)
   if (D > t + 0.02) g.add(s.mesh(strip(3, 7, false), two(q.earth ?? s.mats.surface('soil', { scale: 0.7 }))))
-  const [x0, z0, x1, z1] = boundsOf(o), bw = x1 - x0 + 0.1, bd = z1 - z0 + 0.1, h = q.rough ?? 0.03, y = (x: number, z: number) => -D + h * (n(x * 3 + 30, z * 3, 3) - 0.5) * 2
-  g.add(s.mesh(sheet(Math.round(bw / 0.045), Math.round(bd / 0.045), (u, v) => { const x = x0 - 0.05 + u * bw, z = z0 - 0.05 + v * bd; return [[x, y(x, z), z], [x, z]] }, true), two(q.bed)))
-  if (q.stones) { const f: FieldItem[] = []; for (let i = 0; i < q.stones; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (!inside(o, x, z)) continue; const k = 0.006 + 0.011 * r(); f.push({ p: [x, y(x, z) + k * 0.35, z], r: [r() * 6, r() * 6, r() * 6], s: [k * 1.25, k * 0.8, k], color: ['#ffffff', '#d8d2c6', '#b9b4ab', '#e9e2d4', '#a49c90'][Math.floor(r() * 5)] }) } s.field(pebble(), s.mats.surface('concrete', { color: '#d6d0c6', scale: 0.2 }), f, { uvJitter: [1, 1] }, g) }
+  const [x0, z0, x1, z1] = boundsOf(o), bw = x1 - x0 + 0.1, bd = z1 - z0 + 0.1, h = q.rough ?? 0.03, y = (x: number, z: number) => -D + h * ((n(x * 4 + 30, z * 4, 3) - 0.5) * 2 + 0.7 * (n(x * 17, z * 17 + 40, 3) - 0.5))
+  g.add(s.mesh(sheet(Math.round(bw / 0.022), Math.round(bd / 0.022), (u, v) => { const x = x0 - 0.05 + u * bw, z = z0 - 0.05 + v * bd; return [[x, y(x, z), z], [x, z]] }, true), two(q.bed)))
+  if (q.bed.vertexColors) { const G = (g.children[g.children.length - 1] as THREE.Mesh).geometry, P = G.attributes.position, c = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), k = smooth(Math.max(0, Math.min(1, (n(x * 7 + 80, z * 7, 4) - 0.4) * 4))) * 0.9; c.set([1 + 0.5 * k, 1 + 0.52 * k, 1 + 0.56 * k], i * 3) } G.setAttribute('color', new THREE.BufferAttribute(c, 3)) }
+  if (q.crumbs) { const f: V3[] = []; for (let i = 0; i < 1900; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (inside(o, x, z) && n(x * 6 + 20, z * 6, 3) > 0.25 + 0.4 * r()) f.push([x, y(x, z) - 0.001, z]) } g.add(...crushed(s, f, q.crumbs, [0.0018, 0.0125], (q.seed ?? 4) + 2, s.mats.surface('plaster', { scale: 0.2 }))) }
+  if (q.stones) { const coarse: V3[] = [], fine: V3[] = [], chalky = s.mats.surface('plaster', { scale: 0.2 }); for (let i = 0; i < q.stones; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (!inside(o, x, z)) continue; if (i % 8) { fine.push([x, y(x, z), z]); continue } coarse.push([x, y(x, z) - 0.002, z]) } g.add(...crushed(s, coarse, ['#b5b0a6', '#98938a', '#7d7871', '#c2b7a3', '#6f675c'], [0.007, 0.0165], (q.seed ?? 4) + 1, chalky), ...crushed(s, fine, ['#c9c5bc', '#a9a49a', '#8f8a82', '#d3c8b4', '#7a6a58'], [0.0025, 0.0085], q.seed, chalky)) }
   if (q.crushed) { const f: V3[] = [], e = 0.0175; for (let x = x0; x < x1; x += e) for (let z = z0; z < z1; z += e) { const u = x + r() * e * 1.3, v = z + r() * e * 1.3; if (inside(o, u, v)) f.push([u, y(u, v) + 0.004 * r(), v]) } g.add(...crushed(s, f, q.crushed, [0.0075, 0.0165], q.seed)) }
   // ends of the wire mesh in the old slab
   const wires: FieldItem[] = T.filter((_, i) => i % 6 === 2).map((w, i) => ({ p: [w.p[0] + w.n[0] * 0.012, -t * 0.6, w.p[1] + w.n[1] * 0.012], r: [0, -Math.atan2(w.n[1], w.n[0]) + (r() - 0.5) * 0.7, (r() - 0.5) * 0.8], s: [0.5 + r(), 1, 1], color: i % 2 ? '#ffffff' : '#c9b8a8' }))
@@ -131,8 +172,8 @@ export function pit(s: Stage, o: V2[], q: { depth: number; bed: LitMaterial; /**
 }
 const pebble = (): Geo => { const g = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position as THREE.BufferAttribute, n = field2(8); for (let i = 0; i < p.count; i++) { const k = 0.75 + 0.5 * n(p.getX(i) * 1.6 + 5, p.getY(i) * 1.6 + p.getZ(i) + 5, 2); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k) } g.computeVertexNormals(); return metricUV(g) }
 /** Crushed stone from the quarry: flat faces and sharp edges, `tones` mixed. Every spot is where a stone rests; `size` is its half width. */
-export function crushed(s: Stage, spots: V3[], tones: string[], size: V2, seed = 5): THREE.InstancedMesh[] {
-  const r = rng(seed * 13), m = s.mats.surface('concrete', { scale: 0.25, k: [0, 0, 0, 0] }), sets: FieldItem[][] = [[], [], [], []]
+export function crushed(s: Stage, spots: V3[], tones: string[], size: V2, seed = 5, m = s.mats.surface('concrete', { scale: 0.25, k: [0, 0, 0, 0] })): THREE.InstancedMesh[] {
+  const r = rng(seed * 13), sets: FieldItem[][] = [[], [], [], []]
   for (const q of spots) { const k = size[0] + (size[1] - size[0]) * r() ** 1.7; sets[Math.floor(r() * 4)].push({ p: [q[0], q[1] + k * 0.45, q[2]], r: [r() * 6.3, r() * 6.3, r() * 6.3], s: [k * (0.95 + 0.4 * r()), k * (0.65 + 0.3 * r()), k * (0.8 + 0.35 * r())], color: tones[Math.floor(r() * tones.length)] }) }
   return sets.map((f, i) => { const v = mergeVertices(new THREE.IcosahedronGeometry(1, 0).deleteAttribute('uv').deleteAttribute('normal')), p = v.attributes.position as THREE.BufferAttribute, a = rng(i * 31 + 7); for (let j = 0; j < p.count; j++) { const k = 0.68 + 0.5 * a(); p.setXYZ(j, p.getX(j) * k, p.getY(j) * k, p.getZ(j) * k) } const g = v.toNonIndexed(); g.computeVertexNormals(); return s.field(metricUV(g), m, f, { uvJitter: [1, 1] }) })
 }
@@ -202,12 +243,6 @@ export function pailFull(s: Stage, tones: string[], size: V2, n = 260, seed = 3)
   const g = new THREE.Group(), r = rng(seed), f = field2(seed), y = (q: number, a: number) => 0.315 - 0.026 * (q / 0.14) ** 2 + 0.014 * (f(Math.cos(a) * q * 22 + 5, Math.sin(a) * q * 22 + 5, 2) - 0.5)
   g.add(s.mesh(sheet(24, 6, (u, v) => { const a = u * 6.2832, q = 0.1425 * v; return [[Math.cos(a) * q, y(q, a) - 0.004, Math.sin(a) * q], [Math.cos(a) * q, Math.sin(a) * q]] }, true), s.mats.surface('concrete', { color: tones[tones.length - 1], scale: 0.2, k: [0, 0, 0, 0], side: THREE.DoubleSide })))
   g.add(...crushed(s, Array.from({ length: n }, () => { const a = r() * 6.2832, q = 0.134 * Math.sqrt(r()); return [Math.cos(a) * q, y(q, a) - 0.004, Math.sin(a) * q] as V3 }), tones, size, seed)); return g
-}
-/** Broken concrete filling the tray of the wheelbarrow to the rim, big pieces on top */
-export function barrowLoad(s: Stage, top: THREE.Object3D, tones: string[], seed = 3): THREE.Group {
-  const g = new THREE.Group(), r = rng(seed), f = field2(seed), at0 = (a: number, q: number, w: number, l: number): V2 => { const c = Math.cos(a), d = Math.sin(a), e = (Math.abs(c) ** 4 + Math.abs(d) ** 4) ** -0.25; return [c * e * w * q, d * e * l * q] }, y = (x: number, z: number, q: number) => 0.585 - 0.05 * q ** 3 + 0.05 * (f(x * 9 + 9, z * 9 + 9, 3) - 0.5)
-  g.add(s.mesh(sheet(48, 14, (u, v) => { const [x, z] = at0(u * 6.2832, v, 0.272, 0.382); return [[x, y(x, z, v), z + 0.015], [x, z]] }, true), s.mats.surface('concrete', { color: '#a9a399', scale: 0.3, normal: 2, k: [0, 0, 0, 0], side: THREE.DoubleSide })))
-  g.add(...crushed(s, Array.from({ length: 420 }, () => { const q = Math.sqrt(r()) * 0.98, [x, z] = at0(r() * 6.2832, q, 0.265, 0.375); return [x, y(x, z, q), z + 0.015] as V3 }), tones, [0.006, 0.03], seed)); top.position.set(0, 0.55, 0.015); g.add(top); return g
 }
 /** Drywall lift on casters, cranked up until its cradle holds a sheet against the framing: `top` is the underside of that sheet. Sheet lies along x. */
 export function boardLift(s: Stage, top: number): THREE.Group {

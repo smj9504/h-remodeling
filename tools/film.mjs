@@ -44,29 +44,47 @@ const fresh = async () => { await rm(inbox, { recursive: true, force: true }); a
 const FADE = 7, alone = (i) => { const e = Math.min(i, n - 1 - i), end = i < n / 2 ? 'a' : 'b', t = e / FADE; return move && e && t < 1 && !['exterior', 'decking'].includes(strip.split('-')[end === 'a' ? 0 : 1]) ? { end, k: 1 - t * t * (3 - 2 * t) } : null }
 const info = async (i, to, r) => { const { overlay, ...rest } = r; if (overlay) await writeFile(`${to}/${i}-over.png`, Buffer.from(overlay.split(',')[1], 'base64')); else await rm(`${to}/${i}-over.png`, { force: true }); await writeFile(`${to}/${i}.json`, JSON.stringify(rest)) }
 
-/** The retouch: plain pictures; key moments as far apart as the one before still shows nearly all there is to see; those through the model; what it added laid on all of them */
+/**
+ * The retouch: plain pictures; a few key moments through the model; what it added laid on all of them. Keys stand as far apart as two of them
+ * together still show nearly all there is to see between them, so each one adds a large piece of its own and not one narrow band after another.
+ * tools/polish.json tells the parts of a strip, where the widest view of the first part goes first (`wide`), and which moments the model sees
+ * without the drawn plan lines (`bare`: from, to, as they were at)
+ */
 async function polish(from) {
-  const plain = dir + '/plain', tab = dir + '/tab', layers = dir + '/layers', worn = dir + '/worn', K = [0]
+  const plain = dir + '/plain', bare = dir + '/bare', tab = dir + '/tab', layers = dir + '/layers', worn = dir + '/worn', J = JSON.parse(await readFile('tools/polish.json', 'utf8')), K = [0], order = []
   await run(py, ['tools/film.py', from, plain, '--plain']).done; await mkdir(tab, { recursive: true }); await mkdir(layers, { recursive: true })
   const table = async (i, pair) => {
     const to = `${tab}/${id(i)}`; if (existsSync(to + '.json') && JSON.parse(await readFile(to + '.json', 'utf8')).pair.join() === pair.join()) return
     const p = await page(), [file, r] = await Promise.all([p.waitForEvent('download'), p.evaluate((o) => window.studio.motion(o), { strip, order: ORDER, p: P(i), pairs: [pair.map(P)], w, h, skip, glass: true })])
     await file.saveAs(to + '.bin'); await writeFile(to + '.json', JSON.stringify({ i, pair, w, h, ...r }))
   }
-  await table(0, [0, 1])
+  const cover = (L) => new Promise((ok, no) => execFile(py, ['tools/polish.py', 'cover', plain, tab, '-', '--only', L.join()], (e, out) => (e ? no(e) : ok(Math.min(...out.trim().split('\n').map((l) => +l.split(' ').pop()))))))
+  const ends = (J.strips[strip] ?? []).map((q) => q[1]).filter((q) => q < m - 1).concat(m - 1)
   while (K.at(-1) < m - 1) {
-    const a0 = K.at(-1), work = !move && strip !== 'exterior' && P(a0) > 0.28 && P(a0) < 0.86; let b = a0 + 1
-    for (const step of work ? [8, 6, 4, 3, 2] : [16, 12, 9, 6, 4, 2]) {
-      const t = Math.min(a0 + step, m - 1); if (t <= a0 + 1) break
-      await table(t, [a0, t]); const seen = await new Promise((ok, no) => execFile(py, ['tools/polish.py', 'cover', plain, tab, '-', '--only', String(t)], (e, out) => (e ? no(e) : ok(+out.trim().split(' ').pop())))); if (seen > +(a.seen ?? 0.86)) { b = t; break }
+    const a0 = K.at(-1), far = ends.find((q) => q > a0) - a0; let b = a0 + 1
+    for (const t of [...new Set([1, 0.7, 0.5, 0.35, 0.25, 0.17, 0.1].map((k) => a0 + Math.round(far * k)))].filter((q) => q > a0 + 1)) {
+      const mid = [...new Set([0.2, 0.4, 0.6, 0.8].map((k) => a0 + Math.round((t - a0) * k)))].filter((q) => q > a0 && q < t)
+      await table(a0, a0 ? JSON.parse(await readFile(`${tab}/${id(a0)}.json`, 'utf8')).pair : [a0, t]); await table(t, [a0, t]); for (const i of mid) await table(i, [a0, t])
+      const seen = await cover(mid); log(`${a0} and ${t} show ${(seen * 100).toFixed(0)}% of what is between them`); if (seen > +(a.seen ?? 0.88)) { b = t; break }
     }
-    await table(b, [a0, b]); K.push(b); for (let i = a0 + 1; i < b; i++) await table(i, [a0, b])
+    if (!a0) await table(0, [0, b]); await table(b, [a0, b]); K.push(b); for (let i = a0 + 1; i < b; i++) await table(i, [a0, b])
   }
+  const wide = J.wide?.includes(strip); K.forEach((k, q) => order.push(wide && q < 2 ? [K[1 - q], q ? K[1] : null] : [k, q ? K[q - 1] : null]))
+  // Key pictures without the plan lines, which the model would paint over
+  const hide = K.map((k) => [k, (J.bare?.[strip] ?? []).find((q) => k >= q[0] && k <= q[1])]).filter((q) => q[1]), missing = hide.filter(([k]) => !existsSync(`${bare}/${id(k)}.npy`)); await mkdir(bare, { recursive: true })
+  if (missing.length) {
+    await studio?.close(); studio = null; await fresh()
+    await feed({ dead: null, done: null }, '.bin', Infinity, async (send) => { for (const [k, q] of missing) await info(id(k), bare, await send('exportStrip', { p: P(q[2]), from: P(k), w, h }, id(k))) }); await studio?.close(); studio = null
+    await run(bpy, ['tools/pathtrace.py', inbox, bare, '--film', '--fast', '--layers', '--w', w, '--h', h, '--spp', a.spp ?? 8, '--look', 'tools/look.json']).done
+  }
+  if (hide.length) await run(py, ['tools/film.py', bare, bare, '--plain']).done
+  // Layers made in another order do not fit together: from the first difference on they are made again
+  const now = order.map((q) => q.join('<').replace(/<$/, '')), before = existsSync(dir + '/keys.json') ? JSON.parse(await readFile(dir + '/keys.json', 'utf8')).map(String) : now, same = now.findIndex((q, k) => q !== before[k]); if (same >= 0) for (const [k] of order.slice(same)) await rm(`${layers}/${id(k)}.npy`, { force: true })
   // A move starts and ends on the very pictures of the two chapters: it wears what they wear
   if (move) for (const [q, i, k] of [[0, 0, 126], [1, n - 1, 0]]) { const f = `${a.work ?? '.assets/film'}/${set}/${strip.split('-')[q]}/layers/${id(strip.startsWith('exterior') && !q ? 62 : k)}.npy`, to = `${layers}/${id(i)}.npy`; if (existsSync(f)) { await rm(to, { force: true }); await link(f, to) } }
-  await writeFile(dir + '/keys.json', JSON.stringify(K)); await studio?.close(); studio = null; log(`${K.length} moments to retouch: ${K.join()}`)  // the model needs the memory
-  await run(py, ['tools/polish.py', 'keys', plain, tab, layers, '--keys', K.join(), '--strip', strip]).done; log('retouched')
-  await run(py, ['tools/polish.py', 'apply', plain, tab, layers, worn, '--only', Array.from({ length: m }, (_, i) => i).join()]).done; await rm(tab, { recursive: true, force: true }); return worn
+  await writeFile(dir + '/keys.json', JSON.stringify(now)); await studio?.close(); studio = null; log(`${K.length} moments to retouch: ${now.join()}`)  // the model needs the memory
+  await run(py, ['tools/polish.py', 'keys', plain, tab, layers, '--keys', now.join(), '--strip', strip, '--bare', bare]).done; log('retouched')
+  await run(py, ['tools/polish.py', 'apply', plain, tab, layers, worn, '--only', Array.from({ length: m }, (_, i) => i).join(), '--bare', bare]).done; if (!a.tables) await rm(tab, { recursive: true, force: true }); return worn
 }
 
 async function main() {

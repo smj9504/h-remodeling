@@ -92,8 +92,9 @@ const api = {
     const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine, undefined, undefined, [[o.id, 1]])); a.download = 'scene.bin'; a.click()
   },
   /** One frame of a scroll strip for the path tracer: the scene as a file, plus what the path tracer does not draw (labels, flames) as a see-through picture and how bright the live frame is */
-  async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean; alone?: 'a' | 'b' }) {
-    const f = api.frame({ ...o, quality: 1 }); engine.rooms.forEach((r) => { r.stage.exporting = true; r.stage.update(r.p) })
+  async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean; alone?: 'a' | 'b'; from?: number }) {
+    const f = api.frame({ ...o, quality: 1 }), own = o.from !== undefined && engine.rooms.get(o.strip); if (own) { engine.view({ room: own, p: o.p, cam: own.path.at(o.from!) }); engine.render(0.016) } // `from`: seen from where the camera stands at another moment
+    engine.rooms.forEach((r) => { r.stage.exporting = true; r.stage.update(r.p) })
     const small = new OffscreenCanvas(64, 64), x = small.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let live = 0; for (let i = 0; i < d.length; i += 4) live += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 / 4096
     const dust = dustOf(o.strip, o.p), places = placesOf(o.strip, o.p, o.alone); if (dust) places.push(['site', dust]); if (o.scene !== false) save(await exportScene(engine, sent, kept, places, dust, curve(AGED[o.strip], o.p) ?? 0, floors.get(o.strip) ?? 0), 'scene.bin')
     return { places, live, notes: f.notes, texts: f.texts, overlay: api.overlay(o.w, o.h), exposure: engine.shot!.exposure, focus: engine.shot!.focus, blur: engine.shot!.blur }
@@ -106,7 +107,7 @@ const api = {
       const hid: THREE.Object3D[] = []; engine.scene.traverseVisible((q) => { if (q.userData.overlay) hid.push(q) }); hid.forEach((q) => (q.visible = false)); engine.render(0.016); hid.forEach((q) => (q.visible = true))
       const c = new OffscreenCanvas(o.w, o.h), x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, o.w, o.h); out.push(new Blob([x.getImageData(0, 0, o.w, o.h).data]))
     }
-    save(new Blob(out), 'motion.bin'); return { now, cams: o.pairs.map((q) => q.map((p) => at.get(p)!.cam)) }
+    save(new Blob(out), 'motion.bin'); return { floor: floors.get(o.strip) ?? null, now, cams: o.pairs.map((q) => q.map((p) => at.get(p)!.cam)) }
   },
   /** Only the drawn-on things, cut off where the scene hides them */
   overlay(w: number, h: number): string | null {
