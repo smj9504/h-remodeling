@@ -1,5 +1,5 @@
 {
-  "about": "Wording for tools/photo.py, which redraws the path-traced pictures as photographs with FLUX.2 klein 4B (Apache 2.0). lock = how far broad colour and brightness are pulled back to the 3D design.",
+  "about": "Wording for tools/photo.py, which redraws the path-traced pictures as photographs with FLUX.2 klein 4B (Apache 2.0). lock = how far broad colour and brightness are pulled back to the 3D design. \"finishes\" is for the layers of \"Try your finishes\": the room, and one sentence for every material in src/content/finishes.ts.",
   "start": "Turn this 3D render into a real photograph.",
   "patch": "Turn this patchwork of photograph and 3D render into one seamless real photograph. Parts that already look like a photograph stay exactly as they are, the flat computer-rendered parts become equally real.",
   "keep": "Keep the exact same layout, camera angle, framing and every object in the same place.",
@@ -29,5 +29,31 @@
     "hardwood-before": "Colonial living room with an old worn red oak strip floor: grey bare traffic path, scratches, peeling orange varnish and a dark round water stain, white mantel and fireplace, blue-grey wing chair, linen curtains, tall windows with sun on the floor.",
     "powerwash-after": "Side of a colonial house with clean bright white vinyl lap siding, dark navy shutters, red door, clean red brick steps, blue hydrangeas in dark mulch, freshly washed pale concrete patio with dappled tree shade.",
     "powerwash-before": "Side of a colonial house with white vinyl lap siding covered in green algae streaks, dark navy shutters, red door, dirty mossy brick steps, blue hydrangeas in dark mulch, blackened concrete patio with moss in the joints and dappled tree shade."
+  },
+  "finishes": {
+    "kitchen": {
+      "room": "Flat brushed stainless steel fridge without any logo or lettering. Brushed brass handles and faucet. Bar stools with smooth plain matte tan leather, soft creases at the seams, oak legs. Range hood in smooth off-white plaster with an oak band. Three round lamps of solid milk-white opal glass, opaque, nothing can be seen through them. Through the window a sunlit green meadow and trees in full colour, a little out of focus. Low sunlight from the window falls in patches on the floor and on the end of the island. White ceiling, crown molding runs unbroken along it.",
+      "cabinets": {
+        "white": "White painted shaker cabinets and a white painted island.",
+        "navy": "All shaker cabinets and the island are painted deep navy blue, satin paint.",
+        "green": "All shaker cabinets and the island are painted deep forest green, satin paint.",
+        "oak": "All shaker cabinets and the island are natural white oak with fine straight grain and a matte clear finish, neutral light tan."
+      },
+      "countertop": {
+        "veined": "White quartz countertops with only a few soft thin grey veins.",
+        "plain": "Plain white quartz countertops without any veins.",
+        "dark": "Charcoal black stone countertops with a few thin pale veins and a satin finish."
+      },
+      "backsplash": {
+        "zellige": "Off-white hand-glazed square tile with slightly uneven surface and pale grout.",
+        "subway": "Glossy white subway tile in a running bond with pale grey grout.",
+        "stacked": "Glossy white narrow tile, upright and stacked in straight columns, with pale grout."
+      },
+      "floor": {
+        "oak": "Matte light natural oak plank floor in a neutral beige tone, fine grain, small differences between planks.",
+        "walnut": "Matte dark walnut plank floor, fine grain, small differences between planks.",
+        "stone": "Large matte stone-look porcelain floor tiles in light warm grey with thin joints."
+      }
+    }
   }
 }

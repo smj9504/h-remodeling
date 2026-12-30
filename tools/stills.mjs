@@ -5,7 +5,8 @@
  * The pictures of "Try your finishes": one base picture per room and a see-through layer per material (src/content/finishes.ts).
  *   node tools/stills.mjs finishes kitchen [--w 1600] [--spp 96] [--check]
  *   --check also renders a few whole rooms and puts them next to the same room made of layers, in .shots/finishes
- *   Needs PHOTO_PYTHON too. What has been rendered stays in .assets/finishes, so a stopped run goes on where it was; --force starts over.
+ *   Before they are cut into layers the pictures are redrawn as photographs (tools/photo_layers.py); --no-photo leaves that out.
+ *   Needs PHOTO_PYTHON too. What has been made stays in .assets/finishes, so a stopped run goes on where it was; --force starts over.
  */
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
@@ -30,12 +31,14 @@ export const ROOMS = {
 }
 async function finishes(room) {
   const R = ROOMS[room], { FINISHES } = await load('src/content/finishes.ts'), parts = FINISHES[room]; if (!R || !parts) throw new Error('no such room: ' + room)
-  const w = +(a.w ?? R.w), h = Math.round((w * R.h) / R.w), spp = +(a.spp ?? 96), dir = `.assets/finishes/${room}-${w}-${spp}`, inbox = dir + '/in', raw = dir + '/raw', t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${room}: ${m}`)
+  const w = +(a.w ?? R.w), h = Math.round((w * R.h) / R.w), spp = +(a.spp ?? 96), dir = `.assets/finishes/${room}-${w}-${spp}`, inbox = dir + '/in', raw = dir + '/raw', photo = dir + '/photo', t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${room}: ${m}`)
   const start = Object.fromEntries(parts.map((p) => [p.id, p.options[0].id])), jobs = { base: start, ...Object.fromEntries(parts.flatMap((p) => p.options.slice(1).map((o) => [`${p.id}-${o.id}`, { ...start, [p.id]: o.id }]))), ...(a.check ? Object.fromEntries(Object.entries(R.checks).map(([k, v]) => ['check-' + k, v])) : {}) }
-  if (a.force) await rm(raw, { recursive: true, force: true })
+  if (a.force) await Promise.all([raw, photo].map((d) => rm(d, { recursive: true, force: true })))
   await rm(inbox, { recursive: true, force: true }); await mkdir(inbox, { recursive: true }); await mkdir(raw, { recursive: true })
   const py = (cmd, argv) => { const s = { dead: null }; s.done = new Promise((ok, no) => { const c = spawn(cmd, argv.map(String), { stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; c.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (l.trim() && !/^\d+:\d+|doubled faces/.test(l)) log(l) }); c.stderr.on('data', (d) => { err = (err + d).slice(-1500) }); c.on('close', (k) => (k ? no(new Error(`${argv[0]} stopped (${k}): ${err}`)) : ok())) }); s.done.catch((e) => { s.dead = e }); return s }
   const todo = Object.entries(jobs).filter(([n]) => !existsSync(`${raw}/${n}.npz`)); log(`${todo.length} of ${Object.keys(jobs).length} pictures to render`)
+  // a new rendering needs a new photograph, and all of them take their light from the base
+  for (const [n] of todo) await rm(n === 'base' ? photo : `${photo}/${n}.png`, { recursive: true, force: true })
   if (todo.length) {
     const tracer = py(python, ['tools/pathtrace.py', inbox, raw, '--layers', '--w', w, '--h', h, '--spp', spp, '--look', 'tools/look.json', '--straight']), { page, close } = await openStudio({ only: [room], w: 320, h: 240, quality: 'high', tex: +(a.tex ?? 1) })
     try {
@@ -48,8 +51,9 @@ async function finishes(room) {
     await tracer.done
   }
   await writeFile(dir + '/plan.json', JSON.stringify({ parts: parts.map((p) => ({ id: p.id, options: p.options.map((o) => o.id) })), widths: w === R.w ? R.widths : [w], checks: a.check ? R.checks : {} }))
+  if (!a['no-photo']) await py(process.env.PHOTO_PYTHON ?? python, ['tools/photo_layers.py', dir, '--room', room]).done
   const to = `${out}/finishes/${room}`; await rm(to, { recursive: true, force: true })
-  await py(process.env.PHOTO_PYTHON ?? python, ['tools/layers.py', dir + '/plan.json', raw, to, ...(a.check ? ['--check', `.shots/finishes/${room}`] : [])]).done; log('done')
+  await py(process.env.PHOTO_PYTHON ?? python, ['tools/layers.py', dir + '/plan.json', raw, to, ...(a['no-photo'] ? [] : ['--photo', photo]), ...(a.check ? ['--check', `.shots/finishes/${room}`] : [])]).done; log('done')
 }
 
 await mkdir(out, { recursive: true })

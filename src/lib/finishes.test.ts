@@ -14,6 +14,10 @@ test('every material on the list has its pictures', () => {
     for (const w of rooms[r].widths) assert.ok(existsSync(`public/renders/finishes/${r}/${n}-${w}.webp`), `${r}: ${n} is missing at ${w}`)
   }
 })
+test('every material on the list has its words for the photograph', () => {
+  const words = JSON.parse(readFileSync('tools/photo.json', 'utf8')).finishes
+  for (const r of ROOMS) { assert.ok(words[r].room, r); for (const p of partsOf(r)) for (const o of p.options) assert.ok(words[r][p.id]?.[o.id], `${r}: tools/photo.json says nothing about ${p.id}.${o.id}`) }
+})
 test('picks survive the address, next to a price and in either order', () => {
   const picks = { ...starting('kitchen'), cabinets: 'navy', floor: 'walnut' }
   assert.deepEqual(readPicks('kitchen', writePicks(picks)), picks)
