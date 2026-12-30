@@ -1,11 +1,11 @@
 /**
  * Render a scroll strip the slow, real way: moments of the 3D scene go to a path tracer, so light, glass and shadows behave as in a photograph.
- *   node tools/film.mjs kitchen [--set wide|tall] [--n 127] [--spp 5] [--quality 80] [--work .assets/film] [--out public/frames]
+ *   node tools/film.mjs kitchen [--set wide|tall] [--n 127] [--spp 8] [--quality 80] [--work .assets/film] [--out public/frames]
  *   strips: exterior | basement | kitchen | bathroom | decking | exterior-basement | basement-kitchen | ...
  *   --only 0,20,63   just look at these moments (they land in <work>, nothing is planned or filled)
  * 1. plan: quick live pictures tell which moments have to be rendered, and which can be laid out exactly from their neighbours
  * 2. render those   3. fill in the rest   4. develop
- * Needs BPY_PYTHON (Python with bpy) and PHOTO_PYTHON (numpy, scipy, opencv, Pillow). Finished moments are kept: a stopped run can simply be started again. Then run tools/manifest.mjs.
+ * Needs BPY_PYTHON (Python with bpy and OpenEXR) and PHOTO_PYTHON (numpy, scipy, opencv, Pillow). Finished moments are kept: a stopped run can simply be started again. Then run tools/manifest.mjs.
  */
 import { existsSync } from 'node:fs'
 import { link, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
@@ -59,7 +59,7 @@ async function main() {
   const todo = real.flatMap((i) => [{ i, name: id(i) }, ...(alone(i) ? [{ i, name: id(i) + '-alone', alone: alone(i).end }] : [])]).filter((q) => a.force || !existsSync(`${raw}/${q.name}.npy`))
   if (todo.length) {
     log(`${todo.length} moments to render`); await fresh()
-    await feed(run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--w', w, '--h', h, '--spp', a.spp ?? 5, '--look', 'tools/look.json']), '.bin', 2, async (send) => { for (const q of todo) await info(q.name, raw, await send('exportStrip', { p: P(q.i), w, h, alone: q.alone }, q.name)) })
+    await feed(run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--layers', '--w', w, '--h', h, '--spp', a.spp ?? 8, '--look', 'tools/look.json']), '.bin', 2, async (send) => { for (const q of todo) await info(q.name, raw, await send('exportStrip', { p: P(q.i), w, h, alone: q.alone }, q.name)) })
   }
   const from = only.length ? raw : all
   if (!only.length) {

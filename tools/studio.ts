@@ -15,6 +15,19 @@ let engine: Engine
 const sent = new Map<WebGLTexture, number>(), kept = new Kept()
 const canvas = document.querySelector('canvas')!
 const save = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000) }
+/** Which places a moment of a strip shows, for the photographic settings that go with each (tools/look.json): a move leaves one room, passes through daylight and enters the next */
+const ease = (a: number, b: number, p: number) => { const t = Math.min(1, Math.max(0, (p - a) / (b - a))); return t * t * (3 - 2 * t) }
+const placesOf = (strip: string, p: number, alone?: 'a' | 'b'): [string, number][] => {
+  const [a, b] = strip.split('-'); if (!b) return a === 'exterior' ? [['exterior', 1]] : [[a, 1]]; if (alone) return [[alone === 'a' ? a : b, 1]]
+  const inA = 1 - ease(0.08, 0.3, p), inB = ease(0.7, 0.92, p); return ([[a, inA], ['exterior', 1 - inA - inB], [b, inB]] as [string, number][]).filter((q) => q[1] > 0)
+}
+/** Dust of the building site at a moment of a story: none in a home lived in, thick after the tear-out, less after every clean-up, gone at the end. Null where there never is any. */
+const DUST: Record<string, [number, number][]> = {
+  kitchen: [[0.305, 0], [0.335, 0.45], [0.385, 0.95], [0.424, 1], [0.446, 0.8], [0.5, 0.6], [0.7, 0.5], [0.79, 0.35], [0.835, 0]],
+  bathroom: [[0.32, 0], [0.35, 0.5], [0.385, 0.95], [0.42, 1], [0.455, 0.75], [0.52, 0.55], [0.7, 0.4], [0.79, 0.25], [0.835, 0]],
+  basement: [[0, 0.35], [0.34, 0.4], [0.4, 0.8], [0.44, 0.65], [0.6, 0.5], [0.7, 0.6], [0.79, 0.3], [0.835, 0]],
+}
+const dustOf = (strip: string, p: number): number | null => { const k = DUST[strip]; if (!k) return null; if (p <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (p < k[i][0]) { const [a, u] = k[i - 1], [b, v] = k[i]; return Math.round((u + ((v - u) * (p - a)) / (b - a)) * 50) / 50 } return k[k.length - 1][1] }
 const api = {
   async init(o: { w: number; h: number; quality: Quality['name']; tex?: number; msaa?: number }) {
     const q = { ...QUALITY[o.quality], dpr: 1 }
@@ -54,14 +67,14 @@ const api = {
     const room = engine.rooms.get(o.id) as Room, st = o.still ? room.inst.stills?.[o.still] : undefined, p = st?.p ?? o.p ?? 1, base = room.path.at(p)
     const cam = st ? { ...base, ...st, focus: st.focus ?? Math.hypot(st.pos[0] - st.look[0], st.pos[1] - st.look[1], st.pos[2] - st.look[2]), blur: st.blur ?? 0, exposure: st.exposure ?? base.exposure } : base
     room.stage.exporting = true; engine.view({ room, p, cam }); engine.render()
-    const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine)); a.download = 'scene.bin'; a.click()
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine, undefined, undefined, [[o.id, 1]])); a.download = 'scene.bin'; a.click()
   },
   /** One frame of a scroll strip for the path tracer: the scene as a file, plus what the path tracer does not draw (labels, flames) as a see-through picture and how bright the live frame is */
   async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean; alone?: 'a' | 'b' }) {
     const f = api.frame({ ...o, quality: 1 }); engine.rooms.forEach((r) => { r.stage.exporting = true; r.stage.update(r.p) })
     const small = new OffscreenCanvas(64, 64), x = small.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let live = 0; for (let i = 0; i < d.length; i += 4) live += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 / 4096
-    if (o.scene !== false) save(await exportScene(engine, sent, kept), 'scene.bin')
-    return { live, notes: f.notes, texts: f.texts, overlay: api.overlay(o.w, o.h), exposure: engine.shot!.exposure, focus: engine.shot!.focus, blur: engine.shot!.blur }
+    const dust = dustOf(o.strip, o.p), places = placesOf(o.strip, o.p, o.alone); if (dust) places.push(['site', dust]); if (o.scene !== false) save(await exportScene(engine, sent, kept, places, dust), 'scene.bin')
+    return { places, live, notes: f.notes, texts: f.texts, overlay: api.overlay(o.w, o.h), exposure: engine.shot!.exposure, focus: engine.shot!.focus, blur: engine.shot!.blur }
   },
   /** How the moment `p` relates to pairs of other moments of the strip (see motion.ts): one table per pair, in one file. `live` adds a quick picture of the moment. Returns the cameras. */
   motion(o: { strip: string; p: number; pairs: [number, number][]; order: string[]; w: number; h: number; skip: string[]; live?: boolean }) {

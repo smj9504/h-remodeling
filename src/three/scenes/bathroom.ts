@@ -70,8 +70,8 @@ function deck(x0: number, z0: number, x1: number, z1: number, holes: [number, nu
 
 /** Everything that is there from first to last: window, skylight, ceiling, outer sheathing. */
 function shell({ ctx: { mats: m, stage }, W, white, put }: Env) {
-  const back = m.surface('drywall', { color: '#a19888' })
-  sheathing(stage, W.n, m.surface('osb', { cA: '#c39b62', cB: '#ab8550', cC: '#cdaa72' }), [WIN]); for (const k of ['s', 'w', 'e'] as const) sheathing(stage, W[k], back)
+  const back = m.surface('drywall', { color: '#978a75' })
+  sheathing(stage, W.n, m.surface('osb', { cA: '#ad936c', cB: '#978059', cC: '#b89e78' }), [WIN]); for (const k of ['s', 'w', 'e'] as const) sheathing(stage, W[k], back)
   // Ceiling with the skylight shaft climbing to the roof slope
   const [sx0, sz0, sx1, sz1] = SKYLIGHT, y0 = 3.23, y1 = 3.93, old = m.surface('plaster', { color: '#ded9ce', normal: 1.6 })
   const lidMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide })
@@ -159,12 +159,12 @@ const splash = () => [
 /** Demolition: tile smashed, boards broken off, the floor opened where it is rotten. A few hours between two frames; everything rests. */
 function tearOut(env: Env) {
   const { ctx: { mats: m, stage }, W, rest } = env, O: V3 = [0, 0, 0]
-  const paint = m.surface('drywall', { color: '#c6bfb3' }), bare = m.surface('drywall', { color: '#b1a999' }), sage = m.surface('drywall', { color: '#b3bfae' }), green = m.surface('drywall', { color: '#a3b39c' }), bed = m.surface('thinset', { color: '#d8d2c6' }), kraft = m.surface('kraft', { color: '#a58a66' }), glue = m.plain({ color: '#5d4327', rough: 0.55 })
+  const paint = m.surface('drywall', { color: '#c6bfb3' }), bare = m.surface('drywall', { color: '#b1a999' }), sage = m.surface('drywall', { color: '#c1c8bb' }), green = m.surface('drywall', { color: '#aebaa6' }), bed = m.surface('thinset', { color: '#d8d2c6' }), kraft = m.surface('kraft', { color: '#a58a66' }), glue = m.plain({ color: '#5d4327', rough: 0.55 })
   const tile = m.surface('tileOld', { cA: '#e9e3d8', cB: '#ddd5c7', cC: '#a5937f', scale: 2 / 3 }), span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => F(a + i)), hash = (x: number, y: number) => { const q = Math.sin(Math.floor(x / 0.13) * 127.1 + Math.floor(y / 0.13) * 311.7) * 43758.5453; return q - Math.floor(q) }
   // Walls: what hung on them left its outline. The hammer starts at the tub and the old shower valve.
-  demo.torn(stage, W.n, { openings: [WIN], seed: 211, cell: [0.29, 0.33], front: paint, moments: span(SHELL.n, 52), patches: [{ at: [0, 0.5, 1.52, 0.704], m: bed }, { at: [0, 0, 1.5, 0.5], m: bare }, { at: [1.5, 0, 4.2, 0.125], m: bare }], gone: (x, y, r) => F(44.6 + 4 * Math.min(1, Math.hypot(x - 0.7, (y - 0.7) * 0.7) / 3) + 1.7 * r + (y > 2.2 && r > 0.6 ? 1.4 : 0)) })
-  demo.torn(stage, W.w, { seed: 212, cell: [0.28, 0.33], front: paint, moments: span(SHELL.w, 52), patches: [{ at: [0, 0, 0.95, 2.015], m: green }, { at: [2.08, 0.5, 3.6, 0.704], m: bed }, { at: [2.1, 0, 3.6, 0.5], m: bare }, { at: [1.37, 0.39, 1.87, 0.77], m: sage }, { at: [0.95, 0, 2.1, 0.125], m: bare }], gone: (x, y, r) => F(Math.hypot(x - 0.43, y - 1.1) < 0.24 ? 43 : x < 1.05 ? 44.8 + 3 * r + (y > 1.9 ? 1.5 : 0) : 43.7 + 3.4 * Math.min(1, Math.hypot(x - 2.95, (y - 0.7) * 0.75) / 2.1) + 1.9 * r + (y > 2.2 && r > 0.6 ? 1.6 : 0)) })
-  demo.torn(stage, W.s, { seed: 213, cell: [0.3, 0.33], front: paint, moments: span(SHELL.s, 52), patches: [{ at: [0.43, 0, 2.09, 0.79], m: bare }, { at: [0.43, 0.79, 2.09, 0.895], m: sage }, { at: [3.25, 0, 4.2, 2.015], m: green }, { at: [0, 0, 0.43, 0.125], m: bare }, { at: [2.09, 0, 3.25, 0.125], m: bare }], gone: (x, y, r) => F(Math.hypot(x - 1.26, y - 0.45) < 0.26 ? 44 : x > 3.25 ? 45 + 3 * r : x < 2.2 && y > 1 && y < 2.15 ? 46.6 : 45.2 + 2.6 * Math.abs(x - 1.8) / 2.4 + 2 * r + (y > 2.2 && r > 0.6 ? 1.2 : 0)) })
+  demo.torn(stage, W.n, { openings: [WIN], seed: 211, seams: [1.22], cell: [0.29, 0.33], front: paint, moments: span(SHELL.n, 52), patches: [{ at: [0, 0.5, 1.52, 0.704], m: bed }, { at: [0, 0, 1.5, 0.5], m: bare }, { at: [1.5, 0, 4.2, 0.125], m: bare }], gone: (x, y, r) => F(44.6 + 4 * Math.min(1, Math.hypot(x - 0.7, (y - 0.7) * 0.7) / 3) + 1.7 * r + (y > 2.2 && r > 0.6 ? 1.4 : 0)) })
+  demo.torn(stage, W.w, { seed: 212, seams: [1.22], cell: [0.28, 0.33], front: paint, moments: span(SHELL.w, 52), patches: [{ at: [0, 0, 0.95, 2.015], m: green }, { at: [2.08, 0.5, 3.6, 0.704], m: bed }, { at: [2.1, 0, 3.6, 0.5], m: bare }, { at: [1.37, 0.39, 1.87, 0.77], m: sage }, { at: [0.95, 0, 2.1, 0.125], m: bare }], gone: (x, y, r) => F(Math.hypot(x - 0.43, y - 1.1) < 0.24 ? 43 : x < 1.05 ? 44.8 + 3 * r + (y > 1.9 ? 1.5 : 0) : 43.7 + 3.4 * Math.min(1, Math.hypot(x - 2.95, (y - 0.7) * 0.75) / 2.1) + 1.9 * r + (y > 2.2 && r > 0.6 ? 1.6 : 0)) })
+  demo.torn(stage, W.s, { seed: 213, seams: [1.22], cell: [0.3, 0.33], front: paint, moments: span(SHELL.s, 52), patches: [{ at: [0.43, 0, 2.09, 0.79], m: bare }, { at: [0.43, 0.79, 2.09, 0.895], m: sage }, { at: [3.25, 0, 4.2, 2.015], m: green }, { at: [0, 0, 0.43, 0.125], m: bare }, { at: [2.09, 0, 3.25, 0.125], m: bare }], gone: (x, y, r) => F(Math.hypot(x - 1.26, y - 0.45) < 0.26 ? 44 : x > 3.25 ? 45 + 3 * r : x < 2.2 && y > 1 && y < 2.15 ? 46.6 : 45.2 + 2.6 * Math.abs(x - 1.8) / 2.4 + 2 * r + (y > 2.2 && r > 0.6 ? 1.2 : 0)) })
   // Mirror glue: paper pulled off the board, brown mastic left in blobs
   const r = rng(77), blob = (x: number, y: number, s: number): THREE.BufferGeometry => { const g = new THREE.SphereGeometry(1, 20, 12), p = g.attributes.position as THREE.BufferAttribute, k = r() * 6; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), q = 1 + 0.16 * Math.sin(a * 3 + k) + 0.1 * Math.sin(a * 5 - k); p.setXYZ(i, p.getX(i) * s * q, p.getY(i) * s * q * 0.85, Math.max(-0.2, p.getZ(i) * (0.55 + 0.45 * Math.sin(p.getX(i) * 6 + k) * Math.sin(p.getY(i) * 5))) * 0.009) } g.computeVertexNormals(); return at(metricUV(g), x, y, 0.001) }
   const ripped = (x: number, y: number, a: number, b: number) => { const s = new THREE.Shape(Array.from({ length: 34 }, (_, i) => { const t = (i / 34) * 6.283, q = 0.75 + 0.5 * r() * r() + 0.14 * Math.sin(t * 3 + x * 9); return new THREE.Vector2(Math.cos(t) * a * q, Math.sin(t) * b * q) })); return at(metricUV(new THREE.ShapeGeometry(s)), x, y, 0.0008) }
@@ -211,13 +211,13 @@ function structure(env: Env) {
     // Reframed: sound studs stay (cut where the recess goes), the rotten ones are new
     field([...base, ...tall.filter((x) => !bad(x)).flatMap((x) => (hit(x, cut) ? split(x, cut) : [up(x, 0.038, H - 0.076)]))], old, f, 58, DONE, k)
     field(tall.filter(bad).flatMap((x) => (hit(x, cut) ? split(x, cut) : [up(x, 0.038, H - 0.076)])), pine, f, 58, DONE, k + 7); field(opening(cut), pine, f, f === W.w ? 58 : 60, DONE, k + 11)
-    rest(demo.scars(stage, tall, H, { seed: 31 + k, paint: '#c6bfb3', scraps: 0.12 }), O, 0, 44, 57, f.g)
-    tall.filter(bad).forEach((x, i) => { const g = stained(1.25, 0.0394, 0.0904, 40 + k + i); g.rotateZ(Math.PI / 2); rest(stage.mesh(g, m.surface('pineOld', { vertexColors: true })), [x, 0.66, MID], 0, 41, 58, f.g) })
+    rest(demo.scars(stage, tall, H, { seed: 31 + k, paint: '#c6bfb3', scraps: 0.12, joint: f !== W.n }), O, 0, 44, 57, f.g)
+    tall.filter(bad).forEach((x, i) => { const g = stained(H - 0.076, 0.0394, 0.0904, 40 + k + i); g.rotateZ(Math.PI / 2); rest(stage.mesh(g, m.surface('pineOld', { vertexColors: true })), [x, H / 2, MID], 0, 41, 58, f.g) })
   }
   // The plates stand on the subfloor
   rest(stage.mesh(merge([...[Z0 + MID, Z1 - MID].map((zz) => at(box(4.4, 0.0108, 0.089, { bevel: 0 }), 0, -0.0052, zz)), at(box(0.089, 0.0108, 3.6, { bevel: 0 }), X0 + MID, -0.0052, 0)]), old), O, 0, 41, DONE)
   // Behind the tub: tide marks and black mould on the sheathing
-  for (const [f, x, w, h, mat] of [[W.n, 0.62, 1.9, 1.55, m.surface('osb', { cA: '#c39b62', cB: '#ab8550', cC: '#cdaa72', vertexColors: true })], [W.w, 2.95, 1.9, 1.35, m.surface('drywall', { color: '#a19888', vertexColors: true })]] as [Env['W']['n'], number, number, number, LitMaterial][]) { rest(stage.mesh(tide(w, h, x * 10, (u, v) => h * (0.42 - 1.15 * Math.abs(u / (w * 0.5)) ** 2.6) - v, [x, h / 2]), mat), [0, 0, -0.1146], 0, 41, 58, f.g); rest(mould(stage, m, w * 0.66, h * 0.62, 5200, x * 7), [x, 0.05, -0.1128], 0, 41, 58, f.g) }
+  for (const [f, x, w, h, mat] of [[W.n, 0.62, 1.9, 1.55, m.surface('osb', { cA: '#ad936c', cB: '#978059', cC: '#b89e78', vertexColors: true })], [W.w, 2.95, 1.9, 1.35, m.surface('drywall', { color: '#978a75', vertexColors: true })]] as [Env['W']['n'], number, number, number, LitMaterial][]) { rest(stage.mesh(tide(w, h, x * 10, (u, v) => h * (0.42 - 1.15 * Math.abs(u / (w * 0.5)) ** 2.6) - v, [x, h / 2]), mat), [0, 0, -0.1146], 0, 41, 58, f.g); rest(mould(stage, m, w * 0.66, h * 0.62, 5200, x * 7), [x, 0.05, -0.1128], 0, 41, 58, f.g) }
   rest(demo.oldBatts(stage, [{ x: 0.222, y1: 2.5 }, { x: 0.629, y1: 1.5 }, { x: 1.035, y1: 2.45 }, { x: 1.44, y1: 2.2 }, { x: 1.85, y1: 2.5 }, { x: 3.68, y1: 2.45 }], { seed: 12, color: '#f2d2ca' }), O, 0, 41, 52, W.n.g)
 
   // ---- below the floor
@@ -234,9 +234,9 @@ function structure(env: Env) {
   rest(demo.dust(stage, 1.6, 2.2, { seed: 9, color: '#8f867a', h: 0.012, cover: 0.05 }), [-1.5, -0.2652, -0.6], 0, 50, 57)
 
   // ---- old plumbing and wiring
-  const iron = (pts: V3[], r: number) => stage.mesh(merge([pipe(pts, r, r * 1.5, 22), ...pts.slice(1, -1).map((q) => at(new THREE.SphereGeometry(r * 1.22, 20, 14) as THREE.BufferGeometry, ...q))].map((g) => metricUV(g))), m.surface('soil', { color: '#4a4541', scale: 0.35, normal: 0.35, rough: 0.8 }))
-  rest(iron([[-1.795, -0.02, 0.18], [-1.795, -0.16, 0.18], [-1.86, -0.17, 0.36], [-2.2, -0.18, 0.36]], 0.05), O, 0, 41, 57); rest(demo.stack(stage, STACK, -0.068, -0.28, H, { r: 0.044, hubs: [0.1, 1.75] }), O, 0, 41, 57, W.w.g)
-  rest(demo.drain(stage, [[[-1.55, 0.03, -1.3], [-1.55, -0.2, -1.3], [-1.44, -0.2, -1.3], [-1.44, -0.11, -1.3], [-1.44, -0.13, 0.33], [-1.9, -0.16, 0.36]], [[-1.625, 0.0, 1.32], [-1.625, -0.15, 1.32], [-1.62, -0.16, 0.62], [-1.9, -0.17, 0.42]]], { r: 0.024, look: 'steel' }), O, 0, 41, 57)
+  const waste = (pts: V3[], r: number) => stage.mesh(merge([pipe(pts, r, r * 1.5, 22), ...pts.slice(1, -1).map((q) => at(new THREE.SphereGeometry(r * 1.22, 20, 14) as THREE.BufferGeometry, ...q))].map((g) => metricUV(g))), m.plain({ color: '#cfc8b8', rough: 0.42 }))
+  rest(waste([[-1.795, -0.02, 0.18], [-1.795, -0.16, 0.18], [-1.86, -0.17, 0.36], [-2.2, -0.18, 0.36]], 0.05), O, 0, 41, 57); rest(demo.stack(stage, STACK, -0.068, -0.28, H, { r: 0.044, hubs: [0.1, 1.75] }), O, 0, 41, 57, W.w.g)
+  rest(demo.drain(stage, [[[-1.55, 0.03, -1.3], [-1.55, -0.2, -1.3], [-1.44, -0.2, -1.3], [-1.44, -0.11, -1.3], [-1.44, -0.13, 0.33], [-1.9, -0.16, 0.36]], [[-1.625, 0.0, 1.32], [-1.625, -0.15, 1.32], [-1.62, -0.16, 0.62], [-1.9, -0.17, 0.42]]], { r: 0.024, dirty: true }), O, 0, 41, 57)
   const flange = rest(demo.flange(stage), [-1.795, top + 0.001, 0.18], 0.4, 41, 52); flange.castShadow = true
   // Tub taps stood on the platform: two risers out of the floor, capped
   rest(demo.copper(stage, [[[-1.98, -0.1, 1.76], [-1.98, -0.1, -1.53], [-1.98, 0.36, -1.53]], [[-1.915, -0.1, 1.76], [-1.915, -0.1, -1.68], [-1.84, -0.1, -1.68], [-1.84, 0.41, -1.68]]], { joints: [[-1.98, 0.1, -1.53], [-1.84, 0.13, -1.68]], caps: [[-1.98, 0.36, -1.53], [-1.84, 0.41, -1.68]] }), O, 0, 41, 57)
@@ -248,7 +248,7 @@ function structure(env: Env) {
   rest(demo.copper(stage, [[[v[0] + 0.21, -0.2, z], [v[0] + 0.21, v[1], z], [v[0] + 0.12, v[1], z]], [[v[0] - 0.13, -0.2, z], [v[0] - 0.13, v[1], z], [v[0] - 0.02, v[1], z]], [[v[0] + 0.05, v[1] + 0.05, z], [v[0] + 0.05, 1.98, z], [v[0] + 0.05, 1.98, 0.03]]], { joints: [[v[0] + 0.21, 0.62, z], [v[0] - 0.13, 0.5, z], [v[0] + 0.05, 1.5, z]] }), O, 0, 41, 57, W.w.g)
   for (const [i, u] of [0.857, 1.663].entries()) {
     rest(demo.copper(stage, [-0.1, 0.1].map((d): V3[] => [[u + d, -0.2, z], [u + d, 0.52, z], [u + d, 0.52, 0.02]]), { joints: [[u - 0.1, 0.24, z], [u + 0.1, 0.2, z]] }), O, 0, 41, 57, W.s.g)
-    rest(demo.drain(stage, [[[u, 0.45, 0.07], [u, 0.45, z], [1.26, 0.41 - 0.03 * i, z], [1.26, -0.2, z]]], { r: 0.02, look: 'steel' }), O, 0, 41, 57, W.s.g)
+    rest(demo.drain(stage, [[[u, 0.45, 0.07], [u, 0.45, z], [1.26, 0.41 - 0.03 * i, z], [1.26, -0.2, z]]], { r: 0.02, dirty: true }), O, 0, 41, 57, W.s.g)
     for (const [k, d] of [-0.1, 0.1].entries()) rest(demo.stopValve(stage, { hose: 0.26 + 0.07 * ((i + k) % 3), seed: 11 + i * 2 + k }), [u + d, 0.52, 0], 0, 41, 57, W.s.g)
     rest(demo.rag(stage, 0.03, i ? '#8d9aa6' : '#b9a58a'), [u, 0.45, 0.08], 0, 41, 57, W.s.g)
     // Light boxes over the mirrors, fed one from the other
@@ -268,25 +268,26 @@ function murk(seed: number) {
  * thin dark line where it stopped; black bloom where it stayed longest. `wet`: distance to the edge from inside, in metres. Cut off where nothing is stained.
  */
 function tide(w: number, h: number, seed: number, wet: (x: number, y: number) => number, [ox, oy]: [number, number]) {
-  const g = new THREE.PlaneGeometry(w, h, Math.round(w / 0.011), Math.round(h / 0.011)).toNonIndexed(), p = g.attributes.position as THREE.BufferAttribute, n = murk(seed), white = new THREE.Color('#ffffff'), rot = new THREE.Color('#3b3a30'), c = new THREE.Color(), at0: number[] = [], col: number[] = []
+  const g = new THREE.PlaneGeometry(w, h, Math.round(w / 0.011), Math.round(h / 0.011)).toNonIndexed(), p = g.attributes.position as THREE.BufferAttribute, n = murk(seed), white = new THREE.Color('#ffffff'), rot = new THREE.Color('#6f6653'), c = new THREE.Color(), at0: number[] = [], col: number[] = []
   const tone = (x: number, y: number) => {
     const d = wet(x, y) + (n(x * 2.6, y * 2.6) - 0.5) * 0.3 + (n(x * 14, y * 14, 4) - 0.5) * 0.045; let k = 1
-    for (const [i, [inset, deep, line]] of [[0, 0.06, 0.2], [0.05, 0.05, 0.1], [0.13, 0.09, 0.22], [0.2, 0.04, 0.09], [0.31, 0.08, 0.16]].entries()) { const e = d - inset - (n(x * 3 + i * 9, y * 3, i) - 0.5) * 0.12; if (e > 0) k *= 1 - deep * Math.min(1, e / 0.006) - line * Math.exp(-((e / 0.011) ** 2)) - 0.05 * Math.exp(-e / 0.05) }
-    const q = 1 - k; c.setRGB(1 - q * 0.86, 1 - q, 1 - q * 1.18); return c.lerp(rot, 0.62 * smooth(seg(d + (n(x * 9, y * 9, 7) - 0.5) * 0.55, 0.3, 0.85)))
+    for (const [i, [inset, deep, line]] of [[0, 0.07, 0.16], [0.17, 0.06, 0.06]].entries()) { const e = d - inset - (n(x * 3 + i * 9, y * 3, i) - 0.5) * 0.12; if (e > 0) k *= 1 - deep * Math.min(1, e / 0.012) - line * (0.35 + 1.1 * n(x * 6, y * 6, 11)) * Math.exp(-((e / 0.013) ** 2)) - 0.05 * Math.exp(-e / 0.05) }
+    const q = 1 - k; c.setRGB(1 - q * 0.86, 1 - q, 1 - q * 1.18); return c.lerp(rot, 0.5 * smooth(seg(d + (n(x * 9, y * 9, 7) - 0.5) * 0.55, 0.3, 0.85)))
   }
   for (let i = 0; i < p.count; i += 3) { const t = [0, 1, 2].map((k) => tone(p.getX(i + k), p.getY(i + k)).clone()); if (t.every((q) => q.g > 0.985)) continue; t.forEach((q, k) => { at0.push(p.getX(i + k) + ox, p.getY(i + k) + oy, 0); col.push(...(q.g > 0.985 ? white : q).toArray()) }) }
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(at0, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.computeVertexNormals(); return metricUV(o, 'x', [0.2, 0.2])
 }
 /** Colonies of black mould on a wall: thousands of pinhead specks, densest at the bottom in the middle */
 function mould(stage: Env['ctx']['stage'], m: MaterialSet, w: number, h: number, n: number, seed: number) {
-  const r = rng(Math.round(seed)), g = new THREE.CircleGeometry(1, 9), p = g.attributes.position as THREE.BufferAttribute, spots = Array.from({ length: 44 }, () => [(r() - 0.5) * w * 0.95, h * r() ** 1.7 * 0.9, 0.02 + 0.1 * r()]); for (let i = 1; i < p.count; i++) { const k = 0.72 + 0.5 * r(); p.setXY(i, p.getX(i) * k, p.getY(i) * k) }
-  const items: FieldItem[] = Array.from({ length: n }, () => { const [cx, cy, d] = spots[Math.floor(r() * 44)], a = r() * 6.283, q = d * r() ** 0.7 * 1.6, s = 0.0007 + 0.0034 * r() ** 5; return { p: [cx + Math.cos(a) * q, Math.max(0.01, cy + Math.sin(a) * q * 1.3), r() * 0.0009], r: [0, 0, r() * 6.28], s: [s, s * (0.7 + 0.5 * r()), 1], color: ['#33322b', '#45443a', '#2a2925', '#555345'][Math.floor(r() * 4)] } as FieldItem })
+  // grows where it is dampest: dense at the bottom and in the corner, in patches that run into each other
+  const r = rng(Math.round(seed)), f = murk(Math.round(seed) + 2), g = new THREE.CircleGeometry(1, 9), p = g.attributes.position as THREE.BufferAttribute; for (let i = 1; i < p.count; i++) { const k = 0.72 + 0.5 * r(); p.setXY(i, p.getX(i) * k, p.getY(i) * k) }
+  const items: FieldItem[] = []; for (let i = 0; i < n * 14 && items.length < n; i++) { const x = (r() - 0.5) * w, y = h * r(), d = 0.62 * f(x * 5 + 9, y * 5) + 0.38 * f(x * 19, y * 19, 5) - 0.5 - 0.2 * (y / h) - 0.12 * Math.abs((2 * x) / w) ** 3; if (r() > d * 9) continue; const s = (0.0007 + 0.0026 * r() ** 4) * (0.8 + Math.min(1, d * 6)); items.push({ p: [x, Math.max(0.01, y), r() * 0.0009], r: [0, 0, r() * 6.28], s: [s, s * (0.7 + 0.5 * r()), 1], color: ['#5d5a4c', '#6b6757', '#4d4b41', '#787260'][Math.floor(r() * 4)] } as FieldItem) }
   const o = new THREE.Group(); stage.field(metricUV(g), m.plain({ color: '#ffffff', rough: 0.95 }), items, { castShadow: false }, o); return o
 }
 /** Length of old wood with rot and black mould drawn over it as vertex colours: worst at one end (or in the middle), nothing at the other. Lies along x, slightly larger than the piece it covers. */
 function stained(l: number, h: number, d: number, seed: number, middle = false) {
-  const seg0 = (v: number) => Math.max(3, Math.round(v / 0.012)), g = metricUV(new THREE.BoxGeometry(l, h, d, seg0(l), seg0(h), seg0(d)).toNonIndexed()), p = g.attributes.position as THREE.BufferAttribute, c = new Float32Array(p.count * 3), a = new THREE.Color('#ffffff'), wet = new THREE.Color('#8a6f52'), b = new THREE.Color('#1f1c19'), q = new THREE.Color(), n = murk(seed)
-  for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), x = X / l + 0.5, k = middle ? 1 - Math.abs(x - 0.45) * 2 : 1 - x, e = k * 1.25 + (n(X * 5, Y * 9, Z * 9) - 0.5) * 1.1 + (n(X * 34, Y * 48, Z * 48 + 3) - 0.5) * 0.55; q.copy(a).lerp(wet, smooth(seg(e, 0.35, 0.75))).lerp(b, 0.9 * smooth(seg(e, 0.62, 1.05))); q.toArray(c, i * 3) }
+  const seg0 = (v: number) => Math.max(3, Math.round(v / 0.012)), g = metricUV(new THREE.BoxGeometry(l, h, d, seg0(l), seg0(h), seg0(d)).toNonIndexed()), p = g.attributes.position as THREE.BufferAttribute, c = new Float32Array(p.count * 3), a = new THREE.Color('#ffffff'), wet = new THREE.Color('#a98e6f'), b = new THREE.Color('#5a4736'), q = new THREE.Color(), n = murk(seed), reach = middle ? 0.75 : 0.2 + 0.75 * rng(seed * 7)()
+  for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), x = X / l + 0.5, k = middle ? 1 - Math.abs(x - 0.45) * 2 : 1 - (X + l / 2) / reach, e = k * 1.25 + (n(X * 5, Y * 9, Z * 9) - 0.5) * 1.1 + (n(X * 34, Y * 48, Z * 48 + 3) - 0.5) * 0.55; q.copy(a).lerp(wet, smooth(seg(e, 0.35, 0.75))).lerp(b, 0.85 * smooth(seg(e, 0.62, 1.05))); q.toArray(c, i * 3) }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g
 }
 
@@ -297,8 +298,8 @@ function mess(env: Env) {
   heap([-0.72, 0.004, -0.45], 43, 44, { r: [0.42, 0.24], h: 0.08, n: 170, seed: 3, crumbs: 420, dust: false, mix: { mosaic: 1 } }, 0.7)
   heap([-0.75, 0.004, -0.42], 44, 46, { r: [0.6, 0.38], h: 0.17, n: 460, seed: 4, crumbs: 760, dust: false, mix: { mosaic: 1 } }, 0.7)
   heap([-1.5, -0.0104, -1.2], 45, 46, { r: [0.34, 0.24], h: 0.08, n: 44, seed: 21, crumbs: 260, dust: false, mix: { drywall: 1 } }, 0.75)
-  heap([-0.95, 0.004, -0.55], 46, 48, { r: [0.85, 0.6], h: 0.36, n: 560, seed: 5, crumbs: 900, dust: false, mix: { mosaic: 5, drywall: 6, stud: 0.7, fluff: 0.2 } }, 0.6)
-  heap([-0.85, 0, -0.5], 48, 50, { r: [0.95, 0.7], h: 0.42, n: 700, seed: 6, crumbs: 1000, dust: false, mix: { mosaic: 5, drywall: 7, stud: 0.5, fluff: 0.3 } }, 0.5)
+  heap([-0.95, 0.004, -0.55], 46, 48, { r: [0.95, 0.66], h: 0.21, n: 620, seed: 5, crumbs: 700, dust: false, mix: { mosaic: 2.5, tile: 3, drywall: 9, trim: 0.5, fluff: 0.12 } }, 0.6)
+  heap([-0.85, 0, -0.5], 48, 50, { r: [1.05, 0.76], h: 0.24, n: 780, seed: 6, crumbs: 800, dust: false, mix: { mosaic: 2.5, tile: 3, drywall: 10, trim: 0.5, fluff: 0.12 } }, 0.5)
   // panels of the shower surround; carried out before the ladder comes in
   heap([-1.55, 0.004, 1.2], 43, 45, { r: [0.42, 0.4], h: 0.16, n: 130, seed: 7, crumbs: 160, paint: '#efdcb4', mix: { drywall: 1 } }, 0.3)
   heap([-1.0, 0.004, 1.35], 45, 47, { r: [0.4, 0.34], h: 0.2, n: 170, seed: 17, crumbs: 160, paint: '#efdcb4', mix: { drywall: 1 } }, 0.3)
@@ -314,11 +315,15 @@ function mess(env: Env) {
   heap([0.15, -0.008, 0.85], 53, 55, { r: [0.46, 0.33], h: 0.2, n: 330, seed: 12, crumbs: 520, dust: false, mix: { mosaic: 7, stud: 0.6 } }, 0.3)
   heap([-0.35, -0.0102, 0.62], 55, 56, { r: [0.22, 0.16], h: 0.05, n: 60, seed: 13, crumbs: 420, dust: false, mix: { mosaic: 1 } })
   for (const [x, z, w, d, a, b, y, sd, cover] of [[-0.7, -0.3, 1.9, 1.3, 43, 47, 0.0057, 1, 0.03], [-0.35, 0.3, 2.0, 1.7, 47, 50, -0.003, 2, 0.08], [-1.5, -1.2, 1.15, 1.15, 46, 50, -0.0104, 5, 0.12], [-1.65, 1.35, 0.85, 0.85, 44, 50, -0.0104, 6, 0.1], [0.78, 0.62, 2.8, 2.3, 51, 55, -0.0104, 3, 0], [0.8, 0.66, 2.8, 2.3, 55, 57, -0.0104, 4, -0.03]]) rest(demo.dust(stage, w, d, { seed: sd, cover, h: 0.003, color: '#cfc9bc' }), [x, y, z], 0, a, b)
+  // and all over the floor: broken board and tile of every size, gravel and grain
+  const floorOf = (a: number, b: number, n: number, crumbs: number, seed: number, mix: demo.HeapOptions['mix'], y: number) => heap([0, y, 0], a, b, { r: [2.1, 1.8], over: [X0 + 0.04, Z0 + 0.04, X1 - 0.1, Z1 - 0.04], h: 0.04, n, crumbs, seed, dust: false, mix })
+  floorOf(44, 46, 160, 700, 91, { mosaic: 2, tile: 5, drywall: 3 }, 0.004); floorOf(46, 48, 420, 1500, 92, { mosaic: 1.6, tile: 4, drywall: 8, trim: 0.2 }, 0.004); floorOf(48, 50, 560, 1900, 93, { mosaic: 1.8, tile: 5, drywall: 9, trim: 0.2, fluff: 0.1 }, -0.001); floorOf(50, 53, 240, 1400, 94, { mosaic: 3, tile: 6, drywall: 3 }, -0.0085)
+  rest(demo.looseBatt(stage, 4, 1.0), [0.95, 0.002, -0.85], 0.5, 48, 51)
   // tools, where they were put down
   rest(demo.sledge(stage), [0.12, 0.02, -1.6], [-0.18, 0.3, 0], 43, 45); rest(demo.sledge(stage), [0.42, 0.02, -1.6], [-0.18, 0.2, 0], 47, 52); rest(demo.pryBar(stage), [-0.66, 0.02, 0.36], [Math.PI / 2, 0, 0.5], 41, 46); rest(demo.pryBar(stage), [-0.42, -0.002, 0.9], [Math.PI / 2, 0, -0.5], 49, 55)
   rest(demo.shovel(stage), [-0.35, 0.03, -0.62], [-0.515, 0, -0.152], 47, 48); rest(demo.shovel(stage), [-0.3, 0, 1.68], [0.13, Math.PI, 0.05], 48, 56)
   rest(job.toolBag(stage), [-0.15, 0.006, -0.75], 0.6, 39, 43); rest(demo.recipSaw(stage), [-0.62, -0.006, 0.12], [0, 2.7, 0], 50, 57)
-  rest(job.bucket(stage, '#d8622a'), [-0.4, 0.004, -0.05], 0.5, 39, 43); const pail = new THREE.Group(), load = demo.heap(stage, { r: [0.055, 0.055], h: 0.09, n: 80, seed: 14, crumbs: 0, dust: false, glaze, paint, mix: { mosaic: 1 } }); load.position.y = 0.3; pail.add(job.bucket(stage, '#d8622a', { mud: '#b9b3a6' }), load); rest(pail, [-0.2, 0.004, 0.45], 0.5, 44, 50)
+  rest(job.bucket(stage, '#cf5d27'), [-0.4, 0.004, -0.05], 0.5, 39, 43); const pail = new THREE.Group(), load = demo.heap(stage, { r: [0.06, 0.06], h: 0.07, n: 90, seed: 14, crumbs: 0, dust: false, glaze, paint, tilt: 1.6, mix: { tile: 6, mosaic: 0.6 } }); load.position.y = 0.3; pail.add(job.bucket(stage, '#cf5d27', { mud: '#b9b3a6' }), load); rest(pail, [-0.2, 0.004, 0.45], 0.5, 44, 50)
   const bin = demo.wasteCan(stage, '#5d6466', false); bin.add(demo.canLoad(stage, { paint })); rest(bin, [-0.12, 0.004, -1.36], 0.6, 47, 50); rest(job.ladder(stage), [-1.05, 0.004, 1.02], 2.2, 47, 49)
   for (const [i, x, z, a] of [[1, -0.95, 1.1, 50], [2, -0.45, 1.42, 51], [3, -1.0, 1.55, 53], [4, 0.1, 1.3, 54]]) rest(demo.bag(stage, i, 0.86 + 0.05 * (i % 3)), [x, -0.006, z], i * 1.9, a, 56)
 }
@@ -472,12 +477,12 @@ function gear(env: Env) {
   const boxes = (n: number, open: boolean) => { const p = new bath.Parts(stage); for (let i = 0; i < n; i++) p.put(card, box(1.23, 0.048, 0.63, { bevel: 0.002, uv: [i * 0.4, i * 0.3] }), 0.008 * (i % 2), 0.026 + i * 0.05, 0.006 * (i % 3)); if (open) p.put(stone, box(1.2, 0.009, 0.6, { bevel: 0.0007 }), 0.01, 0.026 + n * 0.05 - 0.02, 0.004); return p.group() }
   for (const [n, a, b] of [[7, 77, 81], [5, 81, 84], [3, 84, 87], [2, 87, 89]]) rest(boxes(n, a > 78), [0.12, 0.004, -1.3], 0.03, a, b); for (const [n, a, b] of [[6, 77, 88], [4, 88, 91], [2, 91, 93]]) rest(boxes(n, a > 87), [1.2, 0.004, 1.25], -0.05, a, b)
   rest(job.floorPaper(stage, 2.4, 2.6), [0.85, 0, -0.2], 0, 76, 89)
-  const mix = (x: number, zz: number, a: number, b: number) => { rest(job.bucket(stage, '#d8622a', { mud: '#c9c5bb' }), [x, 0.003, zz], 0.4, a, b) }; mix(-1.32, 0.14, 79, 86); mix(-0.55, -1.12, 86, 92)
+  const mix = (x: number, zz: number, a: number, b: number) => { rest(job.bucket(stage, '#cf5d27', { mud: '#c9c5bb' }), [x, 0.003, zz], 0.4, a, b) }; mix(-1.32, 0.14, 79, 86); mix(-0.55, -1.12, 86, 92)
   rest(trowel(stage, m), [-1.42, S.benchH + 0.002, -1.6], 0.35, 79, 86); rest(trowel(stage, m), [-0.3, 0.003, -0.85], 2.1, 86, 91); rest(job.bucket(stage, '#e8e6df'), [-0.35, 0.003, -0.5], 0.2, 79, 86)
   rest(fit.wetSaw(stage, stone), [0.4, 0.003, 1.3], 0.2, 79, 90)
   const y = 1.0, f = FACE + 0.0015; rest(fit.laser(stage, [y, y + 0.0018].flatMap((h): [V3, V3][] => [[[X0 + f, h, S.z - 0.01], [X0 + f, h, Z0 + 0.01]], [[X0 + 0.01, h, Z0 + f], [X1 - 0.6, h, Z0 + f]]])), [0, 0, 0], 0, 79, 87); rest(fit.tripod(stage, y - 0.055), [-1.2, 0.002, -0.3], 0.3, 79, 87)
   // grout: washed twice with a wrung sponge
-  rest(job.bucket(stage, '#d8622a', { mud: '#b9ad9c' }), [-0.45, FACE, 0.45], 0.4, 95, 98); rest(job.bucket(stage, '#e8e6df', { mud: '#a9a398' }), [-0.1, FACE, 0.7], 0.2, 95, 98); rest(stage.mesh(softBox(0.16, 0.05, 0.11, 0.018, 4), m.plain({ color: '#d9b65a', rough: 1 })), [-0.28, FACE + 0.025, 0.3], 0.6, 95, 98)
+  rest(job.bucket(stage, '#cf5d27', { mud: '#b9ad9c' }), [-0.45, FACE, 0.45], 0.4, 95, 98); rest(job.bucket(stage, '#e8e6df', { mud: '#a9a398' }), [-0.1, FACE, 0.7], 0.2, 95, 98); rest(stage.mesh(softBox(0.16, 0.05, 0.11, 0.018, 4), m.plain({ color: '#d9b65a', rough: 1 })), [-0.28, FACE + 0.025, 0.3], 0.6, 95, 98)
   // trim-out on paper; cartons leave as they are emptied
   rest(job.floorPaper(stage, 2.7, 3.2), [0.62, FACE + 0.0005, -0.02], 0, 98, 106)
   rest(fit.carton(stage, 1.86, 0.88, 0.56), [0.98, FACE + 0.004, 1.2], 0.05, 98, 100); rest(fit.carton(stage, 0.5, 0.42, 0.72), [-0.35, FACE + 0.004, 0.75], 0.3, 101, 104); rest(fit.carton(stage, 0.5, 0.42, 0.72, { open: true }), [-0.2, FACE + 0.004, 0.6], 0.5, 104, 106); rest(fit.carton(stage, 0.36, 0.2, 0.3, { open: true }), [-0.5, FACE + 0.004, -0.1], 0.9, 103, 106)

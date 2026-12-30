@@ -89,26 +89,40 @@ function smoothNormals(g: G, key: string[]) {
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
 }
 
-/** Seat or back cushion: crowned faces, soft edges, faint sitting wrinkles. Thickness is `h`. */
-export function cushion(w: number, h: number, d: number, seed = 1, puff = 0.03): G {
-  return soft(w, h, d, {
-    r: Math.min(0.05, h * 0.42), seg: 3, mid: [9, 1, 9], shape: (p, u) => {
-      const c = (1 - u.x ** 4) * (1 - u.z ** 4), e = Math.max(Math.abs(u.x), Math.abs(u.z))
-      p.y += Math.sign(u.y) * Math.min(1, Math.abs(u.y) * 1.4) * (puff * c + 0.0035 * Math.sin(p.x * 19 + seed * 3 + p.z * 7) * Math.sin(p.z * 23 + seed) * (0.4 + e))
-      p.x *= 1 + 0.012 * (1 - u.z * u.z) * (1 - u.y * u.y); p.z *= 1 + 0.012 * (1 - u.x * u.x) * (1 - u.y * u.y)
-    },
+/** Sewn welts round the top and the bottom edge of a box cushion */
+function welts(w: number, h: number, d: number, r: number, shape: (p: THREE.Vector3, u: THREE.Vector3) => void, e = 0.0032): G[] {
+  const c = Math.min(r * 1.4, 0.055), k = r * 0.3, P = new THREE.Vector3(), U = new THREE.Vector3()
+  return [1, -1].map((s) => {
+    const q: V3[] = [], X = w / 2 - k * 0.55, Z = d / 2 - k * 0.55
+    const corner = (sx: number, sz: number, a0: number) => { for (let i = 0; i <= 4; i++) { const a = a0 + (i / 4) * (Math.PI / 2); q.push([sx * (X - c) + Math.cos(a) * c, 0, sz * (Z - c) + Math.sin(a) * c]) } }
+    const side = (ax: number, az: number, bx: number, bz: number) => { const n = Math.max(3, Math.round(Math.hypot(bx - ax, bz - az) / 0.07)); for (let i = 1; i < n; i++) q.push([ax + ((bx - ax) * i) / n, 0, az + ((bz - az) * i) / n]) }
+    corner(1, 1, 0); side(X - c, Z, -X + c, Z); corner(-1, 1, Math.PI / 2); side(-X, Z - c, -X, -Z + c); corner(-1, -1, Math.PI); side(-X + c, -Z, X - c, -Z); corner(1, -1, Math.PI * 1.5); side(X, -Z + c, X, Z - c)
+    return tube(q.map(([x, , z]) => { P.set(x, s * (h / 2 - k), z); U.set(P.x / (w / 2), P.y / (h / 2), P.z / (d / 2)); shape(P, U); return [P.x, P.y, P.z] as V3 }), e, { closed: true, seg: q.length * 2, radial: 6 })
   })
+}
+
+/** Seat or back cushion: crowned faces, soft edges with sewn welts, a hollow where people sit and creases running from it. Thickness is `h`. */
+export function cushion(w: number, h: number, d: number, seed = 1, puff = 0.03): G {
+  const r = Math.min(0.05, h * 0.42), sx = 0.18 * Math.sin(seed * 5.3), sz = 0.16 * Math.sin(seed * 3.1 + 1)
+  const shape = (p: THREE.Vector3, u: THREE.Vector3) => {
+    const c = (1 - u.x ** 4) * (1 - u.z ** 4), e = Math.max(Math.abs(u.x), Math.abs(u.z)), a = Math.atan2(u.z - sz, u.x - sx), q = Math.hypot(u.x - sx, u.z - sz), top = u.y > 0 ? 1 : 0.3
+    const sit = 0.011 * Math.exp(-q * q * 3.2), crease = 0.0032 * Math.sin(a * 7 + seed * 2.7 + 1.6 * Math.sin(q * 5 + seed)) * clamp01(q * 1.6) * (1 - 0.4 * e), roll = 0.0028 * Math.sin(p.x * 19 + seed * 3 + p.z * 7) * Math.sin(p.z * 23 + seed) * (0.4 + e)
+    p.y += Math.sign(u.y) * Math.min(1, Math.abs(u.y) * 1.4) * (puff * c + (crease - sit) * top + roll)
+    // Fabric between the welts bellies out, and never runs dead straight
+    const belly = 1 - Math.min(1, u.y * u.y); p.x *= 1 + (0.014 * (1 - u.z * u.z) + 0.004 * Math.sin(p.z * 31 + seed * 4)) * belly; p.z *= 1 + (0.014 * (1 - u.x * u.x) + 0.004 * Math.sin(p.x * 27 + seed * 6)) * belly
+  }
+  return merge([soft(w, h, d, { r, seg: 3, mid: [20, 2, 20], shape }), ...welts(w, h, d, r, shape)])
 }
 
 /** Throw pillow standing in the XY plane: pinched corners, full belly. Origin at the centre. */
 export function pillow(w = 0.5, h = 0.5, t = 0.17, seed = 1): G {
-  const N = 14, P: number[] = [], U: number[] = [], I: number[] = [], K: string[] = []
+  const N = 26, P: number[] = [], U: number[] = [], I: number[] = [], K: string[] = []
   for (const s of [1, -1]) {
     const b = P.length / 3
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       const u = Math.sin(((i / N) * 2 - 1) * 1.45) / Math.sin(1.45), v = Math.sin(((j / N) * 2 - 1) * 1.45) / Math.sin(1.45)
-      const belly = Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.42), fold = 0.006 * Math.sin(Math.atan2(v, u) * 9 + seed * 2) * Math.pow(u * u + v * v, 1.5) * (belly > 0 ? 1 : 0)
-      P.push((w / 2) * u * (1 - 0.075 * (1 - v * v) * u * u), (h / 2) * v * (1 - 0.075 * (1 - u * u) * v * v), s * ((t / 2) * belly + fold)); U.push((u * w) / 2, (v * h) / 2); K.push(`${s}${i},${j}`)
+      const belly = Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.42), ang = Math.atan2(v, u), rad = u * u + v * v, dent = v > 0 ? 0.03 * Math.exp(-((u / 0.42) ** 2) - ((v - 0.95) / 0.55) ** 2) : 0, fold = (0.006 * Math.sin(ang * 9 + seed * 2 + 1.2 * Math.sin(rad * 4 + seed)) * Math.pow(rad, 1.5) + 0.004 * Math.sin(u * 9 + v * 5 + seed * 3) * Math.sin(v * 8 - u * 3 + seed)) * (belly > 0 ? 1 : 0) - dent * belly
+      P.push((w / 2) * u * (1 - 0.075 * (1 - v * v) * u * u), (h / 2) * v * (1 - 0.075 * (1 - u * u) * v * v) - (v > 0 ? dent * 0.9 * v : 0), s * ((t / 2) * belly + fold)); U.push((u * w) / 2, (v * h) / 2); K.push(`${s}${i},${j}`)
     }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = b + j * (N + 1) + i, c = a + N + 1; I.push(...(s > 0 ? [a, a + 1, c + 1, a, c + 1, c] : [a, c + 1, a + 1, a, c, c + 1])) }
   }

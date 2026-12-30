@@ -36,6 +36,8 @@ Nothing on the site is a photo of a real job. Every picture is made from the 3D 
 
 Set `BPY_PYTHON` to a Python that has the `bpy` package and `PHOTO_PYTHON` to one with numpy, scipy, opencv and Pillow. The scanned materials and the sky are fetched with `node tools/assets.mjs`; how they are used is in `tools/look.json`.
 
+How a picture is developed: light and surfaces come out of the path tracer separately (`--layers`), noise is taken out of the light only (`tools/clean.py`), then `tools/film.py` sets exposure and tone. `rooms` in `tools/look.json` holds the settings of each room; `site` is mixed in while a room is torn apart, by the amount of dust on the job (`DUST` in `tools/studio.ts`). The stone slabs in `tools/stone` were drawn for this site.
+
 `tools/photo.py` can redraw a still with a free image model (FLUX.2 klein 4B, Apache 2.0). It is not used for scroll frames: details change from one frame to the next.
 
 After rendering or replacing a picture run `npm run manifest`.

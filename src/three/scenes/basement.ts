@@ -418,8 +418,8 @@ function build(k: Kit) {
     const roll = stage.mesh(cyl(0.085 - i * 0.004, 0.085 - i * 0.004, sw - 0.02, 28, 'x'), film); stage.group.add(roll); roll.position.set(3.2 - (i % 2) * 0.6, 0.085, z + sw * 0.5 + 0.12); roll.scale.setY(1); stage.show(roll, pic(a), pic(i < strips - 1 ? a + 1.12 : a))
   }
   const planks: FieldItem[] = [], pw = 0.181, rows = Math.ceil((R[5] - R[2]) / pw), PL = 1.52, r = rng(31), tone = k.style === 'bar' ? ['#ffffff', '#e4d8cb', '#cfc0b0', '#f2e9df'] : ['#ffffff', '#f1e7da', '#e4d6c4', '#f8f1e8', '#ead9c2']
-  for (let j = 0; j < rows; j++) { let x = R[0] - r() * PL * 0.8 - 0.1; const z = R[2] + (j + 0.5) * pw; while (x < R[3]) { const a = Math.max(x, R[0]), b = Math.min(x + PL, R[3]), c = (a + b) / 2, t = pic(first + 2 + ((j + 2.6 * seg(c, R[0], R[3])) / (rows + 2.6)) * (last - first - 2)); if (b - a > 0.03) planks.push({ p: [c, FF - 0.004, z], s: [(b - a - 0.0012) / PL, 1, 1], in: [t, t], color: tone[Math.floor(r() * tone.length)], uv: [r() * 2.4, r() * 0.6] }); x += PL } }
-  const wood = k.style === 'bar' ? m.surface('walnut', { rough: 0.85, color: '#d9cbbd' }) : m.surface('oakNatural', { rough: 0.92, color: '#eae3da' })
+  for (let j = 0; j < rows; j++) { let x = R[0] - r() * PL * 0.8 - 0.1; const z = R[2] + (j + 0.5) * pw; while (x < R[3]) { const a = Math.max(x, R[0]), b = Math.min(x + PL, R[3]), c = (a + b) / 2, t = pic(first + 2 + ((j + 2.6 * seg(c, R[0], R[3])) / (rows + 2.6)) * (last - first - 2)); if (b - a > 0.03) planks.push({ p: [c, FF - 0.004, z], s: [(b - a - 0.0012) / PL, 1, 1], in: [t, t], color: tone[Math.floor(r() * tone.length)], uv: [r() * 2.4, 0.1 + 0.2 * Math.floor(r() * 10)] }); x += PL } }
+  const wood = k.style === 'bar' ? m.surface('walnut', { rough: 0.85, color: '#d9cbbd' }) : m.surface('lvpOak', { rough: 0.92, color: '#eae3da' })
   stage.field(box(PL, 0.008, pw - 0.0012, { bevel: 0.0014 }), wood, planks, { castShadow: false })
   layFloor(k, first, last, pw)
 
@@ -532,7 +532,7 @@ function layFloor({ m, stage }: Kit, first: number, last: number, pw: number) {
   for (let i = first + 2; i < last - 1; i++) {
     const z = front(i + 0.5); show(stage.mesh(box(0.3, 0.04, 0.1, { bevel: 0.004 }), m.surface('pineOld')), [-0.4 + (i % 3) * 0.7, 0.024, z + 0.32], [0, 0.4 * (i % 3) - 0.3, 0], i, i + 1)
     const ham = new THREE.Group(); ham.add(stage.mesh(at(cyl(0.013, 0.016, 0.32, 14, 'x'), 0.16, 0.033, 0), m.surface('pine', { color: '#d9b98a' })), stage.mesh(at(cyl(0.033, 0.033, 0.1, 24, 'z', 0.004), 0, 0.034, 0), m.plain({ color: '#1f2022', rough: 0.75 }))); show(ham, [0.1 + (i % 2) * 0.6, 0.004, z + 0.46], [0, 0.9 * (i % 2) + 0.3, 0], i, i + 1)
-    const open = stage.mesh(merge(Array.from({ length: 5 - (i % 3) }, (_, q) => at(box(1.52, 0.008, 0.179, { bevel: 0.001 }), 0.02 * q, 0.008 + q * 0.0085, 0.006 * (q % 2), 0, 0.02 * (q - 2)))), m.surface('oakNatural', { rough: 0.92, color: '#eae3da' })); let sx = -1.7 + 0.5 * (i % 2); if (POSTS.some((x) => Math.abs(x - sx) < 1.05 && Math.abs(z + 0.75 - BEAM) < 0.45)) sx = -2.55; show(open, [sx, 0, z + 0.75], [0, 0.12, 0], i, i + 1)
+    const open = stage.mesh(merge(Array.from({ length: 5 - (i % 3) }, (_, q) => at(box(1.52, 0.008, 0.179, { bevel: 0.001 }), 0.02 * q, 0.008 + q * 0.0085, 0.006 * (q % 2), 0, 0.02 * (q - 2)))), m.surface('lvpOak', { rough: 0.92, color: '#eae3da' })); let sx = -1.7 + 0.5 * (i % 2); if (POSTS.some((x) => Math.abs(x - sx) < 1.05 && Math.abs(z + 0.75 - BEAM) < 0.45)) sx = -2.55; show(open, [sx, 0, z + 0.75], [0, 0.12, 0], i, i + 1)
   }
   show(job.toolBag(stage), [2.1, 0, 1.3], [0, 0.7, 0], first, 96); show(stage.mesh(merge([at(box(0.62, 0.003, 0.04, { bevel: 0 }), 0, 0.006, 0), at(box(0.04, 0.045, 0.04), -0.3, 0.026, 0), at(box(0.003, 0.02, 0.04, { bevel: 0 }), 0.31, -0.002, 0)]), m.surface('brushed', { color: '#8f9294' })), [0.9, 0.006, 0.9], [0, 0.8, 0], first + 2, 95)
 }

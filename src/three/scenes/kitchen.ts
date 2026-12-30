@@ -135,7 +135,7 @@ class Kit {
 
 function envelope(k: Kit) {
   const { stage, m, n, w, s, trim } = k, all: Room6 = [R[0], 0, R[2], R[3], H, DIN[5]]
-  const old = m.surface('drywall', { color: '#d5c8a4' }), oldCeil = m.surface('drywall', { color: '#d9d3c1' }), osb = m.surface('osb'), ceil = m.surface('drywall', { color: '#f4f2ec' })
+  const old = m.surface('drywall', { color: '#d6ccb4' }), oldCeil = m.surface('drywall', { color: '#d9d3c1' }), osb = m.surface('osb'), ceil = m.surface('drywall', { color: '#f4f2ec' })
   // the old plywood: whole, cut open at the sink, then scraped clean and lower by the thickness of the boards that go on it
   const ply = m.surface('subfloorOld'), wide = all[3] - all[0] + 0.4, deep = all[5] - all[2] + 0.4
   stage.show(stage.add(floorSkin(stage, all, ply, -0.003)), -9, UNDER.open)
@@ -147,7 +147,7 @@ function envelope(k: Kit) {
   const over = new THREE.Group(); over.position.set(R[0], H, R[2]); over.rotation.x = Math.PI / 2; stage.group.add(over); fit.rollOn(stage, { g: over, w: R[3] - R[0], h: 4.9 }, ceil, { in: [0.58, 0.594] })
 
   // North and west walls: old paint, then framing, new drywall and paint
-  for (const [f, ops, back] of [[n, [WIN, DOOR], osb], [w, [], m.surface('drywall', { color: '#a7a196' })]] as [typeof n, Opening[], LitMaterial][]) {
+  for (const [f, ops, back] of [[n, [WIN, DOOR], osb], [w, [], m.surface('drywall', { color: '#a28f76' })]] as [typeof n, Opening[], LitMaterial][]) {
     sheathing(stage, f, back, ops)
     k.gone(skin(stage, panel(f.w, f.h, ops, 0.001), old), T0, f.g)
     stage.show(studs(stage, f, { openings: ops, material: m.surface('pineOld') }), T0, 0.64)
@@ -161,7 +161,7 @@ function envelope(k: Kit) {
   for (let j = 0; j < rows; j++) for (let x = R[0] - r() * 1.4, i = 0; x < R[3]; i++) {
     const L = 1.3 + r() * 0.9, a = Math.max(x, R[0]), b = Math.min(x + L, R[3]); x += L; if (b - a < 0.05) continue
     const u = Math.min(1, (j + i * 0.6) / rows), t = UNDER.boards[0] + (UNDER.boards[1] - UNDER.boards[0]) * u * (2 - u)
-    items.push({ p: [(a + b) / 2, -0.0095, R[2] + (j + 0.5) * bw], s: [(b - a - 0.0012) / 2, 1, 1], uv: [r() * 2.4, 0.1 + 0.2 * Math.floor(r() * 5)], in: [t, t + 0.012], color: ['#ffffff', '#f3e9da', '#eadcc6', '#fbf5ec', '#efe2cf'][Math.floor(r() * 5)] })
+    items.push({ p: [(a + b) / 2, -0.0095, R[2] + (j + 0.5) * bw], s: [(b - a - 0.0012) / 2, 1, 1], uv: [r() * 2.4, 0.1 + 0.2 * Math.floor(r() * 10)], in: [t, t + 0.012], color: ['#ffffff', '#f3e9da', '#eadcc6', '#fbf5ec', '#efe2cf'][Math.floor(r() * 5)] })
   }
   stage.field(box(2, 0.019, bw - 0.001, { bevel: 0.0011, grain: 'x' }), m.surface('oakPlank', { rough: 0.82 }), items, { from: [0, 0.35, 0.5] })
 
@@ -177,7 +177,7 @@ function envelope(k: Kit) {
   const eastBase = (z0: number, z1: number) => crownRun([[3.1, z0], [3.1, z1]], 0, PROFILES.base.slice(1))
   stage.group.add(k.mesh(merge([eastBase(DIN[2], DIN[5]), crownRun([[3.1, DIN[2]], [3.1, DIN[5]]], H)]), trim))
   k.put(k.mesh(eastBase(R[2], R[5]), trim), { in: [0.74, 0.752], from: [-0.3, 0.2, 0] })
-  const c0 = new THREE.Color('#d5c8a4'), c1 = new THREE.Color(k.look.wall); stage.tween((p) => repaint.forEach((q) => q.color.copy(p < 0.602 ? c0 : c1)))
+  const c0 = new THREE.Color('#d6ccb4'), c1 = new THREE.Color(k.look.wall); stage.tween((p) => repaint.forEach((q) => q.color.copy(p < 0.602 ? c0 : c1)))
   s.g.add(k.mesh(jamb(ARCH_S, 0.12), trim)); d.s.g.add(k.mesh(jamb(DWIN), trim), windowUnit(stage, DWIN, { cols: 4 }))
 
   // Trim on the two rebuilt walls
@@ -246,7 +246,7 @@ function before(k: Kit) {
   roll(app.oldSink(stage), n, [SINK, 0.914, 0.32], [[0.331, [SINK + 1.75, 0.2, 1.5], [0, 0.8, 0]]], 0.352); roll(app.oldDishwasher(stage), n, [3.06, 0, 0], [[0.322, [2.98, 0, 0.62], [0, -0.2, 0]]], 0.331)
 
   // soffit: drywall pieces over 2x4 blocking. It comes apart in `tearOut`.
-  const oldPaint = m.surface('drywall', { color: '#d5c8a4' }), border = m.surface('wallBorder'), sy = 2.13, sh = H - sy, sd = 0.37, pine = m.surface('pineOld')
+  const oldPaint = m.surface('drywall', { color: '#d6ccb4' }), border = m.surface('wallBorder'), sy = 2.13, sh = H - sy, sd = 0.37, pine = m.surface('pineOld')
   const pieces: { f: typeof n; x: number; w: number }[] = []
   for (const [f, a, b] of [[n, 0, 3.94], [w, 1.45, 5.2 - sd]] as [typeof n, number, number][]) { const c = Math.round((b - a) / 1.0); for (let i = 0; i < c; i++) pieces.push({ f, x: a + ((b - a) * i) / c, w: (b - a) / c }) }
   pieces.forEach(({ f, x, w: pw }, i) => {
@@ -325,18 +325,22 @@ const MID = -0.057, STACK = 3.62, PVC = 3.6
 
 /** Drywall, soffit and vinyl coming off in pieces, and the mess they make on the floor. */
 function tearOut(k: Kit) {
-  const { stage, m, n, w } = k, paint = m.surface('drywall', { color: '#d5c8a4' }), bare = m.surface('drywall', { color: '#b3ab9b' }), sage = m.surface('drywall', { color: '#bfc4a2' }), glue = m.surface('drywall', { color: '#9c8867' }), grime = m.surface('drywall', { color: '#9b907a' }), sy = 2.13
+  const { stage, m, n, w } = k, paint = m.surface('drywall', { color: '#d6ccb4' }), bare = m.surface('drywall', { color: '#cbc5b7' }), sage = m.surface('drywall', { color: '#d3d5c2' }), glue = m.surface('drywall', { color: '#a88f6b' }), grime = m.surface('drywall', { color: '#c6baa0' }), line = m.surface('drywall', { color: '#8c7b60' }), screw = m.plain({ color: '#3b352d', rough: 0.9 }), sy = 2.13
+  // caulk and grease along the edge of what hung there, and the screw holes, two at every stud
+  const edge = (q: Opening): Opening[] => { const o: Opening[] = [], cut = (a: number, b: number, f: (u: number, v: number, t: number) => Opening) => { for (let u = a, i = 0; u < b; i++) { const v = Math.min(b, u + 0.05 + 0.11 * (((i * 37 + Math.round(a * 91)) % 23) / 23)); if ((i * 7 + Math.round(b * 13)) % 9) o.push(f(u, v, 0.0016 + 0.0042 * (((i * 29 + Math.round(b * 57)) % 17) / 17))); u = v } }; cut(q[1], q[3], (u, v, t) => [q[0], u, q[0] + t, v]); cut(q[1], q[3], (u, v, t) => [q[2] - t, u, q[2], v]); cut(q[0], q[2], (u, v, t) => [u, q[1], v, q[1] + t]); return o }
+  const holes = (q: Opening): Opening[] => { const o: Opening[] = []; for (let x = Math.ceil(q[0] / 0.406) * 0.406 + 0.012; x < q[2]; x += 0.406) for (const y of [q[1] + 0.05, q[3] - 0.06]) for (const d of [0, 0.035]) o.push([x + d * 0.15 - 0.0028, y + d - 0.0028, x + d * 0.15 + 0.0028, y + d + 0.0028]); return o }
+  const hung = (q: Opening[]) => [{ at: q.flatMap(holes), m: screw }, { at: q.flatMap(edge), m: line }]
   const moments = [T0, 0.326, 0.334, 0.3555, 0.3635, 0.3715, 0.379, 0.3865, 0.394, 0.4015, 0.4085]
   // what the cabinets hid: the colour from two paint jobs ago, bare board, glue from the backsplash
   demo.torn(stage, n, {
-    openings: [WIN, DOOR], seed: 21, cell: [0.27, 0.33], front: paint, moments,
-    patches: [{ at: [0, sy, 3.94, H], m: bare }, { at: [0.36, 1.37, 1.4, sy], m: sage }, { at: [3.22, 1.37, 3.92, sy], m: sage }, { at: [0, 0.876, 3.94, 1.012], m: glue }, { at: [0, 0, 3.92, 0.876], m: bare }],
-    gone: (x, y, r) => (Math.abs(x - SINK) < 0.24 && y > 0.25 && y < 0.75 ? 0.335 : x < 3.9 && y > 1.4 && y < sy && r < 0.1 ? 0.325 : y > 2.25 && r > 0.72 ? 0.406 : 0.358 + 0.026 * Math.hypot(x - SINK, (y - 0.5) * 0.7) / 3 + 0.007 * r),
+    openings: [WIN, DOOR], seed: 21, cell: [0.27, 0.33], seams: [1.22], front: paint, moments,
+    patches: [...hung([[0.36, 1.37, 1.4, sy], [3.22, 1.37, 3.92, sy]]), { at: [0, sy, 3.94, H], m: bare }, { at: [0.36, 1.37, 1.4, sy], m: sage }, { at: [3.22, 1.37, 3.92, sy], m: sage }, { at: [0, 0.876, 3.94, 1.012], m: glue }, { at: [0, 0, 3.92, 0.876], m: bare }],
+    gone: (x, y, r) => (Math.abs(x - SINK) < 0.24 && y > 0.25 && y < 0.75 ? 0.335 : x < 3.9 && y > 1.4 && y < sy && r < 0.1 ? 0.325 : y > 2.25 && r > 0.72 ? 0.406 : 0.358 + 0.026 * Math.hypot(x - SINK, (y - 0.5) * 0.7) / 3 + 0.005 * r + (y > 1.22 ? 0.007 : 0)),
   })
   demo.torn(stage, w, {
-    seed: 34, cell: [0.3, 0.34], front: paint, moments,
-    patches: [{ at: [1.45, sy, 4.83, H], m: bare }, { at: [1.47, 1.78, 2.33, sy], m: sage }, { at: [2.36, 1.37, 2.96, sy], m: sage }, { at: [2.965, 1.72, 3.725, sy], m: sage }, { at: [3.73, 1.37, 4.84, sy], m: sage }, { at: [2.36, 0, 2.96, 0.876], m: bare }, { at: [2.965, 0, 3.725, 0.93], m: grime }, { at: [3.725, 0.876, 5.2, 1.012], m: glue }, { at: [3.725, 0, 5.2, 0.876], m: bare }, { at: [1.47, 0, 2.33, 1.72], m: grime }],
-    gone: (x, y, r) => (Math.hypot(x - 3.35, y - 1.95) < 0.2 ? 0.316 : y > 1.4 && y < sy && x > 1.5 && r < 0.09 ? 0.333 : y > 2.2 && r > 0.7 ? 0.406 : 0.371 + 0.021 * Math.hypot(x - 3.6, (y - 1.2) * 0.7) / 3.4 + 0.009 * r),
+    seed: 34, cell: [0.3, 0.34], seams: [1.22], front: paint, moments,
+    patches: [...hung([[1.47, 1.78, 2.33, sy], [2.36, 1.37, 2.96, sy], [2.965, 1.72, 3.725, sy], [3.73, 1.37, 4.84, sy]]), { at: [1.45, sy, 4.83, H], m: bare }, { at: [1.47, 1.78, 2.33, sy], m: sage }, { at: [2.36, 1.37, 2.96, sy], m: sage }, { at: [2.965, 1.72, 3.725, sy], m: sage }, { at: [3.73, 1.37, 4.84, sy], m: sage }, { at: [2.36, 0, 2.96, 0.876], m: bare }, { at: [2.965, 0, 3.725, 0.93], m: grime }, { at: [3.725, 0.876, 5.2, 1.012], m: glue }, { at: [3.725, 0, 5.2, 0.876], m: bare }, { at: [1.47, 0, 2.33, 1.72], m: grime }],
+    gone: (x, y, r) => (Math.hypot(x - 3.35, y - 1.95) < 0.2 ? 0.316 : y > 1.4 && y < sy && x > 1.5 && r < 0.09 ? 0.333 : y > 2.2 && r > 0.7 ? 0.406 : 0.371 + 0.021 * Math.hypot(x - 3.6, (y - 1.2) * 0.7) / 3.4 + 0.005 * r + (y > 1.22 ? 0.008 : -0.002)),
   })
   // soffit: front and underside
   const sh = H - sy, sd = 0.37, sm = [SOFFIT[0], 0.349, 0.354, 0.359, 0.363, SOFFIT[1]], band = m.surface('wallBorder')
@@ -356,16 +360,21 @@ function tearOut(k: Kit) {
   // ---- the mess. Each heap stays as it is between two moments.
   const show = (o: THREE.Object3D, p: V3, r: number | V3, a: number, b: number) => { o.position.set(...p); if (typeof r === 'number') o.rotation.y = r; else o.rotation.set(...r); stage.show(stage.add(o), a, b) }
   const heap = (p: V3, a: number, b: number, o: demo.HeapOptions, ry = 0) => show(demo.heap(stage, o), p, ry, a, b)
-  heap([-1.55, 0, -1.35], 0.327, 0.3555, { r: [0.5, 0.35], h: 0.18, n: 70, seed: 3, crumbs: 260, mix: { drywall: 3, oak: 2.5, lath: 1 } }, 0.3)
-  heap([-1.3, 0, -1.3], 0.3555, 0.3715, { r: [0.75, 0.5], h: 0.3, n: 200, seed: 5, crumbs: 520, mix: { drywall: 5, oak: 2.2, lath: 1, stud: 0.6 } }, 0.2)
-  heap([-1.45, 0, -1.15], 0.3715, 0.3865, { r: [0.95, 0.65], h: 0.44, n: 420, seed: 7, crumbs: 800, mix: { drywall: 7, oak: 1.2, lath: 1, stud: 1, fluff: 0.35 } }, 0.15)
-  heap([-1.45, 0, -0.95], 0.3865, 0.4245, { r: [1.1, 0.8], h: 0.62, n: 640, seed: 9, crumbs: 1000, mix: { drywall: 8, oak: 0.9, lath: 1, stud: 1.2, fluff: 0.5 } }, 0.1)
+  heap([-1.55, 0, -1.35], 0.327, 0.3555, { r: [0.6, 0.42], h: 0.12, n: 90, seed: 3, crumbs: 300, mix: { drywall: 3, oak: 2.5, lath: 1 } }, 0.3)
+  heap([-1.3, 0, -1.3], 0.3555, 0.3715, { r: [0.85, 0.55], h: 0.18, n: 260, seed: 5, crumbs: 500, mix: { drywall: 7, oak: 1.2, panel: 0.8, trim: 0.8, lath: 0.6 } }, 0.2)
+  heap([-1.45, 0, -1.15], 0.3715, 0.3865, { r: [1.05, 0.7], h: 0.25, n: 520, seed: 7, crumbs: 700, mix: { drywall: 11, oak: 0.5, panel: 0.5, trim: 0.8, lath: 0.6, stud: 0.12, fluff: 0.2 } }, 0.15)
+  heap([-1.45, 0, -0.95], 0.3865, 0.4245, { r: [1.2, 0.85], h: 0.33, n: 800, seed: 9, crumbs: 900, mix: { drywall: 13, oak: 0.3, panel: 0.4, trim: 0.8, lath: 0.6, stud: 0.15, fluff: 0.2 } }, 0.1)
   heap([-0.75, 0, -2.36], 0.3595, 0.4245, { r: [1.6, 0.13], h: 0.13, n: 170, seed: 11, crumbs: 520, mix: { drywall: 7, lath: 1, fluff: 0.3 } })
   heap([-2.86, 0, -0.5], 0.3735, 0.4245, { r: [1.8, 0.12], h: 0.13, n: 180, seed: 12, crumbs: 420, mix: { drywall: 7, lath: 1 } }, Math.PI / 2)
   heap([0.1, 0, 0.92], 0.383, 0.4305, { r: [1.7, 0.2], h: 0.2, n: 260, seed: 13, crumbs: 620, mix: { drywall: 8, stud: 0.7, lath: 0.6 } })
   heap([0.9, 0, 0.75], 0.4135, 0.4305, { r: [0.8, 0.5], h: 0.3, n: 170, seed: 14, crumbs: 420, mix: { stud: 3, drywall: 2.5, vinyl: 2 } }, 0.5)
   heap([-1.1, 0, -0.75], 0.4245, 0.4385, { r: [0.7, 0.5], h: 0.4, n: 260, seed: 15, crumbs: 520, mix: { drywall: 5, vinyl: 3, stud: 1.4, fluff: 0.3 } }, 0.4)
   heap([-0.6, 0, -0.9], 0.4385, 0.4445, { r: [0.3, 0.22], h: 0.12, n: 50, seed: 16, crumbs: 600, mix: { drywall: 4, vinyl: 1, lath: 1 } })
+  // and all over the floor: broken board of every size, gravel and grain
+  const floorOf = (a: number, b: number, n: number, crumbs: number, seed: number, mix: demo.HeapOptions['mix'], y = 0) => heap([0, y, 0], a, b, { r: [3.1, 2.4], over: [R[0] + 0.05, R[2] + 0.05, R[0] + 6.1, PART_Z - 0.02], h: 0.05, n, crumbs, seed, dust: false, mix })
+  floorOf(0.335, 0.3555, 70, 300, 91, { drywall: 6, oak: 0.6, lath: 0.5 }); floorOf(0.3555, 0.3715, 260, 900, 92, { drywall: 9, oak: 0.4, lath: 0.5 }); floorOf(0.3715, 0.3865, 480, 1500, 93, { drywall: 12, lath: 0.4, trim: 0.25, panel: 0.15 })
+  floorOf(0.3865, 0.4245, 760, 2200, 94, { drywall: 14, lath: 0.4, trim: 0.3, panel: 0.15, fluff: 0.12 }); floorOf(0.4245, 0.4385, 260, 1500, 95, { drywall: 9, vinyl: 2, lath: 0.5 }, -0.002)
+  show(demo.looseBatt(stage, 3, 1.15), [0.2, 0.004, -1.35], 0.55, 0.394, 0.4245); show(demo.looseBatt(stage, 5, 0.7), [1.75, 0.004, -1.75], -0.7, 0.4085, 0.4245)
   for (const [x, z, ww, d, a, sd2] of [[-1.2, -0.9, 3.8, 3.2, 0.3555, 1], [1.1, -0.4, 3.6, 3.4, 0.371, 2], [0.2, 0.9, 5.6, 1.6, 0.386, 3]]) for (const [y, p0, p1, cover] of [[0.0015, a, 0.424, 0.04], [-0.0029, 0.424, UNDER.open, -0.03]]) show(demo.dust(stage, ww, d, { seed: sd2, cover, h: 0.0035, color: '#cfc9bc' }), [x, y, z], 0, p0, p1)
   show(demo.dust(stage, 4.4, 2.9, { seed: 1, cover: -0.03, h: 0.0035, color: '#cfc9bc' }), [-0.7, -0.0029, -0.2], 0, UNDER.open, 0.455) // the layer lies partly under the floor: nothing over the opening
   // broken lengths of counter leaning on the wall that goes last
@@ -373,8 +382,8 @@ function tearOut(k: Kit) {
   show(demo.carcass(stage, 0.6, 0.76, 0.32, m.surface('oakBuilder', { rough: 1 })), [1.35, 0, 0.62], 0.5, 0.33, 0.367)
   // tools and what carries it all out
   show(job.ladder(stage), [-2.05, 0, 0.35], 1.1, 0.33, 0.3985); show(demo.pryBar(stage), [0.35, 0.012, -1.72], [Math.PI / 2, 0, 0.7], 0.334, 0.424)
-  show(demo.sledge(stage), [-0.02, 0.03, -2.42], [-0.13, 0.4, 0], 0.3595, 0.424); show(demo.shovel(stage), [0.79, 0.03, -1.36], [-0.515, 0, -0.152], 0.3715, 0.4245) /* leans on the rim of the can */; show(demo.shovel(stage), [1.18, 0.0, -2.42], [-0.12, 0, 0.04], 0.4245, SWEPT)
-  for (const [tone, seed, x, z, turn, from, to] of [['#6d7274', 4, 1.02, -2.1, 0.5, 0.3635, 0.4305], ['#7a4a32', 6, -0.05, 0.35, 1.2, 0.379, 0.4385]] as const) { const can = demo.wasteCan(stage, tone, false); can.add(demo.canLoad(stage, { seed })); show(can, [x, 0, z], turn, from, to) }
+  show(demo.sledge(stage), [-0.02, 0.006, -2.475], [-0.115, 0.4, 0], 0.3595, 0.424); show(demo.shovel(stage), [0.79, 0.03, -1.36], [-0.515, 0, -0.152], 0.3715, 0.4245) /* leans on the rim of the can */; show(demo.shovel(stage), [1.18, 0.0, -2.42], [-0.12, 0, 0.04], 0.4245, SWEPT)
+  for (const [tone, seed, x, z, turn, from, to] of [['#54585a', 4, 1.02, -2.1, 0.5, 0.3635, 0.4305], ['#7a4a32', 6, -0.05, 0.35, 1.2, 0.379, 0.4385]] as const) { const can = demo.wasteCan(stage, tone, false); can.add(demo.canLoad(stage, { seed })); show(can, [x, 0, z], turn, from, to) }
   show(demo.wheelbarrow(stage, demo.heap(stage, { r: [0.3, 0.38], h: 0.3, n: 110, seed: 18, crumbs: 60, dust: false, mix: { drywall: 6, stud: 0.6, lath: 1 } })), [1.55, 0, -0.55], 2.5, 0.3865, SWEPT)
   show(demo.recipSaw(stage), [1.3, 0.03, 0.55], [0, 2.4, 0], 0.411, 0.4305); for (const [i, x, z, a] of [[1, 2.5, 0.75, 0.394], [2, 2.05, 0.85, 0.4015], [3, 2.45, 0.2, 0.4085], [4, 2.6, -0.45, 0.4245], [5, 2.12, 0.35, 0.4305], [6, 1.6, 0.95, 0.4305]]) show(demo.bag(stage, i, 0.92 + 0.06 * (i % 3)), [x, 0, z], i * 1.9, a, SWEPT)
 }
@@ -382,17 +391,17 @@ function tearOut(k: Kit) {
 /** What was behind the drywall: old copper and iron, cut cable, sagging insulation, the nails nobody pulled. */
 function oldServices(k: Kit) {
   const { stage, m, n, w } = k, z = MID, y = 0.5, own = (o: THREE.Object3D, f: typeof n, a: number, b: number) => { f.g.add(o); stage.show(o, a, b); return o }, UNTIL = 0.449
-  own(demo.scars(stage, studsOf(n.w), H, { openings: [WIN, DOOR], seed: 3 }), n, 0.3555, 0.444); own(demo.scars(stage, studsOf(w.w), H, { seed: 4 }), w, 0.3555, 0.444)
-  // sink: hot, cold and waste tied into the cast-iron stack
+  own(demo.scars(stage, studsOf(n.w), H, { openings: [WIN, DOOR], seed: 3 }), n, 0.3555, 0.444); own(demo.scars(stage, studsOf(w.w), H, { seed: 4, joint: true }), w, 0.3555, 0.444)
+  // sink: hot, cold and waste tied into the stack
   own(demo.copper(stage, [[[SINK - 0.1, 0, z], [SINK - 0.1, y, z], [SINK - 0.1, y, 0.02]], [[SINK + 0.1, 0, z], [SINK + 0.1, y, z], [SINK + 0.1, y, 0.02]], [[SINK + 0.1, 0.24, z], [SINK + 0.62, 0.24, z], [SINK + 0.62, 0.24, 0.05]]], { joints: [[SINK - 0.1, 0.3, z], [SINK + 0.1, 0.24, z]], caps: [[SINK + 0.62, 0.24, 0.055]] }), n, T0, UNTIL)
-  own(demo.drain(stage, [[[SINK, 0.44, 0.075], [SINK, 0.44, z], [STACK, 0.4, z]]], { r: 0.022, look: 'steel' }), n, T0, UNTIL); own(demo.drain(stage, [[[SINK, 0.44, z], [SINK, 0.9, z], [2.72, 0.93, z]]], { r: 0.018, look: 'steel' }), n, T0, UNTIL)
+  own(demo.drain(stage, [[[SINK, 0.44, 0.075], [SINK, 0.44, z], [STACK, 0.4, z]]], { r: 0.022, dirty: true }), n, T0, UNTIL); own(demo.drain(stage, [[[SINK, 0.44, z], [SINK, 0.9, z], [2.72, 0.93, z]]], { r: 0.018, dirty: true }), n, T0, UNTIL)
   own(demo.stack(stage, STACK, -0.071, 0, H, { r: 0.044, hubs: [0.12, 0.44, 1.95] }), n, T0, UNTIL)
   for (const [i, x] of [SINK - 0.1, SINK + 0.1].entries()) { const v = demo.stopValve(stage, { hose: 0.3 + 0.08 * i, seed: 5 + i }); v.position.set(x, y, 0); own(v, n, 0.334, UNTIL) }
   const r = demo.rag(stage, 0.032, '#a9b2b8'); r.position.set(SINK, 0.44, 0.085); own(r, n, 0.337, UNTIL)
   // cable: down from the ceiling, stapled, through the studs, into steel boxes
   own(demo.cable(stage, [[[0.62, H, z], [0.63, 1.9, z], [0.61, 1.2, z]], [[0, 1.0, z], [0.6, 0.98, z], [1.24, 1.0, z], [1.38, 1.0, z]], [[3.3, H, z], [3.31, 1.8, z], [3.3, 1.2, z]], [[3.3, 1.06, z], [3.7, 1.02, z], [4.1, 1.05, z]], [[1.3, 2.52, z], [2.3, 2.5, z], [3.3, 2.53, z]], [[2.95, 0, z], [2.96, 0.16, z], [2.94, 0.2, 0.0], [2.9, 0.1, 0.1], [2.82, 0.012, 0.22]]], { ends: [[2.82, 0.03, 0.22]], staples: [[0.62, 2.2, z + 0.004], [0.62, 1.5, z + 0.004], [3.31, 2.1, z + 0.004]] }), n, 0.334, UNTIL)
   own(demo.cable(stage, [[[4.55, H, z], [4.56, 1.7, z], [4.54, 1.2, z]], [[2.6, 1.0, z], [3.4, 0.97, z], [4.4, 1.0, z]], [[3.345, H, z], [3.36, 2.2, z], [3.3, 1.94, 0], [3.34, 1.76, 0.07]], [[2.05, H, z], [2.06, 1.6, z], [2.04, 0.6, z]]], { ends: [[3.34, 1.76, 0.07]], staples: [[4.55, 2.0, z + 0.004], [2.05, 1.4, z + 0.004]] }), w, 0.318, UNTIL)
-  own(demo.cable(stage, [[[3.1, H, z], [3.09, 1.5, z], [3.1, 0.4, z], [3.12, 0.2, 0.0], [3.2, 0.06, 0.1], [3.4, 0.02, 0.22], [3.62, 0.02, 0.26]]], { color: '#8f9294', r: 0.009 }), w, 0.306, UNTIL)
+  own(demo.cable(stage, [[[3.1, H, z], [3.09, 1.5, z], [3.1, 0.4, z], [3.12, 0.2, 0.0], [3.2, 0.06, 0.1], [3.4, 0.02, 0.22], [3.62, 0.02, 0.26]]], { color: '#d9d5c8', r: 0.0065 }), w, 0.306, UNTIL)
   for (const [f, x, yy, i] of [[n, 0.62, 1.12, 1], [n, 3.32, 1.12, 2], [w, 4.55, 1.12, 3], [w, 2.62, 1.12, 4], [w, 2.05, 0.5, 5]] as [typeof n, number, number, number][]) { const b = demo.steelBox(stage, i); b.position.set(x, yy, 0.001); own(b, f, 0.339, UNTIL) }
   // pink batts in the outside wall, pulled one bay at a time
   const bays = studsOf(n.w).slice(0, -1).map((x) => x + 0.203).filter((x) => x < 1.4 || (x > 3.2 && x < 4.1 && Math.abs(x - STACK) > 0.2)), top = [2.55, 2.2, 2.5, 1.7, 2.45, 2.55]
@@ -402,7 +411,7 @@ function oldServices(k: Kit) {
 /** The wall between kitchen and dining room, stripped to the studs, held up and cut out. */
 function breakPartition(k: Kit, P: { g: THREE.Group; w: number; h: number }, paint: LitMaterial, border: LitMaterial) {
   const { stage, m } = k, ops = [PART_DOOR], old = m.surface('pineOld'), far = (x: number) => Math.abs(x - 2.45) / 3.75, show = (o: THREE.Object3D, a: number, b: number, parent: THREE.Object3D = P.g) => { if (o.parent !== parent) parent.add(o); stage.show(o, a, b); return o }
-  demo.torn(stage, P, { openings: ops, seed: 71, cell: [0.32, 0.36], front: paint, moments: [PART[0], 0.383, 0.39, 0.397, 0.404], gone: (x, y, r) => 0.376 + 0.021 * far(x) + 0.008 * r - (Math.hypot(x - 1.4, y - 1.2) < 0.3 ? 0.012 : 0), patches: [{ at: [0, H - 0.19, 6.2, H - 0.01], m: border, uv: [-3.1, 0.19 - H] }] })
+  demo.torn(stage, P, { openings: ops, seed: 71, seams: [1.22], cell: [0.32, 0.36], front: paint, moments: [PART[0], 0.383, 0.39, 0.397, 0.404], gone: (x, y, r) => 0.376 + 0.021 * far(x) + 0.008 * r - (Math.hypot(x - 1.4, y - 1.2) < 0.3 ? 0.012 : 0), patches: [{ at: [0, H - 0.19, 6.2, H - 0.01], m: border, uv: [-3.1, 0.19 - H] }] })
   const back = new THREE.Group(); back.position.z = -0.102; P.g.add(back)
   demo.torn(stage, { g: back, w: P.w, h: H }, { openings: ops, seed: 72, cell: [0.4, 0.45], front: m.surface('drywall', { color: '#aaa498' }), moments: [0.394, 0.399, 0.404, 0.409, PART[1]], gone: (x, _y, r) => 0.396 + 0.012 * far(x) + 0.006 * r })
   show(demo.scars(stage, studsOf(P.w), H, { openings: ops, seed: 8 }), 0.383, PART[1])
@@ -716,7 +725,7 @@ function stillLife(k: Kit) {
   const L: V3 = [IX + 0.22, T, IZ - 0.02]
   k.put(k.mesh(lathe(bowl(0.17, 0.066), 56, 0.7), stoneware, L), drop(1))
   const lem: [number, number, number, number, number][] = [[0.055, 0.03, 0.01, 0.3, 1.3], [-0.06, 0.03, 0.03, 1.4, 1.5], [0.0, 0.03, -0.065, 2.6, 1.2], [0.01, 0.032, 0.075, 4, 1.45], [-0.075, 0.045, -0.045, 5, 1.2], [0.085, 0.045, -0.05, 0.9, 1.6], [0.0, 0.078, 0.005, 2.1, 1.35], [0.058, 0.082, 0.05, 3.5, 1.2]]
-  stage.field(at(lemon(), 0, -0.04, 0), m.surface('leather', { cA: '#eec22e', cB: '#e0ab1c', scale: 0.25, normal: 0.5, rough: 0.9 }), lem.map(([x, y, z, ry, rz]) => ({ p: [L[0] + x * 1.12, L[1] + y * 1.05 + 0.014, L[2] + z * 1.12] as V3, r: [0, ry, rz] as V3, s: 1.14 })), drop(1))
+  stage.field(at(lemon(), 0, -0.04, 0), m.plain({ color: '#e6b422', rough: 0.45 }), lem.map(([x, y, z, ry, rz]) => ({ p: [L[0] + x * 1.12, L[1] + y * 1.05 + 0.014, L[2] + z * 1.12] as V3, r: [0, ry, rz] as V3, s: 1.14 })), drop(1))
   const V: V3 = [IX - 0.55, T, IZ + 0.08]
   k.put(k.mesh(lathe([[0, 0], [0.055, 0], [0.085, 0.03], [0.1, 0.09], [0.088, 0.15], [0.05, 0.195], [0.036, 0.22], [0.042, 0.245], [0.036, 0.245], [0.03, 0.22], [0, 0.2]], 52, 0.8), clay, V), drop(0)); branches(k, [V[0], T + 0.2, V[2]], { n: 9, h: 0.5, spread: 0.36, leaf: '#8a9a72', seed: 5 }, drop(0))
   const B: V3 = [IX + 0.72, T, IZ + 0.18]

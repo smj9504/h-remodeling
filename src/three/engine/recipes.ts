@@ -24,6 +24,7 @@ float flakePaint=ss(.5,.56,fbm(uv,ivec2(14,8),6,S+81)); col=mix(col,vec3(.13,.02
 col=mix(col,vec3(.055,.07,.03),moss*.42); col=mix(col,vec3(.018,.014,.01),crack*.8); h=h-.7*crack+flakePaint*.2; rough=.86+.1*fib;` },
   composite: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0008, cA: '#8a7360', cB: '#6d5847', cC: '#4b3b2f', k: [7, 0.05, 0.6, 0.8], seed: 39, glsl: WOOD + /* glsl */ `
 float st=fbm(vec2(uv.x,uv.y),ivec2(1,24),3,S+66); col=mix(cA,cB,sat(st*1.3-.15)); col=mix(col,cC,sat(pore*.3+ss(.6,1.,ring)*.28)); h=.6-.6*pore-.25*ss(.6,1.,ring); rough=.62+.12*fib;` },
+  lvpOak: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0004, glsl: WOOD, cA: '#c9a679', cB: '#b08a5b', cC: '#7d5c38', k: [7, 0.05, 0.55, 0.8], seed: 46 },
   lvpGreige: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0004, glsl: WOOD, cA: '#a8977f', cB: '#8b7862', cC: '#5e4f40', k: [8, 0.06, 0.7, 1], seed: 45 },
   marbleGreige: { size: [2.4, 2.4], res: [2048, 2048], relief: 0.0001, cA: '#d3cabd', cB: '#bcb0a0', cC: '#f3eee6', seed: 51, glsl: /* glsl */ `
 vec2 r=vec2(uv.x+uv.y,uv.y*2.-uv.x); vec2 p=warp(uv,ivec2(3,3),.12,S); float cloud=fbm(p,ivec2(4,5),6,S+2); float fine=fbm(warp(uv,ivec2(9,9),.05,S+6),ivec2(26,30),4,S+8);
@@ -56,7 +57,7 @@ float mud=max(max(seam,sv),scr); float fine=fbm(uv,ivec2(160,160),3,S+5); col=mi
   /** Framing that has been in a wall for forty years: darker, water-marked, dusty */
   /** Clear birch plywood: the inside of a cabinet box. Pale, even, no knots */
   birch: { size: [2.4, 1.2], res: [1024, 1024], relief: 0.0002, glsl: WOOD, cA: '#e9d6b2', cB: '#dfc79c', cC: '#cbad7e', k: [3, 0.04, 0.35, 0.8], seed: 33 },
-  pineOld: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0007, cA: '#b08d60', cB: '#94703f', cC: '#6b4a2a', k: [6, 0.06, 0.7, 1], seed: 23, glsl: WOOD + /* glsl */ `
+  pineOld: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0007, cA: '#c2a37c', cB: '#aa895f', cC: '#7c5c3b', k: [6, 0.06, 0.7, 1], seed: 23, glsl: WOOD + /* glsl */ `
 float d=fbm(uv,ivec2(6,2),5,S+50); col*=mix(vec3(1.),vec3(.56,.5,.43),ss(.42,.7,d)); col=mix(col,vec3(.09,.06,.04),ss(.64,.76,fbm(uv,ivec2(3,8),5,S+51))*.5);
 col=mix(col,vec3(.56,.53,.48),ss(.5,.82,fbm(uv,ivec2(36,9),5,S+52))*.4); h-=.25*ss(.6,.75,fbm(uv,ivec2(5,60),3,S+53)); rough=.88;` },
   /** Plywood subfloor after the old finish is scraped off: seams, glue swirls, water stains, trodden plaster dust */

@@ -216,12 +216,12 @@ export class Engine {
   }
 
   /** Lamps and camera of the current picture in world coordinates, for the path tracer */
-  lit: { pos: [number, number, number]; target: [number, number, number]; color: THREE.ColorRepresentation; power: number; angle: number; penumbra: number }[] = []
+  lit: { room: string; pos: [number, number, number]; target: [number, number, number]; color: THREE.ColorRepresentation; power: number; angle: number; penumbra: number }[] = []
   shot: CamState | null = null
 
   private setLamps(rooms: [Room, number][], gain = (_: Room) => 1) {
     const list = rooms.flatMap(([r, k]) => r.inst.lamps(r.p).map((l) => ({ ...l, r, power: l.intensity * k * gain(r) }))).filter((l) => l.power > 0), sh = list.filter((l) => l.shadow), pl = list.filter((l) => !l.shadow)
-    this.lit = list.map((l) => { const o = l.r.origin; return { pos: [l.pos[0] + o.x, l.pos[1] + o.y, l.pos[2] + o.z], target: [l.target[0] + o.x, l.target[1] + o.y, l.target[2] + o.z], color: l.color ?? '#ffe8cf', power: l.power, angle: l.angle ?? 0.85, penumbra: l.penumbra ?? 0.8 } })
+    this.lit = list.map((l) => { const o = l.r.origin; return { room: l.r.def.id, pos: [l.pos[0] + o.x, l.pos[1] + o.y, l.pos[2] + o.z], target: [l.target[0] + o.x, l.target[1] + o.y, l.target[2] + o.z], color: l.color ?? '#ffe8cf', power: l.power, angle: l.angle ?? 0.85, penumbra: l.penumbra ?? 0.8 } })
     pl.unshift(...sh.splice(this.shadowLamps.length))
     const put = (s: THREE.SpotLight, l?: (typeof list)[number]) => {
       if (!l) { s.intensity = 0; return }

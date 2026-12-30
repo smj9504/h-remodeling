@@ -23,7 +23,7 @@ interface Group { material: number; count: number; pos: Buf; nrm: Buf; uv: Buf; 
 const outCubic = (t: number) => 1 - (1 - t) ** 3, clamp = (v: number) => Math.min(1, Math.max(0, v))
 
 /** Writes out the picture the engine shows right now. `sent` and `kept`: textures and groups of parts an earlier file of the same run already holds; they are only referred to by number. */
-export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, number>(), kept = new Kept()): Promise<Blob> {
+export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, number>(), kept = new Kept(), places: [string, number][] = [], dusty: number | null = null): Promise<Blob> {
   const gl = engine.renderer.getContext() as WebGL2RenderingContext, parts: BlobPart[] = []; let size = 0
   const put = (a: ArrayBufferView): Buf => { const b = { off: size, len: a.byteLength }; parts.push(a as unknown as BlobPart); size += a.byteLength; const pad = (4 - (size % 4)) % 4; if (pad) { parts.push(new Uint8Array(pad)); size += pad } return b }
   const materials: Record<string, unknown>[] = [], matIndex = new Map<string, number>(), textures: (Partial<Buf> & { id: number; w: number; h: number })[] = [], used = new Set<number>()
@@ -129,9 +129,9 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
   const S = new THREE.Scene(); S.add(quad); engine.renderer.setRenderTarget(rt); engine.renderer.render(S, new THREE.Camera()); const sky = new Float32Array(W * H * 4); engine.renderer.readRenderTargetPixels(rt, 0, 0, W, H, sky); engine.renderer.setRenderTarget(null)
 
   const sun = engine.sun, cam = engine.shot!, rooms = [...engine.rooms.values()].filter((q) => q.stage.group.visible), rgb = (c: THREE.ColorRepresentation, k: number) => new THREE.Color(c).toArray().map((x) => x * k), header = {
-    camera: { ...cam, fov: engine.camera.fov }, view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray(), plants: [...plants].map(([kind, a]) => { const f = new Float32Array(a), { id, old } = kept.see(`${kind}|${f.length}|${hash(new Uint32Array(f.buffer))}`); return { kind, n: a.length / 13, id, ...(old ? {} : put(f)) } }), drop: kept.drop(), materials, textures, groups, sky: { ...put(sky), w: W, h: H },
+    places, dusty, camera: { ...cam, fov: engine.camera.fov }, view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray(), plants: [...plants].map(([kind, a]) => { const f = new Float32Array(a), { id, old } = kept.see(`${kind}|${f.length}|${hash(new Uint32Array(f.buffer))}`); return { kind, n: a.length / 13, id, ...(old ? {} : put(f)) } }), drop: kept.drop(), materials, textures, groups, sky: { ...put(sky), w: W, h: H },
     sun: { dir: sun.position.clone().sub(sun.target.position).normalize().toArray(), color: sun.color.toArray().map((c) => c * sun.intensity) },
-    strips: rooms.flatMap((q) => ((q.stage.group.userData.strips ?? []) as { a: V3; b: V3; color: THREE.ColorRepresentation; power: number; face?: V3; on: (p: number) => number }[]).map((l) => { const o = q.origin; return { a: [l.a[0] + o.x, l.a[1] + o.y, l.a[2] + o.z], b: [l.b[0] + o.x, l.b[1] + o.y, l.b[2] + o.z], face: l.face, color: rgb(l.color, l.power * l.on(q.p)) } })).filter((l) => Math.max(...l.color) > 1e-4),
+    strips: rooms.flatMap((q) => ((q.stage.group.userData.strips ?? []) as { a: V3; b: V3; color: THREE.ColorRepresentation; power: number; face?: V3; on: (p: number) => number }[]).map((l) => { const o = q.origin; return { a: [l.a[0] + o.x, l.a[1] + o.y, l.a[2] + o.z], b: [l.b[0] + o.x, l.b[1] + o.y, l.b[2] + o.z], face: l.face, room: q.def.id, color: rgb(l.color, l.power * l.on(q.p)) } })).filter((l) => Math.max(...l.color) > 1e-4),
     lamps: engine.lit.map((l) => ({ ...l, color: rgb(l.color, l.power) })),
   }
   let json = new TextEncoder().encode(JSON.stringify(header)); json = new Uint8Array([...json, ...new Uint8Array((4 - (json.length % 4)) % 4).fill(32)])

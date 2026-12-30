@@ -24,7 +24,7 @@ for (const name of a._.length ? a._ : Object.keys(STILLS).filter((n) => !existsS
   const t = Date.now(), bin = join(tmpdir(), `hr-${name}-${process.pid}.bin`), png = join(tmpdir(), `hr-${name}-${process.pid}.png`), w = +(a.w ?? s.w), h = Math.round((w * s.h) / s.w)
   try {
     await run('node', ['tools/export.mjs', s.scene, '--still', s.still, '--out', bin, ...(s.style ? ['--style', s.style] : []), ...(s.scene === 'decking' ? ['--with', 'exterior:0,kitchen:1'] : []), ...(a.tex ? ['--tex', String(a.tex)] : [])], { maxBuffer: 1e8 })
-    await run(python, ['tools/pathtrace.py', bin, png, '--w', w, '--h', h, '--spp', String(a.spp ?? 96), '--exposure', String(a.exposure ?? 1), ...(a.plain ? [] : ['--look', 'tools/look.json', '--straight'])].map(String), { maxBuffer: 1e8 })
+    await run(python, ['tools/pathtrace.py', bin, png, '--w', w, '--h', h, '--spp', String(a.spp ?? 96), '--exposure', String(a.exposure ?? 1), ...(a.plain ? [] : ['--look', 'tools/look.json', '--straight', '--layers'])].map(String), { maxBuffer: 1e8 })
     if (a.png) { await sharp(png).png().toFile(join(out, name + '.png')); console.log(name, ((Date.now() - t) / 1000).toFixed(0) + 's'); continue }
     await sharp(png).webp({ quality: 84, effort: 6, smartSubsample: true }).toFile(join(out, name + '.webp')); console.log(name, ((Date.now() - t) / 1000).toFixed(0) + 's')
   } catch (e) { console.log(name, 'FAILED', String(e.stdout ?? '').slice(-600), String(e.stderr ?? e).slice(-900)) } finally { await rm(bin, { force: true }); await rm(png, { force: true }) }
