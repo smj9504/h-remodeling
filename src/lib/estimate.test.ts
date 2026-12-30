@@ -73,6 +73,13 @@ test('a full basement suite never costs less than its rooms added one by one', (
   }
 })
 
+test('a bath with tub and shower room never costs less than a smaller layout with the tub added', () => {
+  for (const { id } of PRICING.bathroom.tiers) for (let size = 20; size <= 180; size += 5) for (const layout of ['walkin', 'hall']) {
+    const both = estimate(pick('bathroom', id, size, 'primary')).exact, parts = estimate(pick('bathroom', id, size, layout, { tub: 1 })).exact
+    assert.ok(both[0] >= parts[0] && both[1] >= parts[1], `${id} ${size}: ${both} vs ${layout} ${parts}`)
+  }
+})
+
 test('the quote mail names the picture as the site does, and drops made-up ones', () => {
   assert.match(describe({ ...pick('decking', 'good', 320, 'raised'), style: 'classic' }).join('\n'), /Picture: Pressure-treated/)
   assert.doesNotMatch(describe({ ...pick('decking', 'good', 320, 'raised'), style: 'nosuch' }).join('\n'), /Picture/)

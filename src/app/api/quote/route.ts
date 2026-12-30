@@ -14,11 +14,13 @@ function tooMany(ip: string) {
   return list.length > 5
 }
 
-/** Without scripts the browser posts the plain form and shows the answer as a page, so that answer is one readable sentence. */
+/** Without scripts the browser posts the plain form and shows the answer as a page, so that answer is a small page. It holds only our own words, nothing the visitor typed. */
 export async function POST(req: Request) {
   if (/json/.test(req.headers.get('content-type') ?? '')) return handle(req, () => req.json())
-  const r = await handle(req, async () => Object.fromEntries(await req.formData())), j = (await r.json()) as { error?: string; fields?: Record<string, string> }
-  return new Response(r.ok ? 'Thank you. Your request is on its way, and we will get back to you.' : [j.error, ...Object.values(j.fields ?? {}), 'Use the back button to return to the form.'].join('\n'), { status: r.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
+  const r = await handle(req, async () => ({ name: '', phone: '', email: '', zip: '', message: '', ...Object.fromEntries(await req.formData()) })), j = (await r.json()) as { error?: string; fields?: Record<string, string> }
+  const say = r.ok ? ['Thank you. Your request is on its way, and we will get back to you.'] : [...(j.fields ? Object.values(j.fields) : [j.error ?? CALL]), 'Use the back button to return to the form.']
+  const html = say.map((t) => `<p>${t}</p>`).join('').replaceAll(BUSINESS.phone, `<a href="${BUSINESS.phoneHref}">${BUSINESS.phone}</a>`).replaceAll(BUSINESS.email, `<a href="mailto:${BUSINESS.email}">${BUSINESS.email}</a>`)
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${BUSINESS.name}</title><body style="font:1.15rem/1.5 system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1.2rem;color:#16211d;background:#eff1ed">${html}</body></html>`, { status: r.status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } })
 }
 
 async function handle(req: Request, read: () => Promise<unknown>) {

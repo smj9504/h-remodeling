@@ -53,6 +53,10 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
 [data-motion=on] .story { padding: 0 } [data-motion=on] .phase .still { display: none }
 [data-motion=on] [data-copy] { position: absolute; left: var(--pad); bottom: calc(84px + 2.2vh); max-width: min(36rem, calc(100vw - 2 * var(--pad))); padding: 0; opacity: 0; transform: translateY(14px); transition: opacity .28s, transform .45s cubic-bezier(.2, .7, .2, 1); pointer-events: none }
 [data-motion=on] [data-copy][data-on] { opacity: 1; transform: none; pointer-events: auto; transition-delay: .08s }
+/* Left of the measurement on the floor */
+@media (min-width: 761px) and (min-aspect-ratio: 4/5) { [data-motion=on] [data-copy='basement.design'] { max-width: 22vw } }
+/* Upright pictures lose their top first, the same as in frames.ts */
+@media (max-aspect-ratio: 4/5) { [data-motion=on] .tour-picture img { object-position: 50% 100% } }
 [data-motion=on] .opening { max-width: min(44rem, calc(100vw - 2 * var(--pad))) }
 [data-motion=on] .story > header { bottom: calc(84px + 2.2vh + 7.6rem); max-width: min(42rem, calc(100vw - 2 * var(--pad))) } .story > header small { display: block; margin-top: .9rem; font-size: 1.05rem; font-weight: 400; font-stretch: 100%; letter-spacing: 0; line-height: 1.4; opacity: .9 }
 /* A soft shade behind the headline only, so the rest of the picture keeps its light */
@@ -67,12 +71,12 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
 
 /* Steel-rule progress bar */
 [data-motion=on] .rail { display: block; position: absolute; inset: auto var(--pad) 1.4vh; height: 54px }
-.rail-rooms { position: absolute; right: 0; bottom: calc(100% + .9rem); display: flex; gap: .3rem } .rail-rooms a { display: block; padding: .6rem .8rem; color: #fff; text-decoration: none; font-weight: 560; border-bottom: 2px solid transparent } .rail-rooms a:hover { border-color: rgb(255 255 255 / .5) } .rail-rooms a[aria-current] { border-color: #fff }
+.rail-rooms { position: absolute; right: 0; bottom: calc(100% + .9rem); display: flex; gap: .3rem; background: rgb(12 19 16 / .6) } .rail-rooms a { display: block; padding: .6rem .8rem; color: #fff; text-decoration: none; font-weight: 560; border-bottom: 2px solid transparent } .rail-rooms a:hover { border-color: rgb(255 255 255 / .5) } .rail-rooms a[aria-current] { border-color: #fff }
 .rail-tape { position: absolute; inset: 0; display: grid; grid-template-columns: 14fr 16fr 14fr 40fr 16fr; background-color: var(--primer); color: var(--ink); border-radius: 2px; visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; background-image: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 10%), repeating-linear-gradient(90deg, rgb(22 33 29 / .55) 0 1px, transparent 1px 1.25%); background-size: 100% 13px, 100% 7px; background-repeat: no-repeat }
 [data-chapter=basement] [data-room=basement], [data-chapter=kitchen] [data-room=kitchen], [data-chapter=bathroom] [data-room=bathroom], [data-chapter=decking] [data-room=decking] { visibility: visible; opacity: 1 }
 .rail-tape button { width: 100%; height: 100%; padding: 14px .6rem 0; border: 0; background: none; text-align: left; font-weight: 560; font-size: .95rem; font-stretch: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 1px solid var(--line) } .rail-tape li:first-child button { border: 0 } .rail-tape button[data-on] { color: var(--tape-deep); font-weight: 700 }
 .rail-mark { position: absolute; top: -7px; height: 21px; left: calc(var(--p, 0) * 100%); width: 3px; margin-left: -1px; background: var(--tape); pointer-events: none } .rail-mark::before { content: ''; position: absolute; left: -5px; top: 0; border: 6.5px solid transparent; border-top-color: var(--tape); border-bottom: 0 }
-@media (max-width: 1040px) { .rail-rooms { bottom: auto; top: calc(-1 * (100svh - var(--bar)) + 54px + 1.4vh + .5rem) } .rail-rooms { background: rgb(12 19 16 / .6) } [data-motion=on] :has(.rail-rooms) > .tour-label { top: 3.9rem } }
+@media (max-width: 1040px) { .rail-rooms { bottom: auto; top: calc(-1 * (100svh - var(--bar)) + 54px + 1.4vh + .5rem) } [data-motion=on] :has(.rail-rooms) > .tour-label { top: 3.9rem } }
 @media (max-width: 760px) {
   .rail-tape { grid-template-columns: repeat(5, 1fr) } .rail-tape button { font-size: .72rem; padding-inline: .3rem; font-stretch: 74% } .rail-mark { display: none } .rail-tape button[data-on] { background: var(--tape); color: #fff }
   .rail-rooms { left: 0; right: auto } .rail-rooms a { padding: .55rem .55rem } [data-motion=on] .tour-label { right: auto; left: var(--pad) }
@@ -80,6 +84,11 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
 }
 /* On an upright phone the text stands higher, so the shade is measured like the text */
 @media (max-width: 760px) and (min-height: 561px) { [data-motion=on] .tour-picture::after { background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .54) 14rem, rgb(12 19 16 / .44) 21rem, transparent 30rem) } }
+/* and the headline goes to the top, over the ceiling or the house wall, so that the room itself stays in view */
+@media (max-width: 760px) and (min-height: 561px) and (max-aspect-ratio: 1/1) {
+  [data-motion=on] .story > header { bottom: auto; top: 3.4rem } [data-motion=on] :has(> .rail .rail-rooms) > .story > header { top: 6.4rem }
+  [data-motion=on] .tour-stage:has(.story > header[data-on]) .tour-picture::after { background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .54) 14rem, transparent 21rem) }
+}
 /* One line per step, so the caption keeps its height while the steps change */
 @media (max-width: 480px) { [data-motion=on] .steps { display: block; margin: 0 0 .4rem } }
 @media (max-width: 400px) { .rail-rooms { gap: 0 } .rail-rooms a { padding-inline: .5rem; font-size: 1rem } }

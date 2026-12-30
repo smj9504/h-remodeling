@@ -74,6 +74,8 @@ export function showStrip(engine: Engine, strip: string, p: number, order: strin
   const rooms = [...engine.rooms.values()].filter((r) => r.def.room && r.stage.group.visible)
   if (!B) { engine.view(a === 'exterior' ? { room: A, p, parallax, lamps: rooms.map((r) => [r, 1]), gain: lift(A.path.at(p)) } : { room: A, p, parallax }); return }
   engine.progress(A, 1); engine.progress(B, 0)
+  // The deck chapter shows only the kitchen behind its windows. Once the open gable is out of view, so does the way to it, or the lights below would go out on arrival
+  if (b === 'decking' && p > 0.85) for (const r of engine.rooms.values()) if (r.def.room && r.def.id !== 'kitchen') { r.stage.group.visible = false; if (r.gi) r.gi.grid.visible = false }
   if (alone) {
     const r = alone === 'a' ? A : B, c = linkPath(A, B).at(p), own = (v: number[]) => [v[0] - r.origin.x, v[1] - r.origin.y, v[2] - r.origin.z] as [number, number, number]
     for (const q of engine.rooms.values()) { q.stage.group.visible = q === r; if (q.gi) q.gi.grid.visible = q === r }

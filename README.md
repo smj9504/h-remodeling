@@ -18,7 +18,13 @@ npm run build && npm run e2e
 | Home headline, section headings, home search description | `src/app/page.tsx`, `src/components/Sections.tsx`, `src/app/layout.tsx` |
 | Rooms and finishes in 3D | `src/three/scenes/*` (read `src/three/README.md` first) |
 
-The quote form sends mail through Gmail. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (see `.env.example`). Use a separate Gmail account for sending: when it is the same as the inbox that receives the requests, Reply goes back to yourself. Without the password the form tells visitors to call instead.
+The quote form sends mail through Gmail. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` in the Vercel project settings, or in `.env.local` on your own computer (see `.env.example`). Use a separate Gmail account for sending: when it is the same as the inbox that receives the requests, Reply goes back to yourself. Without the password the form tells visitors to call instead.
+
+## Publishing
+
+Vercel builds the site from the `main` branch: merging to `main` puts it online. Every other branch gets a preview address. A company site needs a paid (Pro) plan there, because the free one is for personal use only. A full walk through the home page loads about 750 files, 33 MB on a phone and 45 MB on a computer.
+
+The addresses of the previous site are forwarded in `next.config.ts`. Its Sanity project, `/studio` and the `NEXT_PUBLIC_SANITY_*` variables are no longer used.
 
 ## Pictures
 
@@ -32,4 +38,6 @@ Set `BPY_PYTHON` to a Python that has the `bpy` package and `PHOTO_PYTHON` to on
 
 `tools/photo.py` can redraw a still with a free image model (FLUX.2 klein 4B, Apache 2.0). It is not used for scroll frames: details change from one frame to the next.
 
-After rendering anything run `npm run manifest`.
+After rendering or replacing a picture run `npm run manifest`.
+
+To use a photo of a real job in the price tool, replace the file of the same name in `public/renders`, run `npm run manifest`, and change the words that call the pictures 3D renderings: `VISUAL_NOTE` in `src/content/site.ts`, and the notes in `src/components/estimator/Estimator.tsx`, `src/components/Sections.tsx` and `src/app/[service]/page.tsx`.

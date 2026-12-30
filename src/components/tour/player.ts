@@ -103,7 +103,8 @@ export class TourPlayer {
     }
     const now = this.steps.findLast((el) => m.p >= +el.dataset.at!); if (now !== this.step) { this.steps.forEach((el) => el.toggleAttribute('data-on', el === now)); this.step = now }
     if (chapter !== this.chapter) { this.chapter = chapter; this.stage.dataset.chapter = chapter; this.stage.querySelectorAll<HTMLElement>('[data-jump]').forEach((el) => { if (el.dataset.jump === chapter) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current') }) }
-    this.stage.style.setProperty('--p', s.kind === 'phase' ? m.p.toFixed(4) : '0')
+    // The tape stays that of the room being left until its name changes
+    this.stage.style.setProperty('--p', s.kind === 'phase' ? m.p.toFixed(4) : s.kind === 'link' && m.t <= 0.45 ? '1' : '0')
     return !film || this.frames.rested
   }
   /** What to load: this strip, the next two, then the previous one. */

@@ -128,7 +128,7 @@ export class FramePlayer {
     this.lean += (goal - this.lean) * (1 - Math.exp(-dt * 7)); if (Math.abs(goal - this.lean) < 0.003) this.lean = goal; else this.rested = !still
     let f = Math.min(s.n - 1, Math.max(0, at + this.lean)); if (Math.abs(f - Math.round(f)) < 0.003) f = Math.round(f)
     this.shown = f / (s.n - 1)
-    const i = Math.floor(f), t = f - i, mix = Math.min(1, Math.max(0, (t - 0.3) / 0.4)), two = t > 0
+    const i = Math.floor(f), t = f - i, mix = Math.min(1, Math.max(0, (t - 0.44) / 0.12)) /* short, because what stands close to the camera shows twice while both are visible */, two = t > 0
     const id = `${key}|${f.toFixed(3)}|${this.canvas.width}x${this.canvas.height}`; if (id === this.last) return true
     this.far = 0; const a = s.blobs[i] && this.bitmap(key, i), b = two && s.blobs[i + 1] ? this.bitmap(key, i + 1) : null
     if (a && b) {
@@ -144,16 +144,16 @@ export class FramePlayer {
   private put(b: ImageBitmap, alpha = 1, m = STILL, x = this.ctx!) {
     x.globalAlpha = alpha; this.space(b, m, x); x.drawImage(b, 0, 0, 1, 1); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1
   }
-  /** Draw in fractions of the moved picture, which covers the canvas when it has not moved */
+  /** Draw in fractions of the moved picture, which covers the canvas when it has not moved. An upright picture loses its top first: there is ceiling or sky, and at the bottom the text needs the room. */
   private space(b: ImageBitmap, m: Affine, x: CanvasRenderingContext2D) {
     const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), w = b.width * k, h = b.height * k
-    x.setTransform(m[0] * w, m[1] * h, m[2] * w, m[3] * h, (W - w) / 2 + m[4] * w, (H - h) / 2 + m[5] * h)
+    x.setTransform(m[0] * w, m[1] * h, m[2] * w, m[3] * h, (W - w) / 2 + m[4] * w, (H - h) / (b.height > b.width ? 1 : 2) + m[5] * h)
   }
   /** Like `put`, but a side of the picture that ends inside the canvas fades out, over more of it the further in it ends */
   private lay(b: ImageBitmap, alpha: number, m: Affine) {
-    const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), u = (1 - W / (b.width * k)) / 2, v = (1 - H / (b.height * k)) / 2
+    const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), u = (1 - W / (b.width * k)) / 2, spare = 1 - H / (b.height * k), v = b.height > b.width ? spare : spare / 2, v1 = v + 1 - spare
     // The corners of the canvas in the moved picture: beyond 0..1 there is nothing to show
-    const back = after(STILL, m), C = [[u, v], [1 - u, v], [u, 1 - v], [1 - u, 1 - v]].map(([x, y]) => [back[0] * x + back[2] * y + back[4], back[1] * x + back[3] * y + back[5]])
+    const back = after(STILL, m), C = [[u, v], [1 - u, v], [u, v1], [1 - u, v1]].map(([x, y]) => [back[0] * x + back[2] * y + back[4], back[1] * x + back[3] * y + back[5]])
     const X = C.map((c) => c[0]), Y = C.map((c) => c[1]), bare = [-Math.min(...X), Math.max(...X) - 1, -Math.min(...Y), Math.max(...Y) - 1]
     if (Math.max(...bare) < 0.0005) return this.put(b, alpha, m)
     const c = (this.spare ??= document.createElement('canvas')); if (c.width !== W || c.height !== H) { c.width = W; c.height = H }

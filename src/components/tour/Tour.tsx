@@ -47,7 +47,7 @@ export function Tour({ chapters, house = false, opening }: { chapters: ChapterId
           const c = CHAPTERS.find((q) => q.id === id)!, [Title, Phase] = house ? ['h2', 'h3'] as const : ['h1', 'h2'] as const
           return (
             <article key={id} className="story">
-              <header data-copy={`${id}.title ${id}.before`} {...(!house && i === 0 ? { 'data-on': '' } : {})}><Title>{c.title} <small>{c.name}</small></Title></header>
+              <header data-copy={`${id}.title ${id}.before`} {...(!house && i === 0 ? { 'data-on': '' } : {})}><Title>{c.title} <small>{c.name}{house ? '' : ' in Virginia and Maryland'}</small></Title></header>
               {PHASE_IDS.map((ph) => {
                 const still = frameAt('wide', id, MOMENT[ph])
                 return (

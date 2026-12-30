@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#16211d', width: 'device-width', initialScale: 1 }
 
 const jsonLd = {
-  '@context': 'https://schema.org', '@type': 'HomeAndConstructionBusiness', name: BUSINESS.name, url: BUSINESS.url, telephone: BUSINESS.phoneHref.slice(4), email: BUSINESS.email, sameAs: [BUSINESS.instagram],
+  '@context': 'https://schema.org', '@type': 'HomeAndConstructionBusiness', name: BUSINESS.name, url: BUSINESS.url, telephone: BUSINESS.phoneHref.slice(4), email: BUSINESS.email, sameAs: [BUSINESS.instagram, BUSINESS.facebook],
   areaServed: AREAS.map((a) => ({ '@type': 'State', name: a.state })),
   openingHours: BUSINESS.hours.map((h) => h[2]),
   ...(BUSINESS.address ? { address: { '@type': 'PostalAddress', addressLocality: BUSINESS.address.town, addressRegion: BUSINESS.address.state, postalCode: BUSINESS.address.zip, addressCountry: 'US' } } : {}),

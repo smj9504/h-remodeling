@@ -8,6 +8,7 @@ export const BUSINESS = {
   phoneHref: 'tel:+17035859517',
   email: 'hremodeling05@gmail.com',
   instagram: 'https://www.instagram.com/hremodeling05',
+  facebook: 'https://www.facebook.com/profile.php?id=61584490866793',
   /** Day, hours as shown, hours as search engines read them */
   hours: [['Monday to Friday', '8 am to 6 pm', 'Mo-Fr 08:00-18:00'], ['Saturday', '9 am to 5 pm', 'Sa 09:00-17:00']] as const,
   /** Business address for search engines, same as on the Google Business Profile. Left out of the page until it is filled in. */
@@ -62,7 +63,7 @@ export const CHAPTERS: Chapter[] = [
       before: { label: 'Before', text: 'Orange oak, a low soffit, and a wall between the cook and everyone else.' },
       design: { label: 'Design', text: 'Cabinets, island and walkways drawn to size in your own kitchen.' },
       demolition: { label: 'Demolition', text: 'Cabinets and floor come out and the walls are opened, so old pipes and wiring can be seen and dealt with. The wall comes down once the ceiling is held up.', steps: [[0, 'Appliances and cabinets out'], [0.344, 'Soffit and walls opened'], [0.376, 'Drywall off the dividing wall'], [0.4085, 'Ceiling held up, studs cut out'], [0.431, 'Cleared to the studs']] },
-      construction: { label: 'Construction', text: 'New drains, water lines and wiring go in first and are tested. Then drywall, paint and floor, cabinets, stone and tile, and last the sink, doors and appliances.', steps: [[0, 'Floor opened for plumbing'], [0.4485, 'New drain under the floor'], [0.4645, 'Water, gas and wiring'], [0.4805, 'Pipes tested and inspected'], [0.4885, 'New subfloor over the pipes'], [0.504, 'Insulation'], [0.527, 'Drywall'], [0.556, 'Joints taped and finished'], [0.579, 'Paint'], [0.6155, 'Floor scraped, felt rolled out'], [0.6315, 'Oak floor'], [0.675, 'Cabinet boxes, set level'], [0.7475, 'Counters measured and set'], [0.7755, 'Tile'], [0.7895, 'Sink connected, doors hung'], [0.8075, 'Appliances and lights']] },
+      construction: { label: 'Construction', text: 'New drains, water lines and wiring go in first and are tested. A new beam takes over from the temporary wall. Then drywall, paint and floor, cabinets, stone and tile, and last the sink, doors and appliances.', steps: [[0, 'Floor opened for plumbing'], [0.4485, 'New drain under the floor'], [0.4645, 'Water, gas and wiring'], [0.4805, 'Pipes tested and inspected'], [0.4885, 'New subfloor over the pipes'], [0.504, 'New beam in, then insulation'], [0.527, 'Drywall'], [0.556, 'Joints taped and finished'], [0.579, 'Paint'], [0.6155, 'Floor scraped, felt rolled out'], [0.6315, 'Oak floor'], [0.675, 'Cabinet boxes, set level'], [0.7475, 'Counters measured and set'], [0.7755, 'Tile'], [0.7895, 'Sink connected, doors hung'], [0.8135, 'Faucet, appliances and lights']] },
       finished: { label: 'Finished', text: 'White shaker, warm wood, quartz and gold, with an island everyone ends up at.' },
     },
     styles: [
@@ -77,11 +78,11 @@ export const CHAPTERS: Chapter[] = [
     lead: 'A look many homeowners ask for: large marble-look tile, a glass shower with a lit niche, warm wood and brushed gold.',
     metaDescription: 'Bathroom remodeling in Virginia and Maryland. See a dated bathroom become a walk-in shower and freestanding tub in 3D, then get a price range.',
     phases: {
-      before: { label: 'Before', text: 'A corner tub nobody fills, a tight shower stall and a row of globe lights.' },
+      before: { label: 'Before', text: 'A corner tub nobody fills and a tight shower stall.' },
       design: { label: 'Design', text: 'Shower, tub and vanity placed to the inch, with the drains in mind.' },
       demolition: { label: 'Demolition', text: 'Tile, tub and vanity come out, down to the studs, joists and old pipes. Water damage is easy to miss until the walls are open, so everything rotten goes too.', steps: [[0, 'Vanity, toilet and mirrors out'], [0.3373, 'Shower and tub tile off'], [0.3532, 'Old tub out, walls opened'], [0.3929, 'Rotten subfloor cut out'], [0.4087, 'Down to studs and joists']] },
-      construction: { label: 'Construction', text: 'New drains and water lines, waterproofing on every wet wall, then large tile set and leveled one piece at a time.', steps: [[0, 'Old drains cut out'], [0.4563, 'Joists repaired, new drains'], [0.4643, 'Hot and cold water lines'], [0.4722, 'New subfloor over the pipes'], [0.4881, 'Shower, niche and bench framed'], [0.5119, 'Valves and wiring'], [0.5357, 'Insulation'], [0.5437, 'Cement board'], [0.5754, 'Sloped pan, then waterproofing'], [0.623, 'Large tile, set to a laser line'], [0.6944, 'Floor tile'], [0.75, 'Grout'], [0.7738, 'Tub, wood slats and vanity'], [0.8135, 'Gold fixtures and glass']] },
-      finished: { label: 'Finished', text: 'A walk-in shower, a lit niche and a freestanding tub under the window.' },
+      construction: { label: 'Construction', text: 'New drains and water lines, waterproofing on every wet wall, then large tile set and leveled one piece at a time.', steps: [[0, 'Old drains cut out'], [0.4563, 'Joists repaired, new drains'], [0.4643, 'Hot and cold water lines'], [0.4722, 'New subfloor over the pipes'], [0.4881, 'Shower, niche and bench framed'], [0.5119, 'Valves and wiring'], [0.5357, 'Insulation'], [0.5437, 'Cement board'], [0.5754, 'Sloped pan, then waterproofing'], [0.623, 'Large tile, set to a laser line'], [0.6944, 'Floor tile'], [0.75, 'Grout'], [0.7738, 'Tub and wood slats'], [0.8135, 'Gold fixtures and glass']] },
+      finished: { label: 'Finished', text: 'A walk-in shower, a lit niche and a freestanding tub.' },
     },
     styles: [
       { id: 'woodland', name: 'Stone, wood and gold', about: 'Marble-look tile, oak vanity', tier: 'best', layout: 'primary' },
@@ -98,7 +99,7 @@ export const CHAPTERS: Chapter[] = [
       before: { label: 'Before', text: 'Gray, cupped boards, loose balusters, and posts that lean.' },
       design: { label: 'Design', text: 'Size, stairs and railing drawn in place, one story up, before we order a board.' },
       demolition: { label: 'Demolition', text: 'The old deck comes apart board by board and leaves the yard. Then we look at the wall it was fastened to, because that is where the rot hides.', steps: [[0, 'Railing and stairs off'], [0.3294, 'Old boards up'], [0.377, 'Joists and posts down'], [0.4087, 'Ledger off, rot behind it']] },
-      construction: { label: 'Construction', text: 'The wall is repaired and flashed first. Then footings, posts, beam and joists, and after that the boards, stairs and railing.', steps: [[0, 'Wall repaired and flashed'], [0.4563, 'Layout, then footings dug'], [0.4722, 'New ledger, concrete poured'], [0.504, 'Posts and beam'], [0.5278, 'Joists on hangers'], [0.623, 'Joists taped'], [0.631, 'Deck boards'], [0.7183, 'Stairs'], [0.7579, 'Patio underneath'], [0.7738, 'Railing'], [0.8294, 'Lights']] },
+      construction: { label: 'Construction', text: 'The wall is repaired and flashed first. Then footings, posts, beam and joists, and after that the boards, stairs and railing.', steps: [[0, 'Rotten wall cut open'], [0.4563, 'Wall repaired and flashed, footings dug'], [0.4722, 'New ledger, concrete poured'], [0.504, 'Posts and beam'], [0.5278, 'Joists on hangers'], [0.623, 'Joists taped'], [0.631, 'Deck boards'], [0.7183, 'Stairs'], [0.7579, 'Patio underneath'], [0.7738, 'Railing'], [0.8294, 'Lights']] },
       finished: { label: 'Finished', text: 'Room to cook, eat and sit out until the lights come on.' },
     },
     styles: [

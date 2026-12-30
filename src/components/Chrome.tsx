@@ -23,7 +23,7 @@ export function Footer() {
   return (
     <footer className="foot">
       <div className="foot-cols">
-        <div><p className="brand"><Mark />H Remodeling</p><p><a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a><br /><a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a><br /><a href={BUSINESS.instagram} rel="noopener">Instagram</a></p></div>
+        <div><p className="brand"><Mark />H Remodeling</p><p><a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a><br /><a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a><br /><a href={BUSINESS.instagram} rel="noopener">Instagram</a><br /><a href={BUSINESS.facebook} rel="noopener">Facebook</a></p></div>
         <nav aria-label="All services"><h2>Services</h2><ul>{CHAPTERS.map((c) => <li key={c.id}><Link href={`/${c.id}`}>{c.name}</Link></li>)}{ADDONS.map((a) => <li key={a.id}><Link href={`/#${a.id}`}>{a.name}</Link></li>)}</ul></nav>
         <div><h2>Hours</h2><dl>{BUSINESS.hours.map(([d, h]) => <div key={d}><dt>{d}</dt><dd>{h}</dd></div>)}</dl></div>
         <div><h2>Where we work</h2>{AREAS.map((a) => <p key={a.state}>{a.state}</p>)}</div>

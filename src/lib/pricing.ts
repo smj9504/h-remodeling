@@ -37,9 +37,9 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     id: 'basement', round: 1000,
     size: { min: 400, max: 2000, start: 1000, step: 50, what: 'Floor area to finish', marks: [{ size: 600, label: 'Townhouse' }, { size: 1000, label: 'Typical colonial' }, { size: 1500, label: 'Large single-family' }] },
     tiers: [
-      { id: 'good', name: 'Essential', includes: 'Framing, insulation, drywall or painted open ceiling, basic recessed lights, carpet or entry-level plank floor, permits.', base: [10000, 14000], rate: [40, 58] },
+      { id: 'good', name: 'Essential', includes: 'Framing, insulation, drywall or painted open ceiling, basic recessed lights, heating and cooling extended, carpet or entry-level plank floor, permits.', base: [10000, 14000], rate: [40, 58] },
       { id: 'better', name: 'Mid-range', includes: 'Drywall ceiling, layered recessed lighting, quality plank floor over subfloor, one or two partitions, trim, heating and cooling extended, permits.', base: [14000, 20000], rate: [54, 76] },
-      { id: 'best', name: 'High-end', includes: 'Built-ins or a media wall, accent and cove lighting, premium flooring, upgraded trim, sound insulation, permits.', base: [20000, 30000], rate: [76, 108] },
+      { id: 'best', name: 'High-end', includes: 'Everything in Mid-range, plus built-ins or a media wall, accent and cove lighting, premium flooring, upgraded trim and sound insulation.', base: [20000, 30000], rate: [76, 108] },
     ],
     layouts: [
       { id: 'open', name: 'One open room', about: 'Family room, gym or play space' },
@@ -68,7 +68,7 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
       { id: 'powder', name: 'Powder room', about: 'Toilet and sink only', factor: 0.7, typical: 25 },
       { id: 'hall', name: 'Tub and shower combo', about: 'The classic 5 × 8 hall bath', factor: 1, typical: 40 },
       { id: 'walkin', name: 'Walk-in shower', about: 'Tiled shower with glass', factor: 1.12, typical: 50 },
-      { id: 'primary', name: 'Freestanding tub + shower room', about: 'Primary bath with double vanity', factor: 1.25, typical: 100 },
+      { id: 'primary', name: 'Freestanding tub + shower room', about: 'Primary bath with double vanity', factor: 1.12, add: { good: [5000, 12000], better: [6000, 13000], best: [8000, 16000] }, typical: 100 },
     ],
     extras: [
       { id: 'heated', name: 'Heated floor', price: [2000, 4500], per: 'each', tiers: ['good', 'better'] },
@@ -105,8 +105,8 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     size: { min: 100, max: 800, start: 320, step: 10, what: 'Deck area', marks: [{ size: 140, label: 'Table for four' }, { size: 320, label: '16 × 20 ft' }, { size: 500, label: 'Dining + lounge' }] },
     tiers: [
       { id: 'good', name: 'Wood', includes: 'Footings, frame, pressure-treated boards (cedar is an option below), wood railing, one stair, permit.', base: [2800, 4500], rate: [48, 70] },
-      { id: 'better', name: 'Composite', includes: 'Pressure-treated frame, mid-range composite boards, composite or aluminum railing, one stair, permit.', base: [5000, 7000], rate: [64, 95] },
-      { id: 'best', name: 'Premium composite or PVC', includes: 'Top-line boards with hidden fasteners and a border, aluminum or cable railing, one stair, permit.', base: [4500, 6800], rate: [98, 138] },
+      { id: 'better', name: 'Composite', includes: 'Pressure-treated frame, mid-range composite boards with hidden fasteners, composite or aluminum railing, one stair, permit.', base: [5000, 7000], rate: [64, 95] },
+      { id: 'best', name: 'Premium composite or PVC', includes: 'Top-line boards and a border, hidden fasteners, aluminum or cable railing, one stair, permit.', base: [4500, 6800], rate: [98, 138] },
     ],
     layouts: [
       { id: 'ground', name: 'Near the ground', about: 'Up to about 4 ft high', factor: 1 },
@@ -145,7 +145,7 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     tiers: [
       { id: 'good', name: 'Siding', includes: 'Soft wash of the house siding.', base: [150, 220], rate: [0.11, 0.165] },
       { id: 'better', name: 'Siding, driveway and walk', includes: 'Siding plus a two-car driveway and the front walk.', base: [300, 460], rate: [0.125, 0.185] },
-      { id: 'best', name: 'Whole exterior', includes: 'Siding, driveway, walks and one deck or patio in a single visit.', base: [380, 560], rate: [0.135, 0.195] },
+      { id: 'best', name: 'Whole exterior', includes: 'Siding, driveway, walks and one deck or patio, at a lower price because it is one visit.', base: [380, 560], rate: [0.135, 0.195] },
     ],
     layouts: [
       { id: 'two', name: 'Two stories', about: 'Most colonials', factor: 1 },
@@ -157,7 +157,8 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
       { id: 'heavy', name: 'Heavy green algae or black stains', price: [1.35, 1.35], per: 'factor' },
       { id: 'fence', name: 'Fence, up to 100 ft', price: [320, 465], per: 'each' },
       { id: 'patio', name: 'Patio', price: [150, 290], per: 'each', tiers: ['good', 'better'] },
-      { id: 'deck', name: 'Deck', price: [175, 400], per: 'each' },
+      { id: 'deck', name: 'Deck', price: [175, 400], per: 'each', tiers: ['good', 'better'] },
+      { id: 'second', name: 'A second deck or patio', price: [150, 400], per: 'each', tiers: ['best'] },
     ],
   },
   epoxy: {

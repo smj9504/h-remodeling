@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import sharp from 'sharp'
-const frames = {}, images = {}, tracks = {}, hash = createHash('sha1'), ls = (d) => (existsSync(d) ? readdir(d) : [])
+// The label files next to the pictures stay on the computer that rendered them, so elsewhere the tracks we have are kept
+const tracks = JSON.parse(await readFile('src/content/note-tracks.json', 'utf8').catch(() => '{}'))
+const frames = {}, images = {}, hash = createHash('sha1'), ls = (d) => (existsSync(d) ? readdir(d) : [])
 for (const set of await ls('public/frames')) for (const strip of await ls(`public/frames/${set}`)) {
   const files = (await readdir(`public/frames/${set}/${strip}`)).sort(), pics = files.filter((f) => f.endsWith('.webp')); if (!pics.length) continue
   if (+pics.at(-1).slice(0, 3) !== pics.length - 1) { console.log(`skipped ${set}/${strip}: frames are missing`); continue }

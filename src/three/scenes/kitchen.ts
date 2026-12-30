@@ -83,7 +83,7 @@ export const kitchen: SceneDef = {
       ],
       notes: [
         { p: [0.03, 0.12], at: [-0.95, 2.42, -0.5], text: 'Fluorescent box' }, { p: [0.03, 0.12], at: [-1.6, 2.4, -2.23], text: 'Boxed-in soffit' }, { p: [0.19, 0.28], at: [0.6, 1.75, PART_Z], text: 'Wall comes out' },
-        { p: [0.374, 0.392], at: [SINK - 3.1, 0.5, -2.6], text: 'Old copper and iron' }, { p: [0.412, 0.436], at: [-0.6, 1.9, PART_Z - 0.62], text: 'Temporary wall' }, { p: [0.458, 0.4875], at: [-0.35, -0.1, -2.36], text: 'New drain, on a slope' }, { p: [0.4805, 0.5035], at: [SINK - 3.2, 0.74, -2.55], text: 'Pressure test' }, { p: [0.785, 0.815], at: [-0.9, TOP, IZ], text: 'Quartz island top' }, { p: [0.965, 1], at: [-2.74, 2.4, 0.75], text: 'Cabinets to ceiling' },
+        { p: [0.374, 0.392], at: [SINK - 3.1, 0.5, -2.6], text: 'Old copper and iron' }, { p: [0.412, 0.436], at: [-0.6, 1.9, PART_Z - 0.62], text: 'Temporary wall' }, { p: [0.458, 0.4875], at: [-0.35, -0.1, -2.36], text: 'New drain, on a slope' }, { p: [0.4805, 0.5035], at: [SINK - 3.2, 0.74, -2.55], text: 'Pressure test' }, { p: [0.785, 0.815], at: [-0.9, TOP, IZ], text: 'Quartz, covered for now' }, { p: [0.965, 1], at: [-2.74, 2.4, 0.75], text: 'Cabinets to ceiling' },
       ],
       lamps: k.lamps, sun: (p) => ({ dir: REAR_SUN, day: 0.85, cloud: 0.7, intensity: 4 + 9 * smooth(seg(p, 0.42, 0.9)) }),
       gi: [{ id: 'before', p: 0.06 }, { id: 'open', p: 0.42 }, { id: 'white', p: 0.8 }, { id: 'after', p: 0.885 }], envSwitch: 0.5,
