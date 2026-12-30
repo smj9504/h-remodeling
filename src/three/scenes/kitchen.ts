@@ -119,10 +119,10 @@ class Kit {
       { pos: [-0.35, 2.55, -0.7], target: [-0.35, 0, -0.7], intensity: 17 * f, color: '#f1f3e0', angle: 1.35, penumbra: 1, shadow: true },
       { pos: [2.55, 2.35, -0.35], target: [-1.4, 0.8, -0.3], intensity: 27 * work, color: '#ffe9cc', angle: 1.1, shadow: true, distance: 12 },
       { pos: [IX, 2.68, IZ], target: [IX, 0, IZ], intensity: 15 * n, color: warm, angle: 1.2, penumbra: 1, shadow: true },
-      { pos: [-1.75, 2.68, -1.3], target: [-2.5, 0.9, -1.5], intensity: 9 * n, color: warm, angle: 1.05, penumbra: 1, shadow: true },
-      { pos: [1.4, 2.68, 1.5], target: [0.7, 0, 0.9], intensity: 9 * n, color: warm, angle: 1.05, penumbra: 1, shadow: true },
+      { stand: true, pos: [-1.75, 2.68, -1.3], target: [-2.5, 0.9, -1.5], intensity: 9 * n, color: warm, angle: 1.05, penumbra: 1, shadow: true },
+      { stand: true, pos: [1.4, 2.68, 1.5], target: [0.7, 0, 0.9], intensity: 9 * n, color: warm, angle: 1.05, penumbra: 1, shadow: true },
       { pos: [-2.78, 1.62, IZ], target: [-2.8, 0.9, IZ], intensity: 1.6 * n, color: w, angle: 1.2, penumbra: 1, distance: 2.5 },
-      { pos: [-1.75, 2.68, 1.4], target: [-2.6, 1.0, 1.3], intensity: 8 * n, color: warm, angle: 1.0, penumbra: 1 },
+      { stand: true, pos: [-1.75, 2.68, 1.4], target: [-2.6, 1.0, 1.3], intensity: 8 * n, color: warm, angle: 1.0, penumbra: 1 },
       { pos: [0, 2.0, 4.4], target: [0, 0.6, 4.4], intensity: 11 * n, color: warm, angle: 1.3, penumbra: 1 },
       { pos: [-0.35, 2.55, 3.6], target: [-0.35, 0, 4], intensity: 7 * seg(p, 0.36, 0.4) * (1 - n), color: '#ffe9cc', angle: 1.2, penumbra: 1 },
       // the closed-off front rooms, seen only when the whole house is open; aimed away from the old kitchen
@@ -325,7 +325,7 @@ const MID = -0.057, STACK = 3.62, PVC = 3.6
 
 /** Drywall, soffit and vinyl coming off in pieces, and the mess they make on the floor. */
 function tearOut(k: Kit) {
-  const { stage, m, n, w } = k, paint = m.surface('drywall', { color: '#d6ccb4' }), bare = m.surface('drywall', { color: '#cbc5b7' }), sage = m.surface('drywall', { color: '#d3d5c2' }), glue = m.surface('drywall', { color: '#a88f6b' }), grime = m.surface('drywall', { color: '#c6baa0' }), line = m.surface('drywall', { color: '#8c7b60' }), screw = m.plain({ color: '#3b352d', rough: 0.9 }), sy = 2.13
+  const { stage, m, n, w } = k, paint = m.surface('drywall', { color: '#d6ccb4' }), bare = m.surface('drywall', { color: '#cbc5b7' }), sage = m.surface('drywall', { color: '#d3d5c2' }), glue = m.surface('drywall', { color: '#a88f6b' }), grime = m.surface('drywall', { color: '#c6baa0' }), line = m.surface('drywall', { color: '#aa9c80' }), screw = m.plain({ color: '#3b352d', rough: 0.9 }), sy = 2.13
   // caulk and grease along the edge of what hung there, and the screw holes, two at every stud
   const edge = (q: Opening): Opening[] => { const o: Opening[] = [], cut = (a: number, b: number, f: (u: number, v: number, t: number) => Opening) => { for (let u = a, i = 0; u < b; i++) { const v = Math.min(b, u + 0.05 + 0.11 * (((i * 37 + Math.round(a * 91)) % 23) / 23)); if ((i * 7 + Math.round(b * 13)) % 9) o.push(f(u, v, 0.0016 + 0.0042 * (((i * 29 + Math.round(b * 57)) % 17) / 17))); u = v } }; cut(q[1], q[3], (u, v, t) => [q[0], u, q[0] + t, v]); cut(q[1], q[3], (u, v, t) => [q[2] - t, u, q[2], v]); cut(q[0], q[2], (u, v, t) => [u, q[1], v, q[1] + t]); return o }
   const holes = (q: Opening): Opening[] => { const o: Opening[] = []; for (let x = Math.ceil(q[0] / 0.406) * 0.406 + 0.012; x < q[2]; x += 0.406) for (const y of [q[1] + 0.05, q[3] - 0.06]) for (const d of [0, 0.035]) o.push([x + d * 0.15 - 0.0028, y + d - 0.0028, x + d * 0.15 + 0.0028, y + d + 0.0028]); return o }
@@ -643,7 +643,7 @@ function machines(k: Kit) {
 function lights(k: Kit) {
   const { stage, m, n, w, on } = k, proto = canLight(stage), ring = (proto.children[0] as THREE.Mesh).geometry, lens = (proto.children[1] as THREE.Mesh).geometry
   const cans = CANS.map(([x, z], i) => ({ p: [x, H - 0.003, z] as V3, in: stagger(i, CANS.length, 0.822, 0.834, 0.5) }))
-  stage.field(ring, m.plain({ color: '#f4f2ec', rough: 0.4 }), cans, { from: [0, -0.3, 0], castShadow: false }); stage.field(lens, k.glow('#fff0dc', (p) => 0.15 + 13 * on(p)), cans, { from: [0, -0.3, 0], castShadow: false })
+  stage.field(ring, m.plain({ color: '#f4f2ec', rough: 0.4 }), cans, { from: [0, -0.3, 0], castShadow: false }); { const shine = { power: 0, color: '#ffeedb' }; stage.field(lens, k.glow('#fff0dc', (p) => 0.15 + 13 * on(p)), cans, { from: [0, -0.3, 0], castShadow: false }).userData.can = shine; stage.tween((p) => { shine.power = 17 * on(p) }) }
   // opal globes on brass stems
   const opal = k.glow('#ffe9cf', (p) => 1.1 * on(p), '#f7f3ea')
   PENDANTS.forEach((x, i) => {

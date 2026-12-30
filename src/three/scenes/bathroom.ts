@@ -316,8 +316,9 @@ function mess(env: Env) {
   heap([-0.35, -0.0102, 0.62], 55, 56, { r: [0.22, 0.16], h: 0.05, n: 60, seed: 13, crumbs: 420, dust: false, mix: { mosaic: 1 } })
   for (const [x, z, w, d, a, b, y, sd, cover] of [[-0.7, -0.3, 1.9, 1.3, 43, 47, 0.0057, 1, 0.03], [-0.35, 0.3, 2.0, 1.7, 47, 50, -0.003, 2, 0.08], [-1.5, -1.2, 1.15, 1.15, 46, 50, -0.0104, 5, 0.12], [-1.65, 1.35, 0.85, 0.85, 44, 50, -0.0104, 6, 0.1], [0.78, 0.62, 2.8, 2.3, 51, 55, -0.0104, 3, 0], [0.8, 0.66, 2.8, 2.3, 55, 57, -0.0104, 4, -0.03]]) rest(demo.dust(stage, w, d, { seed: sd, cover, h: 0.003, color: '#cfc9bc' }), [x, y, z], 0, a, b)
   // and all over the floor: broken board and tile of every size, gravel and grain
-  const floorOf = (a: number, b: number, n: number, crumbs: number, seed: number, mix: demo.HeapOptions['mix'], y: number) => heap([0, y, 0], a, b, { r: [2.1, 1.8], over: [X0 + 0.04, Z0 + 0.04, X1 - 0.1, Z1 - 0.04], h: 0.04, n, crumbs, seed, dust: false, mix })
-  floorOf(44, 46, 160, 700, 91, { mosaic: 2, tile: 5, drywall: 3 }, 0.004); floorOf(46, 48, 420, 1500, 92, { mosaic: 1.6, tile: 4, drywall: 8, trim: 0.2 }, 0.004); floorOf(48, 50, 560, 1900, 93, { mosaic: 1.8, tile: 5, drywall: 9, trim: 0.2, fluff: 0.1 }, -0.001); floorOf(50, 53, 240, 1400, 94, { mosaic: 3, tile: 6, drywall: 3 }, -0.0085)
+  const floorOf = (a: number, b: number, n: number, crumbs: number, seed: number, mix: demo.HeapOptions['mix'], y: number, open: Opening[] = [[-1.63, -1.38, -1.47, -1.22]]) => heap([0, y, 0], a, b, { open, r: [2.1, 1.8], over: [X0 + 0.04, Z0 + 0.04, X1 - 0.1, Z1 - 0.04], h: 0.04, n, crumbs, seed, dust: false, mix })
+  floorOf(44, 46, 160, 700, 91, { mosaic: 2, tile: 5, drywall: 3 }, 0.004); floorOf(46, 48, 420, 1500, 92, { mosaic: 1.6, tile: 4, drywall: 8, trim: 0.2 }, 0.004); floorOf(48, 50, 560, 1900, 93, { mosaic: 1.8, tile: 5, drywall: 9, trim: 0.2, fluff: 0.1 }, -0.001); floorOf(50, 52, 240, 1400, 94, { mosaic: 3, tile: 6, drywall: 3 }, -0.0085, [[X0 - 1, -1.72, -1.17, -0.79]])
+  const [wz0, wx, wz1] = CUT.strip; floorOf(52, 53, 150, 900, 95, { mosaic: 3, tile: 6, drywall: 3 }, -0.0085, [[X0 - 1, Z0 - 1, S.x1, wz0], [X0 - 1, wz0, wx, wz1], [X0 - 1, wz1, S.x1, S.z], [X0 - 1, S.z, CUT.toilet[0], CUT.toilet[1]]])
   rest(demo.looseBatt(stage, 4, 1.0), [0.95, 0.002, -0.85], 0.5, 48, 51)
   // tools, where they were put down
   rest(demo.sledge(stage), [0.12, 0.02, -1.6], [-0.18, 0.3, 0], 43, 45); rest(demo.sledge(stage), [0.42, 0.02, -1.6], [-0.18, 0.2, 0], 47, 52); rest(demo.pryBar(stage), [-0.66, 0.02, 0.36], [Math.PI / 2, 0, 0.5], 41, 46); rest(demo.pryBar(stage), [-0.42, -0.002, 0.9], [Math.PI / 2, 0, -0.5], 49, 55)
@@ -659,7 +660,8 @@ function ledPlan({ ctx: { mats: m, stage }, put, L }: Env): bath.Strip[] {
   line([X1 - 0.24, 0.1, Z1 - 0.44], [X1 - 1.97, 0.1, Z1 - 0.44], 0.34, [0, -1, -0.3], 0.006)
   const my = 1.58, mu0 = X1 - 0.3, mu1 = X1 - 1.91; line([mu0, my + 0.4, Z1 - 0.06], [mu1, my + 0.4, Z1 - 0.06], 0.34, undefined, 0.006, false); line([mu0, my - 0.4, Z1 - 0.06], [mu1, my - 0.4, Z1 - 0.06], 0.34, undefined, 0.006, false)
   const g = t.group(); put(g, on(99));
-  for (const [i, [x, z]] of CANS.entries()) { const c = canLight(stage, 0.06); (c.userData.lens as THREE.Mesh).material = lens; c.position.set(x, H - 0.0015, z); put(c, on(100 + (i % 3) * 0.7)) }
+  const shine = { power: 0, color: '#ffeedd' }; stage.tween((p) => { shine.power = 17 * lit(p) })
+  for (const [i, [x, z]] of CANS.entries()) { const c = canLight(stage, 0.06); (c.userData.lens as THREE.Mesh).material = lens; (c.userData.lens as THREE.Mesh).userData.can = shine; c.position.set(x, H - 0.0015, z); put(c, on(100 + (i % 3) * 0.7)) }
   return out
 }
 const CANS: [number, number][] = [[-1.72, -1.45], [-1.72, 0.12], [-1.72, 1.17], [-0.2, -1.2], [1.35, -1.2], [-0.2, 0.75], [0.62, 0.75], [1.45, 0.75]]
@@ -729,7 +731,7 @@ function story(ex: number): SceneInstance {
     ],
     lamps(p) {
       const k = smooth(seg(p, ...T.lights)), old = p < F(40) ? 1 : 0, work = p >= F(40) && p < F(106) && k < 0.6 ? 1 : 0, up = p >= F(BOUNCE), warm = '#fff1e2', tidy = seg(p, 0.76, 0.8) * (1 - k)
-      const down = (x: number, z: number, i: number, angle = 0.9, o: Partial<Lamp> = {}): Lamp => ({ pos: [x, 2.57, z], target: [x, 0, z], intensity: i * k * 0.66, angle, penumbra: 0.9, color: warm, ...o })
+      const down = (x: number, z: number, i: number, angle = 0.9, o: Partial<Lamp> = {}): Lamp => ({ pos: [x, 2.57, z], target: [x, 0, z], intensity: i * k * 0.66, angle, penumbra: 0.9, color: warm, stand: true, ...o })
       return [
         work ? { pos: up ? [1.72, 1.62, -1.1] : [1.25, 1.55, -1.3], target: up ? [1.69, 2.6, -1.06] : [-1.6, 1.0, -0.3], intensity: up ? 60 : 17, angle: up ? 1.2 : 1.05, color: '#fff0d8', shadow: true } : k > 0 ? down(0.62, 0.55, 6.5, 1.05, { shadow: true, target: [0.45, 0, 0.2] }) : { pos: [0.2, 2.5, 0.1], target: [0.2, 0, 0], intensity: 5 * old + 4 * tidy, angle: 1.25, penumbra: 1, color: tidy > 0 ? '#fff3e4' : '#ffe3bd', shadow: true },
         down(0.55, -1.05, 6, 0.95, { shadow: true }), down(-0.2, 0.75, 5, 0.95, { shadow: true }),
@@ -737,7 +739,7 @@ function story(ex: number): SceneInstance {
         ...(work && up ? [{ pos: [-0.1, 2.5, -0.2], target: [-0.1, 0, -0.2], intensity: 8, angle: 1.2, penumbra: 1, color: '#fff0d8' } as Lamp] : []),
         { pos: [-1.05, 3.6, -0.7], target: [-1.6, 0.2, -0.72], intensity: 9 + 7 * seg(p, 0.4, 0.8), angle: 0.62, penumbra: 1, color: day, distance: 9 },
         ...(old ? [{ pos: [0.44, 2.0, 1.5], target: [0.2, 0.6, -0.4], intensity: 5, angle: 1.3, penumbra: 1, color: '#ffd3a0' }, { pos: [1.24, 2.0, 1.5], target: [1.1, 0.6, -0.4], intensity: 5, angle: 1.3, penumbra: 1, color: '#ffd3a0' }] as Lamp[] : []),
-        down(-1.72, -1.45, 4, 0.8), down(-1.72, 0.12, 4, 0.8), down(-1.72, 1.17, 4, 0.9, work ? { intensity: p >= F(70) ? 2.4 : 0 } : {}), down(1.45, 0.75, 4.5, 0.95),
+        down(-1.72, -1.45, 4, 0.8), down(-1.72, 0.12, 4, 0.8), down(-1.72, 1.17, 4, 0.9, work ? { intensity: p >= F(70) ? 2.4 : 0, stand: false } : {}), down(1.45, 0.75, 4.5, 0.95),
       ]
     },
     // Thin overcast over the old room; the sun is out by the time walls are open

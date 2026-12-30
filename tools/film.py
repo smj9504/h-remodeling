@@ -9,10 +9,13 @@ def blur(v, r):
     for ax in (0, 1):
         k = np.exp(-np.arange(-2 * r, 2 * r + 1) ** 2 / (2 * r * r)); k /= k.sum(); v = np.apply_along_axis(lambda q: np.convolve(np.pad(q, 2 * r, mode='edge'), k, 'valid'), ax, v)
     return v
-BASE = dict(sun=1, env=1, lamps=1, strips=1, glow=1, white=(.955, 1, 1.085), contrast=1.16, colour=1.1, mean=.6, low=.37, crisp=.3, grain=.004)
+BASE = dict(sun=1, env=1, lamps=1, strips=1, glow=1, white=(.955, 1, 1.085), contrast=1.16, colour=1.1, mean=.6, low=.37, crisp=.3, grain=.004, cap=2.2, cans=1)
 def settings(look, places=None):
     """Photographic settings of the places a picture shows (look.json, "rooms"), blended by how much of each is in it: [[name, share], ...]"""
-    R = look.get('rooms', {}); site = dict(places or []).get('site', 0); places = [q for q in places or [] if q[0] != 'site']; one = BASE | ({'white': look['white']} if 'white' in look else {}); Q = [(one | R.get(n, {}), k) for n, k in places or [('', 1)]]; t = sum(k for _, k in Q) or 1; o = {}
+    R = look.get('rooms', {}); site = dict(places or []).get('site', 0); places = [q for q in places or [] if q[0] != 'site']; one = BASE | ({'white': look['white']} if 'white' in look else {}); 
+    # `work`: how a room is photographed until it is finished; a finished one is lit and exposed like a picture for a listing
+    def of(n): r = dict(R.get(n.split('/')[0], {})); w = r.pop('work', {}); return one | r | (w if n.endswith('/work') else {})
+    Q = [(of(n), k) for n, k in places or [('', 1)]]; t = sum(k for _, k in Q) or 1; o = {}
     for key in one: v = sum(np.log(np.maximum(np.asarray(q[key], float), 1e-4)) * k for q, k in Q) / t; o[key] = np.exp(v).tolist()
     # a room being torn apart is photographed with a phone: brighter, neutral, windows burnt out
     for key, v in (R.get('site', {}) if site else {}).items(): o[key] = np.exp(np.log(np.asarray(o[key], float)) * (1 - site) + np.log(np.asarray(v, float)) * site).tolist()
@@ -20,10 +23,10 @@ def settings(look, places=None):
 def grade(x, ex, P):
     white, contrast, colour = P['white'], P['contrast'], P['colour']
     x = x.astype(np.float32); H, W = x.shape[:2]
-    small = x[:H // 8 * 8, :W // 8 * 8].reshape(H // 8, 8, W // 8, 8, 3).mean((1, 3)); hot = np.clip(small - 1.6 / ex, 0, 12 / ex); glow = np.stack([blur(hot[..., i], 3) * .6 + blur(hot[..., i], 11) * .4 for i in range(3)], -1); yy = np.clip((np.arange(H) + .5) / 8 - .5, 0, glow.shape[0] - 1); xx = np.clip((np.arange(W) + .5) / 8 - .5, 0, glow.shape[1] - 1)
+    small = x[:H // 8 * 8, :W // 8 * 8].reshape(H // 8, 8, W // 8, 8, 3).mean((1, 3)); hot = np.clip(small - 1.6 / ex, 0, 12 / ex); glow = np.stack([blur(hot[..., i], 1) * .45 + blur(hot[..., i], 3) * .3 + blur(hot[..., i], 11) * .25 for i in range(3)], -1); yy = np.clip((np.arange(H) + .5) / 8 - .5, 0, glow.shape[0] - 1); xx = np.clip((np.arange(W) + .5) / 8 - .5, 0, glow.shape[1] - 1)
     y0 = np.floor(yy).astype(int); x0 = np.floor(xx).astype(int); y1 = np.minimum(y0 + 1, glow.shape[0] - 1); x1 = np.minimum(x0 + 1, glow.shape[1] - 1); fy = (yy - y0)[:, None, None]; fx = (xx - x0)[None, :, None]
     # A lamp or a window glows; a whole sky must not, or everything dark in front of it turns blue
-    open_sky = float(((small[..., 2] > 1.6 / ex) & (small[..., 2] > 2 * small[..., 0])).mean()); u = min(1, max(0, (open_sky - .01) / .06)); k = .16 * (1 - .9 * u * u * (3 - 2 * u))
+    open_sky = float(((small[..., 2] > 1.6 / ex) & (small[..., 2] > 2 * small[..., 0])).mean()); u = min(1, max(0, (open_sky - .01) / .06)); k = .2 * (1 - .9 * u * u * (3 - 2 * u))
     x = x + k * ((glow[y0][:, x0] * (1 - fx) + glow[y0][:, x1] * fx) * (1 - fy) + (glow[y1][:, x0] * (1 - fx) + glow[y1][:, x1] * fx) * fy)
     v, u = np.mgrid[0:H, 0:W]; q = np.hypot(((u + .5) / W - .5) * min(W / H, 1.8) / 1.6, (v + .5) / H - .5) * 1.25; t = np.clip((q - .25) / .7, 0, 1); x *= (1 - .2 * t * t * (3 - 2 * t))[..., None]
     R = np.array([[.6274, .3293, .0433], [.0691, .9195, .0113], [.0164, .0880, .8956]]); Ri = np.array([[1.6605, -.5876, -.0728], [-.1246, 1.1329, -.0083], [-.0182, -.1006, 1.1187]])

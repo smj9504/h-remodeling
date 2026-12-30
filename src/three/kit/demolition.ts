@@ -120,6 +120,8 @@ export interface HeapOptions {
   tilt?: number
   /** Strewn over a floor instead of heaped up: x0, z0, x1, z1. Thickest along the walls, thin where people walk. */
   over?: Opening
+  /** Where the floor is open: nothing can lie there. x0, z0, x1, z1 */
+  open?: Opening[]
 }
 /** Piece of broken floor slab, lying flat: old trowelled face on top, rough sides, soil stuck to the underside */
 function chunk(seed: number, w: number, d: number, t: number): Geo {
@@ -139,7 +141,7 @@ export function heap(s: Stage, o: HeapOptions): THREE.Group {
   /** Somewhere to land: in the heap, or anywhere on the floor it is strewn over */
   const spot = (wide: number): V2 => {
     if (!o.over) return [gauss() * rx * wide, gauss() * rz * wide]
-    const [x0, z0, x1, z1] = o.over; for (let i = 0; ; i++) { const x = x0 + (x1 - x0) * r(), z = z0 + (z1 - z0) * r(), e = Math.min(x - x0, x1 - x, z - z0, z1 - z), k = 0.12 + 1.5 * Math.max(0, thick(x * 1.7, z * 1.7) - 0.32) + 0.9 * Math.max(0, 1 - e / 0.3); if (r() < k || i > 8) return [x, z] }
+    const [x0, z0, x1, z1] = o.over; for (let i = 0; ; i++) { const x = x0 + (x1 - x0) * r(), z = z0 + (z1 - z0) * r(), e = Math.min(x - x0, x1 - x, z - z0, z1 - z), k = 0.12 + 1.5 * Math.max(0, thick(x * 1.7, z * 1.7) - 0.32) + 0.9 * Math.max(0, 1 - e / 0.3); if ((r() < k || i > 8) && !(o.open ?? []).some((q) => x > q[0] - 0.05 && x < q[2] + 0.05 && z > q[1] - 0.05 && z < q[3] + 0.05)) return [x, z] }
   }
   const pl = s.mats.surface('plaster', { vertexColors: true }), KIND: Record<Rubble, { geo: (i: number) => Geo; m: LitMaterial; v: number; size: V2; long?: number; t: number; flip?: number }> = {
     drywall: { geo: (i) => shard(i * 7 + 3, 0.36, 0.17 + 0.05 * (i % 4), 0.0127, paint, '#efebe2', i % 3 ? '#8f8577' : '#a59a88', 1), m: pl, v: 16, size: [0.16, 1.45], t: 0.0127, flip: 0.5 },

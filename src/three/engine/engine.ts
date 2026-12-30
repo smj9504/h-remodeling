@@ -216,12 +216,12 @@ export class Engine {
   }
 
   /** Lamps and camera of the current picture in world coordinates, for the path tracer */
-  lit: { room: string; pos: [number, number, number]; target: [number, number, number]; color: THREE.ColorRepresentation; power: number; angle: number; penumbra: number }[] = []
+  lit: { room: string; pos: [number, number, number]; target: [number, number, number]; color: THREE.ColorRepresentation; power: number; angle: number; penumbra: number; stand?: boolean }[] = []
   shot: CamState | null = null
 
   private setLamps(rooms: [Room, number][], gain = (_: Room) => 1) {
     const list = rooms.flatMap(([r, k]) => r.inst.lamps(r.p).map((l) => ({ ...l, r, power: l.intensity * k * gain(r) }))).filter((l) => l.power > 0), sh = list.filter((l) => l.shadow), pl = list.filter((l) => !l.shadow)
-    this.lit = list.map((l) => { const o = l.r.origin; return { room: l.r.def.id, pos: [l.pos[0] + o.x, l.pos[1] + o.y, l.pos[2] + o.z], target: [l.target[0] + o.x, l.target[1] + o.y, l.target[2] + o.z], color: l.color ?? '#ffe8cf', power: l.power, angle: l.angle ?? 0.85, penumbra: l.penumbra ?? 0.8 } })
+    this.lit = list.map((l) => { const o = l.r.origin; return { room: l.r.def.id, pos: [l.pos[0] + o.x, l.pos[1] + o.y, l.pos[2] + o.z], target: [l.target[0] + o.x, l.target[1] + o.y, l.target[2] + o.z], color: l.color ?? '#ffe8cf', power: l.power, angle: l.angle ?? 0.85, penumbra: l.penumbra ?? 0.8, stand: l.stand } })
     pl.unshift(...sh.splice(this.shadowLamps.length))
     const put = (s: THREE.SpotLight, l?: (typeof list)[number]) => {
       if (!l) { s.intensity = 0; return }
@@ -265,7 +265,10 @@ export class Engine {
     if (cam.aspect > 16 / 9) fov = THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(base / 2) * (16 / 9)) / cam.aspect))
     cam.fov = fov; cam.position.set(...c.pos); cam.up.set(0, 1, 0); cam.lookAt(_v.set(...c.look))
     if (par) { cam.translateX(par[0] * 0.05); cam.translateY(par[1] * 0.03); cam.lookAt(_v) }
-    cam.updateProjectionMatrix(); cam.updateMatrixWorld()
+    // Photographs of rooms keep upright lines upright: the camera stands level and the lens is shifted instead. Only when it clearly looks down (or up) does it tilt.
+    const d = cam.getWorldDirection(_d), pitch = Math.asin(d.y), t = THREE.MathUtils.smoothstep(Math.abs(pitch), 0.17, 0.36), level = pitch * t, flat = Math.hypot(d.x, d.z)
+    if (level !== pitch) cam.lookAt(_v.set(cam.position.x + (d.x / flat) * Math.cos(level), cam.position.y + Math.sin(level), cam.position.z + (d.z / flat) * Math.cos(level)))
+    cam.updateProjectionMatrix(); cam.projectionMatrix.elements[9] = cam.projectionMatrix.elements[5] * Math.tan(pitch - level); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld()
   }
 
   resize(w: number, h: number, dpr = Math.min(this.q.dpr, globalThis.devicePixelRatio || 1)) {

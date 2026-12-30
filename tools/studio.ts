@@ -18,8 +18,9 @@ const save = (b: Blob, name: string) => { const a = document.createElement('a');
 /** Which places a moment of a strip shows, for the photographic settings that go with each (tools/look.json): a move leaves one room, passes through daylight and enters the next */
 const ease = (a: number, b: number, p: number) => { const t = Math.min(1, Math.max(0, (p - a) / (b - a))); return t * t * (3 - 2 * t) }
 const placesOf = (strip: string, p: number, alone?: 'a' | 'b'): [string, number][] => {
-  const [a, b] = strip.split('-'); if (!b) return a === 'exterior' ? [['exterior', 1]] : [[a, 1]]; if (alone) return [[alone === 'a' ? a : b, 1]]
-  const inA = 1 - ease(0.08, 0.3, p), inB = ease(0.7, 0.92, p); return ([[a, inA], ['exterior', 1 - inA - inB], [b, inB]] as [string, number][]).filter((q) => q[1] > 0)
+  // `/work`: a room that is not finished yet is not lit and exposed like a picture for a listing. A move leaves a finished room and enters one as it was.
+  const [a, b] = strip.split('-'), old = (q: string) => (q === 'exterior' || q === 'decking' ? q : q + '/work'); if (!b) { const d = ease(0.815, 0.86, p); return ([[a, d], [old(a), 1 - d]] as [string, number][]).filter((q) => q[1] > 0) } if (alone) return [[alone === 'a' ? a : old(b), 1]]
+  const inA = 1 - ease(0.08, 0.3, p), inB = ease(0.7, 0.92, p); return ([[a, inA], ['exterior', 1 - inA - inB], [old(b), inB]] as [string, number][]).filter((q) => q[1] > 0)
 }
 /** Dust of the building site at a moment of a story: none in a home lived in, thick after the tear-out, less after every clean-up, gone at the end. Null where there never is any. */
 const DUST: Record<string, [number, number][]> = {
