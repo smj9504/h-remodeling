@@ -652,7 +652,7 @@ function machines(k: Kit) {
 
 function lights(k: Kit) {
   const { stage, m, n, w, on } = k, proto = canLight(stage), ring = (proto.children[0] as THREE.Mesh).geometry, lens = (proto.children[1] as THREE.Mesh).geometry
-  const cans = CANS.map(([x, z], i) => ({ p: [x, H - 0.003, z] as V3, in: stagger(i, CANS.length, 0.822, 0.834, 0.5) }))
+  const cans = CANS.map(([x, z], i) => ({ p: [x, H - 0.0045, z] as V3, in: stagger(i, CANS.length, 0.822, 0.834, 0.5) }))
   stage.field(ring, m.plain({ color: '#f4f2ec', rough: 0.4 }), cans, { from: [0, -0.3, 0], castShadow: false }); { const shine = { power: 0, color: '#ffeedb' }; stage.field(lens, k.glow('#fff0dc', (p) => 0.15 + 13 * on(p)), cans, { from: [0, -0.3, 0], castShadow: false }).userData.can = shine; stage.tween((p) => { shine.power = 17 * on(p) }) }
   // opal globes on brass stems
   const opal = k.glow('#ffe9cf', (p) => 1.1 * on(p), '#f7f3ea'); opal.name = 'opal'; opal.roughness = 0.1
