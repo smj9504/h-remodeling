@@ -33,5 +33,5 @@ export function momentAt(segments: Segment[], y: number): Moment {
   const [a, b] = CLOCK[seg.phase]
   return { seg, t, strip: seg.chapter, p: a + (b - a) * t }
 }
-/** Screen offset where a chapter phase starts, slightly inside so the phase is active */
-export const offsetOf = (segments: Segment[], key: string) => { const s = segments.find((q) => q.key === key); return s ? s.start + 0.02 : 0 }
+/** Screen offset of a phase: its start, slightly inside so the phase is active. "Finished" starts with the furniture coming in, so that one goes to the finished room. */
+export const offsetOf = (segments: Segment[], key: string) => { const s = segments.find((q) => q.key === key); return !s ? 0 : s.kind === 'phase' && s.phase === 'finished' ? s.start + 0.92 * (s.end - s.start) : s.start + 0.02 }
