@@ -158,7 +158,7 @@
    "turn": true
   },
   "galvanized": {
-   "contrast": 0.3
+   "contrast": 0.85
   },
   "concrete": {
    "contrast": 0.72
@@ -192,7 +192,7 @@
    0.2
   ],
   "cmu": [
-   0.25,
+   0.16,
    0.4
   ],
   "fieldstone": [
@@ -428,7 +428,7 @@
   ]
  },
  "clean": [
-  "turf",
+  "turf", "soil", "slabOld",
   "lawn",
   "asphalt",
   "granules",

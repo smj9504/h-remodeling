@@ -64,7 +64,7 @@ export function sheathing(stage: Stage, frame: { g: THREE.Group; w: number; h: n
   const mesh = skin(stage, geo, m, [-LAP, -LAP, -depth]); g.add(mesh); return mesh
 }
 
-export interface StudOptions { spacing?: number; openings?: Opening[]; in?: Win; out?: Win; depth?: number; /** how the studs travel in */ from?: V3; material?: LitMaterial; /** Hide once the finish layer covers it */ coveredAt?: number }
+export interface StudOptions { spacing?: number; openings?: Opening[]; in?: Win; out?: Win; depth?: number; /** how the studs travel in */ from?: V3; material?: LitMaterial; /** Hide once the finish layer covers it */ coveredAt?: number; /** Colours the pieces are picked from */ tones?: string[]; /** Eased corners, every fourth stud a hair out of plumb */ natural?: boolean }
 /** 2x4 framing for one wall: plates, studs at 16" on centre, headers and sills around openings. Instanced. */
 export function studs(stage: Stage, frame: { g: THREE.Group; w: number; h: number }, o: StudOptions = {}): THREE.InstancedMesh {
   const { w, h, g } = frame, d = o.depth ?? T.stud, z = -T.drywall - d / 2, sp = o.spacing ?? 0.4064, ops = o.openings ?? [], tw = T.studW
@@ -89,8 +89,9 @@ export function studs(stage: Stage, frame: { g: THREE.Group; w: number; h: numbe
     if (p[1] > 0.05) horiz(p[0], p[2], p[1] - tw / 2, k + 0.05)
   }
   const span = (a?: Win, k = 0): Win | undefined => a && stagger(Math.round(k * 100), 101, a[0], a[1], 0.3)
-  const items: FieldItem[] = L.map((q) => ({ p: q.p, r: q.r, s: q.s, in: span(o.in, q.k), out: span(o.out, q.k), color: ['#ffffff', '#f3e9d8', '#e9dcc4'][Math.floor(Math.abs(q.p[0] * 37)) % 3] }))
-  return cover(stage, stage.field(box(1, tw, d, { bevel: 0, grain: 'x' }), m, items, { from: o.from ?? [0, 0, 0.9], to: [0, -0.4, 0.8], uvJitter: [2.4, 0.6] }, g), o.coveredAt)
+  const tones = o.tones ?? ['#ffffff', '#f3e9d8', '#e9dcc4'], off = (q: (typeof L)[number]) => (o.natural && q.r && q.s[0] > 1.5 && Math.floor(Math.abs(q.p[0] * 53)) % 4 === 0 ? 0.0055 * Math.sin(q.p[0] * 91) : 0)
+  const items: FieldItem[] = L.map((q) => ({ p: q.p, r: q.r && [q.r[0], q.r[1], q.r[2] + off(q)] as V3, s: q.s, in: span(o.in, q.k), out: span(o.out, q.k), color: tones[Math.floor(Math.abs(q.p[0] * 37)) % tones.length] }))
+  return cover(stage, stage.field(box(1, tw, d, { bevel: o.natural ? 0.0028 : 0, grain: 'x' }), m, items, { from: o.from ?? [0, 0, 0.9], to: [0, -0.4, 0.8], uvJitter: [2.4, 0.6] }, g), o.coveredAt)
 }
 
 /** Skip drawing hidden layers after the finish is on. */
