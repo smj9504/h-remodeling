@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from film import
 ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out')
 for k, d in dict(w=1600, h=1200, spp=96, threads=0, exposure=1.0, lo=0.42, hi=0.6).items(): ap.add_argument('--' + k, type=type(d), default=d)
 ap.add_argument('--look', default=''); ap.add_argument('--assets', default='.assets'); ap.add_argument('--straight', action='store_true'); ap.add_argument('--fast', action='store_true', help='for moving pictures: fewer bounces, no rounded edges'); ap.add_argument('--film', action='store_true', help='src and out are folders: render every moment of a strip as it arrives')
+ap.add_argument('--layers', action='store_true', help='src and out are folders: render the same still with other materials as each file arrives, and measure where each part (slot) of the room shows. For tools/layers.py')
 a = ap.parse_args()
 # Photographic look: scanned materials and a photographed sky (tools/look.json). Without it, only the scene's own surfaces are used.
 LOOK = json.load(open(a.look)) if a.look else {'materials': {}, 'skip': []}
@@ -244,6 +245,45 @@ def aim(view, proj, focus=0, blur=0):
     """Exactly the camera of a live frame"""
     co.matrix_world = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))) @ Matrix(np.array(view).reshape(4, 4).T.tolist()).inverted(); cam.shift_y = 0; cam.angle_y = 2 * math.atan(1 / proj[5]); cam.dof.use_dof = blur > .02
     if blur > .02: cam.dof.focus_distance = focus; cam.dof.aperture_fstop = (cam.lens / 1000) / (.022 * blur)
+def cover():
+    """How much of each pixel every slot fills, 0..1: the same camera and pixel filter, with all surfaces painted flat. Glass is looked through."""
+    slots = sorted({m['slot'] for m in H['materials'] if m.get('slot')}); was = [(ob, i, s.material) for ob in sc.objects if ob.type == 'MESH' for i, s in enumerate(ob.material_slots)]; out = {}
+    def flat(m, rgb):
+        mt = bpy.data.materials.new('flat'); mt.use_nodes = True; T = mt.node_tree; T.nodes.clear(); N = T.nodes.new; L = T.links.new; e = N('ShaderNodeEmission'); e.inputs[0].default_value = (*rgb, 1); clear = N('ShaderNodeBsdfTransparent'); res = e.outputs[0]
+        def hide(fac): mx = N('ShaderNodeMixShader'); L(fac, mx.inputs[0]); L(res, mx.inputs[1]); L(clear.outputs[0], mx.inputs[2]); return mx.outputs[0]
+        if m and (m['glass'] or m['name'] == 'wash' or m['opacity'] < .5): res = clear.outputs[0]
+        elif m:
+            if m.get('cut'): x = N('ShaderNodeTexImage'); x.image = imgs[m['map']]; L(N('ShaderNodeUVMap').outputs[0], x.inputs[0]); q = N('ShaderNodeMath'); q.operation = 'LESS_THAN'; q.inputs[1].default_value = m['cut']; L(x.outputs[1], q.inputs[0]); res = hide(q.outputs[0])
+            if not m['doubleSided']: res = hide(N('ShaderNodeNewGeometry').outputs['Backfacing'])
+        L(res, N('ShaderNodeOutputMaterial').inputs[0]); return mt
+    of = {ob.name: H['materials'][g['material']] for g in H['groups'] if g['id'] in kept and g['material'] >= 0 for ob in kept[g['id']][:1]}
+    keep = c.samples, c.use_adaptive_sampling, c.use_denoising, c.max_bounces
+    for ob in sc.objects: ob.hide_render = ob.hide_render or ob.type == 'LIGHT'  # built anew for the next file
+    c.samples, c.use_adaptive_sampling, c.use_denoising, c.max_bounces = 128, False, False, 0; back = sc.world.node_tree.nodes['Background'].inputs[1]
+    for k in list(back.links): sc.world.node_tree.links.remove(k)
+    back.default_value = 0
+    for l in list(sc.world.node_tree.nodes['Background'].inputs[0].links): sc.world.node_tree.links.remove(l)
+    for k in range(0, len(slots), 3):
+        three = slots[k:k + 3]; made = {}
+        for ob, i, _ in was:
+            m = of.get(ob.name); key = json.dumps(m)
+            if key not in made: made[key] = flat(m, [float(bool(m) and m.get('slot') == q) for q in three] + [0.] * (3 - len(three)))
+            ob.material_slots[i].material = made[key]
+        x = raw(a.out + '/cover'); out.update({q: np.minimum(x[..., j], 1).astype(np.float16) for j, q in enumerate(three)})
+        for ob, i, m in was: ob.material_slots[i].material = m
+        for m in made.values(): bpy.data.materials.remove(m)
+    c.samples, c.use_adaptive_sampling, c.use_denoising, c.max_bounces = keep; return out
+if a.layers:
+    # tools/stills.mjs writes <src>/<name>.bin; light as it falls and the share of every slot go to <out>/<name>.npz. All pictures use the same noise, so they differ only where the materials do.
+    import time; os.makedirs(a.out, exist_ok=True); wait = time.time()
+    while True:
+        F = sorted((f for f in os.listdir(a.src) if f.endswith('.bin')), key=lambda f: os.path.getmtime(f'{a.src}/{f}'))
+        if not F:
+            if os.path.exists(a.src + '/end') or time.time() - wait > 900: break
+            time.sleep(.3); continue
+        f = f'{a.src}/{F[0]}'; t = time.time(); load(f); os.remove(f); build(); q = f'{a.out}/{F[0][:-4]}'; t1 = time.time(); x = np.minimum(raw(q), 6e4).astype(np.float16); t2 = time.time()
+        np.savez(q + '.part.npz', light=x, exposure=C['exposure'] * a.exposure, **cover()); os.replace(q + '.part.npz', q + '.npz'); wait = time.time(); print(f'layer {F[0][:-4]} {t1 - t:.1f}s + {t2 - t1:.1f}s + {wait - t2:.1f}s', flush=True)
+    sys.exit()
 if a.film:
     # A strip arrives moment by moment (tools/film.mjs writes <src>/NNN.bin); raw light goes to <out>/NNN.npy, to be developed by tools/film.py
     import time; os.makedirs(a.out, exist_ok=True); wait = time.time()

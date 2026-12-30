@@ -34,6 +34,7 @@ Shared clock, `PHASES` in `engine/types.ts`:
 - Realism comes from: real dimensions, bevelled edges, gaps and reveals, thickness, slight variation between instances, contact (nothing floats or intersects visibly), and lived-in objects. No text or brand marks on objects.
 - Budget per scene: under 700k triangles, under 260 meshes, under 40 surface recipes. Merge static parts that share a material with `merge()`.
 - `stills.card` (about 4:3 framing, fov 40-50, eye height) and `stills.hero` are required: they are rendered for the estimator and the posters.
+- Materials a visitor can change in "Try your finishes" carry `slot: '<part id>'` in their options (`mats.surface(recipe, { slot: 'floor' })`). The exporter passes it on and the path tracer cuts the layer of that part along it, so give the slot to everything that changes with the part (grout, gaps, end panels) and to nothing else. A material shared with something that must not change needs a second one of its own. `build` gets the picked materials in `finishes`; the scene looks them up in its `PICKS`.
 - `notes`: up to 6 short tape labels (max 3 words) anchored to real points, shown while p is in range.
 
 ## Looking at your work

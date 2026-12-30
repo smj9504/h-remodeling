@@ -12,6 +12,7 @@ import * as fit from '../kit/install'
 import { barPull, cabinet, groups, hoodBand, loft, RAISED, rect, roundRect, SHAKER, SLAB, slab, sweptHood, waterfall, type CabinetOptions, type DoorStyle, type Row, type V2 } from '../kit/cabinetry'
 import * as app from '../kit/appliances'
 import { PLAN, REAR_SUN } from './house-plan'
+import type { PickTable } from '../../content/finishes'
 
 // ---- plan ------------------------------------------------------------------------------------------
 // Room coordinates: x west(-) to east(+), z north(-) to south(+). Wall coordinates: north x+3.1, west 2.6-z.
@@ -38,19 +39,28 @@ const JOISTS = Array.from({ length: 16 }, (_, i) => R[0] + 0.05 + i * 0.4064), C
 const UNDER = { open: F(56), sheet: [F(62), F(63)], scraped: F(78), felt: [F(79), F(80)], boards: [0.623, 0.662] } as const
 
 type Win = [number, number]
-interface Look { paint: string; low: string; island: 'oak' | string; metal: { color: string; rough: number }; tile: 'zellige' | 'subway' | 'stack'; tileColor: string; grout: string; vein: string; gold: string; vein2: number; hood: 'plaster' | 'paint'; seat: string; wood: string; wall: string }
+interface Look { paint: string; /** base cabinets, wall cabinets (as `paint` when left out) and island: a paint colour, or oak */ low: 'oak' | string; high?: 'oak' | string; island: 'oak' | string; /** tint of oak cabinets, when it is not that of the other oak */ front?: string; metal: { color: string; rough: number }; tile: 'zellige' | 'subway' | 'stack'; tileColor: string; grout: string; vein: string; gold: string; vein2: number; /** body colour of the stone, and how much of the veins shows */ stone?: string; veins?: number; hood: 'plaster' | 'paint'; seat: 'leather' | string; wood: string; wall: string; floor?: 'oak' | 'walnut' | 'stone' }
 const BRASS = { color: '#d3a45c', rough: 0.95 }
 const LOOKS: Record<string, Look> = {
-  warm: { paint: '#f2efe8', low: '#f2efe8', island: 'oak', metal: BRASS, tile: 'zellige', tileColor: '#ffffff', grout: '#c4b9a5', vein: '#857c71', gold: '#b48a55', vein2: 1, hood: 'plaster', seat: '#e7dfd0', wood: '#e9d3b6', wall: '#efece4' },
+  warm: { paint: '#f2efe8', low: '#f2efe8', island: 'oak', metal: BRASS, tile: 'zellige', tileColor: '#ffffff', grout: '#c4b9a5', vein: '#857c71', gold: '#b48a55', vein2: 1, hood: 'plaster', seat: 'leather', wood: '#e9d3b6', wall: '#efece4' },
   classic: { paint: '#f3f2ee', low: '#f3f2ee', island: '#f3f2ee', metal: { color: '#c9c7c1', rough: 0.8 }, tile: 'subway', tileColor: '#ffffff', grout: '#c9c8c4', vein: '#8d8f92', gold: '#8d8f92', vein2: 0, hood: 'paint', seat: '#b9bfc2', wood: '#d9c3a6', wall: '#dfe2e0' },
   navy: { paint: '#f1efe8', low: '#293b57', island: '#293b57', metal: { color: '#d8a552', rough: 0.85 }, tile: 'stack', tileColor: '#ffffff', grout: '#d9d5cb', vein: '#83878d', gold: '#9d8a6b', vein2: 0.4, hood: 'paint', seat: '#b98f63', wood: '#ffffff', wall: '#ece9e1' },
 }
+const all = (c: 'oak' | string): Partial<Look> => ({ low: c, high: c, island: c }), tiles = ({ tile, tileColor, grout }: Look): Partial<Look> => ({ tile, tileColor, grout })
+/** "Try your finishes": what each material changes about the warm look. The island goes with the cabinets; shelves, stools and the band of the hood stay oak. */
+const PICKS: PickTable<'kitchen', Look> = {
+  cabinets: { white: all(LOOKS.warm.paint), navy: all(LOOKS.navy.low), green: all('#2f4438'), oak: { ...all('oak'), front: LOOKS.navy.wood } },
+  countertop: { veined: {}, plain: { veins: 0 }, dark: { stone: '#2d2e2f', vein: '#8d8983', gold: '#8d8983', veins: 0.55, vein2: 0 } },
+  backsplash: { zellige: tiles(LOOKS.warm), subway: tiles(LOOKS.classic), stacked: tiles(LOOKS.navy) },
+  floor: { oak: { floor: 'oak' }, walnut: { floor: 'walnut' }, stone: { floor: 'stone' } },
+}
+const picked = (f: Record<string, string>): Look => Object.assign({}, LOOKS.warm, ...Object.entries(f).map(([part, id]) => (PICKS as Record<string, Record<string, Partial<Look>>>)[part][id]))
 
 export const kitchen: SceneDef = {
   id: 'kitchen',
   room: LIGHT_BOX,
-  build({ mats, stage, style }): SceneInstance {
-    const k = new Kit(stage, mats, LOOKS[style ?? 'warm'] ?? LOOKS.warm)
+  build({ mats, stage, style, finishes }): SceneInstance {
+    const k = new Kit(stage, mats, finishes ? picked(finishes) : LOOKS[style ?? 'warm'] ?? LOOKS.warm)
     envelope(k); before(k); tearOut(k); oldServices(k); roughIn(k); underFloor(k); cabinets(k); stoneAndTile(k); machines(k); lights(k); furniture(k); stillLife(k); dining(k); jobsite(k); yardRing(stage, LIGHT_BOX)
     blueprint(stage, {
       window: [0.145, 0.3], thickness: 0.009, color: '#7cc0ff',
@@ -104,8 +114,10 @@ class Kit {
     this.paint = m.plain({ color: look.paint, rough: 0.34 }); this.trim = m.plain({ color: '#f1eee7', rough: 0.36 }); this.reveal = m.plain({ color: '#4d4943', rough: 0.9 })
     this.metal = m.surface('brushed', { color: look.metal.color, rough: look.metal.rough })
     this.oak = m.surface('oakVeneer', { color: look.wood }); this.wall = m.surface('drywall', { color: look.wall }); this.glass = m.glass()
-    this.stone = m.surface('quartzVein', { cB: look.vein, cC: look.gold, k: [1, look.vein2, 0, 0], clearcoat: 0.35, clearcoatRoughness: 0.08 })
+    this.stone = m.surface('quartzVein', { cA: look.stone, cB: look.vein, cC: look.gold, k: [look.veins ?? 1, look.vein2, 0, 0], clearcoat: 0.35, clearcoatRoughness: 0.08, slot: 'countertop' })
   }
+  /** What the cabinets are made of. Kept apart from trim, shelves and stools of the same paint or oak, so that they can change on their own. */
+  front = (c: 'oak' | string) => (c === 'oak' ? this.m.surface('oakVeneer', { color: this.look.front ?? this.look.wood, slot: 'cabinets' }) : this.m.plain({ color: c, rough: c === this.look.paint ? 0.34 : 0.36, slot: 'cabinets' }))
   mesh = (g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], p?: V3, r?: V3) => this.stage.mesh(g, m, p, r)
   put<T extends THREE.Object3D>(o: T, t: PartTiming = {}, parent?: THREE.Object3D) { return this.stage.add(o, t, parent) }
   /** Taken away at moment `at`. Demolition is a time-lapse: things are there, then they are not. */
@@ -163,7 +175,8 @@ function envelope(k: Kit) {
     const u = Math.min(1, (j + i * 0.6) / rows), t = UNDER.boards[0] + (UNDER.boards[1] - UNDER.boards[0]) * u * (2 - u)
     items.push({ p: [(a + b) / 2, -0.0095, R[2] + (j + 0.5) * bw], s: [(b - a - 0.0012) / 2, 1, 1], uv: [r() * 2.4, 0.1 + 0.2 * Math.floor(r() * 5)], in: [t, t + 0.012], color: ['#ffffff', '#f3e9da', '#eadcc6', '#fbf5ec', '#efe2cf'][Math.floor(r() * 5)] })
   }
-  stage.field(box(2, 0.019, bw - 0.001, { bevel: 0.0011, grain: 'x' }), m.surface('oakPlank', { rough: 0.82 }), items, { from: [0, 0.35, 0.5] })
+  if (k.look.floor === 'stone') stoneFloor(k, all)
+  else stage.field(box(2, 0.019, bw - 0.001, { bevel: 0.0011, grain: 'x' }), k.look.floor === 'walnut' ? m.surface('walnut', { rough: 0.95, slot: 'floor' }) : m.surface('oakPlank', { rough: 0.82, slot: 'floor' }), items, { from: [0, 0.35, 0.5] })
 
   // South wall with the cased opening, dining room, and the plain east wall behind the camera
   const d = { n: wallFrame(stage, DIN, 'n'), s: wallFrame(stage, DIN, 's'), w: wallFrame(stage, DIN, 'w'), e: wallFrame(stage, DIN, 'e') }, e = wallFrame(stage, R, 'e'), repaint: LitMaterial[] = []
@@ -418,6 +431,15 @@ function breakPartition(k: Kit, P: { g: THREE.Group; w: number; h: number }, pai
 }
 
 /** A strip of ceiling opened along the old wall: joists, the new beam flush between them, hangers, then patched. */
+/** Honed stone-look porcelain, 24 x 24 in, laid straight from the middle of the room, in place of the boards */
+function stoneFloor(k: Kit, all: Room6) {
+  const { stage, m } = k, T = 0.61, r = rng(17), items: FieldItem[] = [], x0 = (all[0] + all[3]) / 2, z0 = -0.114, [t0, t1] = UNDER.boards
+  const cells = (a: number, b: number, c: number) => { const out: [number, number][] = []; for (let x = c - Math.ceil((c - a) / T) * T; x < b; x += T) if (Math.min(x + T, b) - Math.max(x, a) > 0.03) out.push([Math.max(x, a), Math.min(x + T, b)]); return out }, rows = cells(all[2], all[5], z0)
+  rows.forEach(([c, d], j) => { for (const [a, b] of cells(all[0], all[3], x0)) { const t = t0 + ((t1 - t0) * j) / rows.length; items.push({ p: [(a + b) / 2, -0.005, (c + d) / 2], s: [(b - a - 0.003) / T, 1, (d - c - 0.003) / T], uv: [r() * 2.4, r() * 2.4], in: [t, t + 0.012], color: ['#ffffff', '#f4f0ea', '#fbf8f3', '#eee9e1'][Math.floor(r() * 4)] }) } })
+  stage.field(box(T, 0.01, T, { bevel: 0.0012 }), m.surface('porcelain', { k: [0.34, 0.35, 0, 0], slot: 'floor' }), items)
+  const bed = floorSkin(stage, all, m.surface('drywall', { color: '#a79c8c', slot: 'floor' }), -0.0022); stage.group.add(bed); stage.show(bed, t1)
+}
+
 function openCeiling(k: Kit, all: Room6, face: LitMaterial) {
   const { stage, m } = k, [a, b] = OPEN, z0 = 0.35, z1 = 2.05, up = new THREE.Group(), X = (x: number) => x - R[0], lap = 0.2; up.position.set(R[0], H, 0); up.rotation.x = Math.PI / 2; stage.group.add(up)
   const w = all[3] - all[0], d = all[5] - all[2] + 2 * lap, lid = skin(stage, panel(w + 2 * lap, d, [[lap, z0 - all[2] + lap, w + lap, z1 - all[2] + lap]]), face, [-lap, all[2] - lap, 0]); up.add(lid); stage.show(lid, a, 0.62)
@@ -533,13 +555,13 @@ function underFloor(k: Kit) {
 // ---- cabinets --------------------------------------------------------------------------------------
 
 function cabinets(k: Kit) {
-  const { stage, m, n, w, look } = k, low = look.low === look.paint ? k.paint : m.plain({ color: look.low, rough: 0.36 })
+  const { stage, m, n, w, look } = k, low = k.front(look.low), high = k.front(look.high ?? look.paint), gap = m.plain({ color: '#4d4943', rough: 0.9, slot: 'cabinets' })
   const three: Row[] = [{ h: 0.15, kind: 'drawer' }, { kind: 'drawer' }, { kind: 'drawer' }], two: Row[] = [{ h: 0.15, kind: 'drawer' }, { n: 2 }], one: Row[] = [{ h: 0.15, kind: 'drawer' }, {}]
   const pulls = new Map<THREE.Group, FieldItem[]>([[n.g, []], [w.g, []]])
   const birch = m.surface('birch')
   /** The empty box goes up at `t`; doors and drawer fronts are hung once stone and tile are done */
   const cab = (f: { g: THREE.Group }, x: number, o: CabinetOptions, mat: LitMaterial, t: number, doors: number) => {
-    const c = cabinet(o); stage.show(stage.add(k.mesh(c.geo, [mat, k.reveal], [x, 0, 0]), {}, f.g), doors)
+    const c = cabinet(o); stage.show(stage.add(k.mesh(c.geo, [mat, gap], [x, 0, 0]), {}, f.g), doors)
     const drawers = o.rows.filter((q) => q.kind === 'drawer').length, [frame, inside] = fit.openBox({ w: o.w, y0: o.y0, y1: o.y1, d: o.d, toe: o.toe, drawers: drawers > 1 ? drawers : 0, mid: drawers < 2 && o.w > 0.7, shelves: o.y1 - o.y0 > 1.5 ? 5 : o.upper && o.y1 - o.y0 > 1 ? 3 : 1 }), g = new THREE.Group(); g.add(k.mesh(frame, mat), k.mesh(inside, birch)); g.position.x = x; f.g.add(g); stage.show(g, t, doors)
     pulls.get(f.g)!.push(...c.pulls.map((q) => ({ p: [q.p[0] + x, q.p[1], q.p[2]] as V3, r: [0, 0, q.vertical ? Math.PI / 2 : 0] as V3 })))
   }
@@ -553,14 +575,14 @@ function cabinets(k: Kit) {
   for (const [f, x, cw] of [[w, 4.585, 0.054], [n, 0.628, 0.068]] as [typeof n, number, number][]) k.put(k.mesh(corner(x, cw), low), { in: [0.728, 0.73] }, f.g)
   // wall cabinets: tall doors with a short row above, up to the crown
   const D = 0.34, stack = (nd: number): Row[] => [{ h: 0.34, n: nd, pull: 'none' }, { n: nd }], U: [typeof n, number, number, number][] = [[w, 4.07, 0.79, 2], [w, 3.31, 0.76, 2], [n, 0.36, 1.0, 2], [w, 1.6, RANGE - 0.6 - 1.6 - 0.005, 1]]
-  U.forEach(([f, x, cw, nd], i) => cab(f, x, { w: cw, y0: 1.4, y1: 2.63, d: D, rows: stack(nd), upper: true, seed: i + 20 }, k.paint, 0.686 + 0.0034 * i, 0.806 + 0.0009 * i))
+  U.forEach(([f, x, cw, nd], i) => cab(f, x, { w: cw, y0: 1.4, y1: 2.63, d: D, rows: stack(nd), upper: true, seed: i + 20 }, high, 0.686 + 0.0034 * i, 0.806 + 0.0009 * i))
   // fridge surround and pantry
-  cab(w, 0.03, { w: 0.56, y0: 0, y1: 2.63, d: 0.64, toe: 0.1, rows: [{ h: 0.66 }, { h: 1.0 }, {}], seed: 31 }, k.paint, 0.7, 0.81)
-  cab(w, 0.62, { w: 0.95, y0: 1.83, y1: 2.63, d: 0.64, rows: [{ n: 2 }], upper: true, seed: 32 }, k.paint, 0.7025, 0.811)
+  cab(w, 0.03, { w: 0.56, y0: 0, y1: 2.63, d: 0.64, toe: 0.1, rows: [{ h: 0.66 }, { h: 1.0 }, {}], seed: 31 }, high, 0.7, 0.81)
+  cab(w, 0.62, { w: 0.95, y0: 1.83, y1: 2.63, d: 0.64, rows: [{ n: 2 }], upper: true, seed: 32 }, high, 0.7025, 0.811)
   const riser = 0.11
   const fill = merge([at(box(0.03, 2.63, 0.65), 0.605, 1.315, 0.325), at(box(0.03, 2.63, 0.65), 1.585, 1.315, 0.325), at(box(0.03, 2.63, 0.62), 0.015, 1.315, 0.31), at(box(1.6, riser, 0.66), 0.8, H - riser / 2, 0.33), at(box(RANGE - 2.028, riser, D + 0.02), (1.6 + RANGE - 0.428) / 2, H - riser / 2, D / 2 + 0.01), at(box(5.2 - RANGE - 0.428, riser, D + 0.02), (5.2 + RANGE + 0.428) / 2, H - riser / 2, D / 2 + 0.01)])
-  k.put(k.mesh(fill, k.paint), { in: [0.734, 0.736] }, w.g)
-  k.put(k.mesh(merge([at(box(1.0, riser, D + 0.02), 0.86, H - riser / 2, D / 2 + 0.01), at(box(0.02, 0.8, BASE_D + 0.02), 3.93, 0.48, (BASE_D + 0.02) / 2)]), k.paint), { in: [0.737, 0.739] }, n.g)
+  k.put(k.mesh(fill, high), { in: [0.734, 0.736] }, w.g)
+  k.put(k.mesh(merge([at(box(1.0, riser, D + 0.02), 0.86, H - riser / 2, D / 2 + 0.01), at(box(0.02, 0.8, BASE_D + 0.02), 3.93, 0.48, (BASE_D + 0.02) / 2)]), high), { in: [0.737, 0.739] }, n.g)
 
   // hood
   const hw = 1.16, hd = 0.5, band = look.hood === 'plaster' ? k.oak : k.paint
@@ -572,7 +594,7 @@ function cabinets(k: Kit) {
   k.put(k.mesh(crownRun([W(0, f2), W(1.6, f2), W(1.6, f1), [-3.1 + f1, -2.6 + f1], [-1.74, -2.6 + f1], [-1.74, -2.6 + f0], [3.1, -2.6 + f0], [3.1, 2.6]], H), k.paint), { in: [0.757, 0.768], from: [0.12, -0.3, 0.12] })
 
   // island: drawers face the sink, slatted back under the overhang
-  const wood = look.island === 'oak', isl = wood ? k.oak : low, iw = ISLAND.x1 - ISLAND.x0 - 2 * STONE - 0.004, dep = 0.74, gI = new THREE.Group(); gI.position.set(ISLAND.x1 - STONE - 0.002, 0, ISLAND.z0 + 0.02 + dep); gI.rotation.y = Math.PI
+  const wood = look.island === 'oak', isl = k.front(look.island), iw = ISLAND.x1 - ISLAND.x0 - 2 * STONE - 0.004, dep = 0.74, gI = new THREE.Group(); gI.position.set(ISLAND.x1 - STONE - 0.002, 0, ISLAND.z0 + 0.02 + dep); gI.rotation.y = Math.PI
   stage.group.add(gI); gI.updateMatrixWorld(true)
   const st: DoorStyle = wood ? SLAB : SHAKER, cw = iw / 3
   pulls.set(gI, []); for (let i = 0; i < 3; i++) cab({ g: gI }, i * cw, { w: cw, y0: 0, y1, d: dep - 0.02, toe: 0.1, rows: i === 1 ? three : two, style: st, seed: 40 + i }, isl, 0.7295 + 0.0028 * i, 0.812 + 0.0009 * i)
@@ -598,7 +620,7 @@ function stoneAndTile(k: Kit) {
   k.put(k.mesh(waterfall(ISLAND.x1 - ISLAND.x0, ISLAND.z1 - ISLAND.z0, TOP, STONE, [0.25, 1.35]), k.stone, [IX, 0, IZ]), { in: [0.764, 0.784], from: [0, 1.25, 0] })
 
   // backsplash, row by row from the counter up
-  const gloss = { rough: look.tile === 'zellige' ? 1 : 0.8, clearcoat: 0.6, clearcoatRoughness: 0.05 }, mat = m.surface('zellige', look.tile === 'zellige' ? gloss : { ...gloss, cA: '#f5f4f0', cB: '#efeeea', cC: '#e5e3dd', normal: 0.35 })
+  const gloss = { rough: look.tile === 'zellige' ? 1 : 0.8, clearcoat: 0.6, clearcoatRoughness: 0.05 }, mat = m.surface('zellige', { ...gloss, ...(look.tile === 'zellige' ? {} : { cA: '#f5f4f0', cB: '#efeeea', cC: '#e5e3dd', normal: 0.35 }), slot: 'backsplash' })
   const [tw, th] = { zellige: [0.1, 0.1], subway: [0.152, 0.076], stack: [0.064, 0.2] }[look.tile], bond = look.tile === 'subway', r = rng(21)
   const lay = (f: typeof n, x0: number, x1: number, top: number, skip: Opening[], win: Win) => {
     const items: FieldItem[] = [], cross: V2[] = [], rows = Math.ceil((top - TOP) / th), when = (x: number, y: number) => win[0] + (win[1] - win[0]) * Math.min(0.97, ((y - TOP) / th + (x - x0) / (x1 - x0)) / (rows + 1))
@@ -615,7 +637,7 @@ function stoneAndTile(k: Kit) {
     const holes = (y0: number, y1: number) => skip.map((q) => [Math.max(0, q[0] - x0), Math.max(0, q[1] - y0), Math.min(x1 - x0, q[2] - x0), Math.min(y1 - y0, q[3] - y0)] as Opening).filter((q) => q[2] - q[0] > 0.01 && q[3] - q[1] > 0.01), step = Math.max(3, Math.round(0.4 / th)) * th, set = win[1] + 0.003
     for (let y = TOP; y < top - 0.01; y += step) { const y1 = Math.min(top, y + step), q = k.mesh(panel(x1 - x0, y1 - y, holes(y, y1), 0.003), m.surface('mortarComb'), [x0, y, 0]); q.castShadow = false; f.g.add(q); stage.show(q, when(x0, y) - 0.0025, set) }
     fit.spacers(stage, f.g, cross.filter((_, i) => bond ? i % 2 === 0 : true), { joint: 0.0028, size: 0.02, z: 0.0135, color: '#e9ece8', at: when, until: win[1] + 0.0005 })
-    const grout = k.mesh(panel(x1 - x0, top - TOP, holes(TOP, top), 0.0065), m.surface('drywall', { color: look.grout }), [x0, TOP, 0]); f.g.add(grout); stage.show(grout, set)
+    const grout = k.mesh(panel(x1 - x0, top - TOP, holes(TOP, top), 0.0065), m.surface('drywall', { color: look.grout, slot: 'backsplash' }), [x0, TOP, 0]); f.g.add(grout); stage.show(grout, set)
   }
   const c = 0.078
   lay(n, 0.01, 3.94, H - 0.09, [[0.36, 1.4, 1.36, H], [0.01, 1.4, 0.36, H], [WIN[0] - c, WIN[1] - 0.1, WIN[2] + c, WIN[3] + 0.105]], [0.7765, 0.795])
@@ -634,7 +656,9 @@ function machines(k: Kit) {
 function lights(k: Kit) {
   const { stage, m, n, w, on } = k, proto = canLight(stage), ring = (proto.children[0] as THREE.Mesh).geometry, lens = (proto.children[1] as THREE.Mesh).geometry
   const cans = CANS.map(([x, z], i) => ({ p: [x, H - 0.003, z] as V3, in: stagger(i, CANS.length, 0.822, 0.834, 0.5) }))
-  stage.field(ring, m.plain({ color: '#f4f2ec', rough: 0.4 }), cans, { from: [0, -0.3, 0], castShadow: false }); stage.field(lens, k.glow('#fff0dc', (p) => 0.15 + 13 * on(p)), cans, { from: [0, -0.3, 0], castShadow: false })
+  stage.field(ring, m.plain({ color: '#f4f2ec', rough: 0.4 }), cans, { from: [0, -0.3, 0], castShadow: false })
+  // A millimetre under the finished ceiling: at the same height it was up to chance which of the two was seen
+  stage.field(lens, k.glow('#fff0dc', (p) => 0.15 + 13 * on(p)), cans.map((c) => ({ ...c, p: [c.p[0], c.p[1] - 0.001, c.p[2]] as V3 })), { from: [0, -0.3, 0], castShadow: false })
   // opal globes on brass stems
   const opal = k.glow('#ffe9cf', (p) => 1.1 * on(p), '#f7f3ea')
   PENDANTS.forEach((x, i) => {
@@ -682,7 +706,7 @@ function seat(h: number, backTop: number, foot: boolean) {
 }
 
 function furniture(k: Kit) {
-  const { m } = k, fabric = k.look.island === 'oak' ? m.surface('leather', { cA: '#bb8656', cB: '#a26f42' }) : m.surface('linen', { color: k.look.seat, scale: 1.4 }), g = seat(0.665, 0.95, true)
+  const { m } = k, fabric = k.look.seat === 'leather' ? m.surface('leather', { cA: '#bb8656', cB: '#a26f42' }) : m.surface('linen', { color: k.look.seat, scale: 1.4 }), g = seat(0.665, 0.95, true)
   ;[IX - 0.8, IX + 0.02, IX + 0.83].forEach((x, i) => k.put(k.mesh(g, [k.oak, fabric, k.metal], [x, 0, 0.62 + [0.02, 0.05, 0][i]], [0, [0.05, -0.04, 0.16][i], 0]), { in: [0.846 + i * 0.006, 0.864 + i * 0.006], from: [0, 0, 1.6] }))
   k.put(k.mesh(box(2.6, 0.007, 0.8, { bevel: 0.002, uv: [1.3, 0.4] }), m.surface('runner', { turn: false }), [-0.45, 0.0035, -1.33]), { in: [0.846, 0.862], from: [0, 0.4, 0] })
 }

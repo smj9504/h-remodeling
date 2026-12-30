@@ -22,10 +22,12 @@ const api = {
     if (o.msaa !== undefined) q.msaa = o.msaa
     engine = new Engine(canvas, q); engine.resize(o.w, o.h, 1)
   },
-  async load(id: SceneId, o: { style?: string; origin?: V3; gi?: number[] | null; bounces?: number; cube?: number; bake?: boolean; place?: boolean } = {}) {
+  async load(id: SceneId, o: { style?: string; finishes?: Record<string, string>; origin?: V3; gi?: number[] | null; bounces?: number; cube?: number; bake?: boolean; place?: boolean } = {}) {
     const t0 = performance.now(), load = SCENES[id]
     if (!load) throw new Error('unknown scene ' + id)
-    const room = engine.add(await load(), { style: o.style, origin: o.origin ?? (o.place ? placeOf(id) : undefined) })
+    // The same scene again with other materials: the old one leaves after the new one stands, so surfaces they share are not made twice
+    const was = engine.rooms.get(id), old = id + ' before'; if (was) engine.rooms.set(old, was)
+    const room = engine.add(await load(), { style: o.style, finishes: o.finishes, origin: o.origin ?? (o.place ? placeOf(id) : undefined) }); if (was) engine.remove(old)
     const t1 = performance.now()
     let gi: Float32Array[] = []
     if (o.bake !== false) gi = engine.prepare(room, { data: o.gi ? new Uint8Array(o.gi).buffer : null, bounces: o.bounces, cube: o.cube })
@@ -50,11 +52,11 @@ const api = {
     return { url: canvas.toDataURL('image/png'), notes, texts: (room?.inst.notes ?? []).map((n) => n.text) }
   },
   /** Freeze the scene as a still camera sees it and download it for tools/pathtrace.py */
-  async export(o: { id: SceneId; still?: string; p?: number }) {
+  async export(o: { id: SceneId; still?: string; p?: number; /** One of many files for the same reader: what an earlier one holds is not written again */ share?: boolean }) {
     const room = engine.rooms.get(o.id) as Room, st = o.still ? room.inst.stills?.[o.still] : undefined, p = st?.p ?? o.p ?? 1, base = room.path.at(p)
     const cam = st ? { ...base, ...st, focus: st.focus ?? Math.hypot(st.pos[0] - st.look[0], st.pos[1] - st.look[1], st.pos[2] - st.look[2]), blur: st.blur ?? 0, exposure: st.exposure ?? base.exposure } : base
     room.stage.exporting = true; engine.view({ room, p, cam }); engine.render()
-    const a = document.createElement('a'); a.href = URL.createObjectURL(await exportScene(engine)); a.download = 'scene.bin'; a.click()
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await (o.share ? exportScene(engine, sent, kept) : exportScene(engine))); a.download = 'scene.bin'; a.click()
   },
   /** One frame of a scroll strip for the path tracer: the scene as a file, plus what the path tracer does not draw (labels, flames) as a see-through picture and how bright the live frame is */
   async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean; alone?: 'a' | 'b' }) {

@@ -49,6 +49,8 @@ export interface BuildContext {
   stage: Stage
   /** Style variant id, used for the estimator renders. Undefined = the story's default look. */
   style?: string
+  /** Materials picked part by part (content/finishes.ts): part id -> material id. For the pictures of "Try your finishes". */
+  finishes?: Record<string, string>
   /** 0.35 (phones) .. 1 (desktop): scale instance counts of dressing such as leaves and grass */
   density: number
 }

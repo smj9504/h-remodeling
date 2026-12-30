@@ -26,6 +26,8 @@ export async function openStudio({ w = 960, h = 540, quality = 'high', tex, msaa
   await page.evaluate((o) => window.studio.init(o), { w, h, quality, tex, msaa })
   return { page, close: async () => { await browser.close(); server.close(); await rm(dir, { recursive: true, force: true }); await release() } }
 }
+/** Read a content file of the site (TypeScript) */
+export const load = async (file) => { const { outputFiles: [f] } = await build({ entryPoints: [file], bundle: true, format: 'esm', write: false, logLevel: 'error' }); return import('data:text/javascript;base64,' + Buffer.from(f.contents).toString('base64')) }
 /** Leave other scenes out of the bundle, so one half-written scene cannot break work on another. */
 const onlyScenes = (ids) => ({ name: 'only', setup(b) {
   b.onResolve({ filter: /^\.\/[a-z]+$/ }, (a) => (/scenes[\\/]index\.ts$/.test(a.importer) && !ids.includes(a.path.slice(2)) ? { path: a.path, namespace: 'skip' } : undefined))

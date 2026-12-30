@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import sharp from 'sharp'
+import { load } from './lib.mjs'
 // The label files next to the pictures stay on the computer that rendered them, so elsewhere the tracks we have are kept
 const tracks = JSON.parse(await readFile('src/content/note-tracks.json', 'utf8').catch(() => '{}'))
 const frames = {}, images = {}, hash = createHash('sha1'), ls = (d) => (existsSync(d) ? readdir(d) : [])
@@ -19,8 +20,23 @@ for (const f of (await ls('public/renders')).filter((q) => q.endsWith('.webp')))
   const p = `public/renders/${f}`, m = await sharp(p).metadata(), blur = await sharp(p).resize(16, 16, { fit: 'inside' }).webp({ quality: 40 }).toBuffer()
   images[f.slice(0, -5)] = { w: m.width, h: m.height, blur: `data:image/webp;base64,${blur.toString('base64')}` }; hash.update(await readFile(p))
 }
+// "Try your finishes" (tools/stills.mjs finishes): sizes of the base picture, and a small sample of every material cut out of its own layer. A version of its own, so new layers do not make visitors fetch the film again.
+const rooms = {}, { FINISHES } = await load('src/content/finishes.ts')
+for (const [room, parts] of Object.entries(FINISHES)) {
+  const dir = `public/renders/finishes/${room}`, files = await ls(dir), widths = files.map((f) => +/^base-(\d+)\.webp$/.exec(f)?.[1]).filter(Boolean).sort((a, b) => a - b); if (!widths.length) continue
+  const lost = parts.flatMap((p) => p.options.flatMap((o) => widths.map((w) => `${p.id}-${o.id}-${w}.webp`))).filter((f) => !files.includes(f)); if (lost.length) { console.log(`skipped the finishes of the ${room}: no ${lost.join(', ')}`); continue }
+  const big = `${dir}/base-${widths.at(-1)}.webp`, { width: w, height: h } = await sharp(big).metadata(), samples = {}, mark = createHash('sha1')
+  for (const p of parts) for (const o of p.options) {
+    const [x, y, s, bright] = p.sample, d = Math.round(s * w), spot = { left: Math.round(x * w - d / 2), top: Math.round(y * h - d / 2), width: d, height: d }, own = await sharp(`${dir}/${p.id}-${o.id}-${w}.webp`).extract(spot).png().toBuffer()
+    if ((await sharp(own).ensureAlpha().stats()).channels[3].mean < 250) console.log(`the sample of ${room} ${p.id} ${o.id} is not all ${p.id}: move "sample" in src/content/finishes.ts`)
+    const cut = await sharp(await sharp(big).extract(spot).composite([{ input: own }]).png().toBuffer()).resize(96, 96).linear(bright, 0).webp({ quality: 62, effort: 6 }).toBuffer()
+    samples[`${p.id}-${o.id}`] = `data:image/webp;base64,${cut.toString('base64')}`
+  }
+  for (const f of files.sort()) mark.update(await readFile(`${dir}/${f}`))
+  rooms[room] = { v: mark.digest('hex').slice(0, 8), w, h, widths, blur: `data:image/webp;base64,${(await sharp(big).resize(16, 16, { fit: 'inside' }).webp({ quality: 40 }).toBuffer()).toString('base64')}`, samples }
+}
 // Link previews: first frame of the house, last frame of each room. They travel without the page, so the picture itself says what it is.
 const tag = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect x="28" y="562" width="186" height="42" rx="3" fill="#0c1310" fill-opacity=".72"/><text x="121" y="591" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="600" fill="#fff">3D rendering</text></svg>')
 for (const [strip, last, name] of [['exterior', 0, 'og'], ...['basement', 'kitchen', 'bathroom', 'decking'].map((s) => [s, 1, `og-${s}`])]) { const n = frames[`wide/${strip}`]; if (n) await sharp(`public/frames/wide/${strip}/${String(last * (n - 1)).padStart(3, '0')}.webp`).resize(1200, 630, { fit: 'cover' }).composite([{ input: tag }]).jpeg({ quality: 86, mozjpeg: true }).toFile(`public/${name}.jpg`) }
-await writeFile('src/content/render-manifest.json', JSON.stringify({ v: hash.digest('hex').slice(0, 8), frames, images }) + '\n'); await writeFile('src/content/note-tracks.json', JSON.stringify(tracks) + '\n')
-console.log(Object.keys(frames).length, 'strips,', Object.keys(images).length, 'pictures,', Object.keys(tracks).length, 'label tracks')
+await writeFile('src/content/render-manifest.json', JSON.stringify({ v: hash.digest('hex').slice(0, 8), frames, images, rooms }) + '\n'); await writeFile('src/content/note-tracks.json', JSON.stringify(tracks) + '\n')
+console.log(Object.keys(frames).length, 'strips,', Object.keys(images).length, 'pictures,', Object.keys(rooms).length, 'rooms to try finishes in,', Object.keys(tracks).length, 'label tracks')

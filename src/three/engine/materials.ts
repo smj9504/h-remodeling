@@ -4,6 +4,8 @@ import type { SurfaceOverrides, TextureBaker } from './textures'
 import { patchFragment, patchVertex, type PatchUniforms } from './shader-patches'
 
 export interface SurfaceOptions extends SurfaceOverrides {
+  /** Part of the room this surface belongs to (content/finishes.ts): its pixels can be cut out of a rendered picture */
+  slot?: string
   /** Multiplies the baked albedo */
   color?: THREE.ColorRepresentation
   /** Multiplies the baked roughness */
@@ -33,6 +35,8 @@ export interface PlainOptions {
   side?: THREE.Side
   opacity?: number
   envMapIntensity?: number
+  /** Same as for surfaces */
+  slot?: string
 }
 
 export type LitMaterial = THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial
@@ -73,6 +77,7 @@ export class MaterialSet {
     if (physical) Object.assign(p, { clearcoat: o.clearcoat ?? 0, clearcoatRoughness: o.clearcoatRoughness ?? 0.1, sheen: o.sheen ?? 0, sheenRoughness: 0.6, sheenColor: o.sheenColor ?? '#ffffff' })
     const m = physical ? new THREE.MeshPhysicalMaterial(p) : new THREE.MeshStandardMaterial(p as THREE.MeshStandardMaterialParameters)
     m.name = name
+    if (o.slot) m.userData.slot = o.slot
     return this.keep(key, m)
   }
 
@@ -84,6 +89,7 @@ export class MaterialSet {
     const p = { color: o.color ?? '#ffffff', roughness: o.rough ?? 0.5, metalness: o.metal ?? 0, emissive: o.emissive ?? '#000000', emissiveIntensity: o.emissiveIntensity ?? 1, side: o.side ?? THREE.FrontSide, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1, envMapIntensity: o.envMapIntensity ?? 1 }
     const m = o.clearcoat !== undefined ? new THREE.MeshPhysicalMaterial({ ...p, clearcoat: o.clearcoat, clearcoatRoughness: 0.05 }) : new THREE.MeshStandardMaterial(p)
     m.name = 'plain'
+    if (o.slot) m.userData.slot = o.slot
     return this.keep(key, m)
   }
 

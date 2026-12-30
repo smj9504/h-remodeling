@@ -122,12 +122,12 @@ export class Engine {
   }
 
   /** Build a scene and place it in the world. */
-  add(def: SceneDef, o: { origin?: V3; style?: string } = {}): Room {
+  add(def: SceneDef, o: { origin?: V3; style?: string; finishes?: Record<string, string> } = {}): Room {
     const mats = new MaterialSet(this.baker), stage = new Stage(mats), origin = new THREE.Vector3(...(o.origin ?? [0, 0, 0]))
     stage.group.position.copy(origin); stage.group.name = def.id
     this.scene.add(stage.group)
     stage.group.updateMatrixWorld(true)
-    const inst = def.build({ mats, stage, style: o.style, density: this.q.density })
+    const inst = def.build({ mats, stage, style: o.style, finishes: o.finishes, density: this.q.density })
     this.baker.finish()
     let gi: RoomGI | null = null
     if (def.room) {
