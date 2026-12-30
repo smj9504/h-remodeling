@@ -59,7 +59,7 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
 .tour-label { z-index: 1; padding: .1rem .55rem .15rem; font-size: .92rem } html:not([data-motion=on]) .tour-label { position: sticky; top: calc(var(--bar) + .5rem); width: fit-content; background: var(--ink) } [data-motion=on] .tour-label { position: absolute; top: .9rem; right: var(--pad); background: rgb(12 19 16 / .6) }
 .phase .tag { display: inline-block; font-weight: 640; line-height: 1.15; letter-spacing: -.01em; position: relative; padding: .32rem 1rem .36rem; margin-bottom: .6rem; background: var(--tape); color: #fff; font-stretch: 88%; font-size: 1.25rem; transform: rotate(-1.4deg); clip-path: polygon(0 8%, 1.2% 24%, .2% 42%, 1.5% 60%, .3% 78%, 1.1% 100%, 99% 97%, 99.8% 80%, 98.7% 62%, 100% 44%, 98.9% 26%, 99.7% 6%) }
 .phase > p { font-size: clamp(1.08rem, 1.5vw, 1.3rem); line-height: 1.38 } [data-motion=on] .phase .acts { margin-top: 1rem; font-size: 1.0625rem }
-.steps { list-style: none; margin: 0 0 .7rem; padding: 0; font-weight: 600; font-size: 1.0625rem; line-height: 1.5 } .steps li { display: inline } .steps li + li::before { content: '\2192'; padding-inline: .5rem; opacity: .6 }
+.steps { list-style: none; margin: 0 0 .7rem; padding: 0; font-weight: 600; font-size: 1.0625rem; line-height: 1.5 } .steps li { display: inline } .steps li + li::before { content: '\2192\200B'; padding-inline: .5rem; opacity: .6 }
 [data-motion=on] .steps { display: inline-block; margin: 0 0 0 .9rem; vertical-align: baseline } [data-motion=on] .steps li:not([data-on]) { display: none } [data-motion=on] .steps li::before { content: none }
 .notes .tape { position: absolute; left: 0; top: 0; padding: .2rem .75rem .24rem; background: rgb(43 111 212 / .93); color: #fff; font-weight: 640; font-stretch: 82%; font-size: 1rem; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .28); clip-path: polygon(0 10%, 2% 32%, .4% 55%, 2.4% 78%, 1% 100%, 98.6% 96%, 100% 72%, 98% 48%, 99.6% 26%, 98.4% 4%) } .notes .tape[hidden] { display: none }
 
@@ -76,17 +76,18 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
   .rail-rooms { left: 0; right: auto } .rail-rooms a { padding: .55rem .55rem } [data-motion=on] .tour-label { right: auto; left: var(--pad) }
   [data-motion=on] .story > header { bottom: calc(84px + 2.2vh + 8.4rem) } [data-motion=on] .opening { bottom: 1.8rem }
 }
+/* On an upright phone the text stands higher, so the shade is measured like the text */
+@media (max-width: 760px) and (min-height: 561px) { [data-motion=on] .tour-picture::after { background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .54) 14rem, rgb(12 19 16 / .44) 21rem, transparent 30rem) } }
 /* One line per step, so the caption keeps its height while the steps change */
 @media (max-width: 480px) { [data-motion=on] .steps { display: block; margin: 0 0 .4rem } }
 @media (max-width: 400px) { .rail-rooms { gap: 0 } .rail-rooms a { padding-inline: .5rem; font-size: 1rem } }
 @media (max-width: 760px) and (max-height: 700px) { h1 { font-size: 1.95rem } .opening { gap: .7rem } .opening .also { display: none } }
 @media (max-height: 560px) { [data-motion=on] .opening { bottom: 1.1rem; gap: .7rem } .opening .also { display: none } h1 { font-size: 2rem }
-  /* Only the name of the job fits, at the top left */
-  [data-motion=on] .story > header { top: .9rem; bottom: auto } [data-motion=on] .story > header::before { display: none } [data-motion=on] .story > header :is(h1, h2) { font-size: 0 } [data-motion=on] .story > header small { margin: 0; font-size: 1.5rem; font-weight: 640; opacity: 1 }
   [data-motion=on] .tour-picture::after { background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .62) 55%, transparent 95%) }
 }
-/* A phone held sideways: the text takes the left side, so the links and the label go right */
-@media (max-width: 1040px) and (max-height: 560px) { .rail-rooms { left: auto; right: 0 } [data-motion=on] .tour-label { left: auto; right: var(--pad) } }
+/* A phone held sideways: only the name of the job fits, at the top left, so the links and the label go right */
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) { [data-motion=on] .story > header { top: .9rem; bottom: auto } [data-motion=on] .story > header::before { display: none } [data-motion=on] .story > header :is(h1, h2) { font-size: 0 } [data-motion=on] .story > header small { margin: 0; font-size: 1.5rem; font-weight: 640; opacity: 1 } }
+@media (max-width: 1040px) and (max-height: 560px) and (min-aspect-ratio: 1/1) { .rail-rooms { left: auto; right: 0 } [data-motion=on] .tour-label { left: auto; right: var(--pad) } }
 @media (max-width: 1040px) and (max-height: 380px) { .rail-rooms { display: none } [data-motion=on] :has(.rail-rooms) > .tour-label { top: .9rem } }
 
 /* Sections */
@@ -107,6 +108,7 @@ input[type=range] { accent-color: var(--tape) } .size input[type=range] { width:
 .est-result { position: sticky; top: calc(var(--bar) + 1rem); background: var(--ink); color: #fff } .est-result img { width: 100%; aspect-ratio: 16 / 11; object-fit: cover } .est-price { padding: 1.3rem 1.5rem 0; display: grid; gap: 1rem; justify-items: start } .est-more { padding: 1.2rem 1.5rem 1.6rem; display: grid; gap: .9rem; justify-items: start } .est-what { opacity: .8 } .est-range small { display: block; margin-bottom: .35rem; font-size: 1rem; font-weight: 400; font-stretch: 100%; letter-spacing: 0; line-height: 1.2; opacity: .85 } .est-range { font-size: clamp(1.9rem, 2.7vw, 2.7rem); font-weight: 660; font-stretch: 108%; letter-spacing: -.025em; line-height: 1.05; font-variant-numeric: tabular-nums } .est-range i { font-style: normal; font-weight: 400; font-size: .6em; letter-spacing: 0; opacity: .8 } .est-note { padding: .5rem 1.5rem 0; font-size: .92rem; opacity: .8 } .est-lines { width: 100%; font-size: .92rem } .est-lines p { margin-bottom: .4rem; opacity: .8 } .est-more ul { width: 100%; font-size: .92rem; border-top: 1px solid rgb(255 255 255 / .2) } .est-more li { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-bottom: 1px solid rgb(255 255 255 / .12) } .est-more li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums } .est-more .hint { color: rgb(255 255 255 / .74) } .est-result .btn.ghost:hover { background: #fff; color: var(--ink); border-color: #fff }
 /* The price bar at the bottom must not cover what the keyboard has reached */
 @media (max-width: 1000px) { html { scroll-padding-bottom: 6rem } }
+@media (max-width: 350px) { html { scroll-padding-bottom: 7.5rem } .rail-rooms a { padding-inline: .35rem } }
 /* Below 1000px the range stays pinned to the bottom edge while the visitor chooses, and what it is made of follows the last step */
 @media (max-width: 1000px) { .est-body { display: block } .est-steps { margin-bottom: 2.4rem } .est-result { display: contents } .est-result img, .est-note { display: none } .est-price, .est-more { margin-inline: calc(-1 * var(--pad)); background: var(--ink); color: #fff } .est-price { position: sticky; bottom: 0; z-index: 5; grid-template-columns: 1fr auto; align-items: center; padding: .6rem var(--pad) } .est-more { padding: .8rem var(--pad) 1.8rem } .est-range { font-size: clamp(1.12rem, 3.2vw, 1.4rem) } .est-range small { margin-bottom: .1rem; font-size: .88rem } }
 @media (max-width: 700px) { .cards, .cards[data-n='4'], .pics[data-n='4'] { grid-template-columns: 1fr 1fr } .size-row, .extras { grid-template-columns: 1fr } .size-plan .plan { height: 220px } .tier { grid-template-columns: 1.6rem 1fr } .tier span { grid-column: 2 } .est-price .btn { padding-inline: .8rem } }
