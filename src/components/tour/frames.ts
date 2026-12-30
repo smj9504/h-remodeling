@@ -11,6 +11,8 @@ const after = (m: Affine, n: Affine): Affine => {
   return [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]
 }
 const KEEP = 14
+/** How much of an upright picture's surplus height goes at the top: the first 13 % all of it, for there is ceiling or sky and at the bottom the text needs the room, and half of the rest. The first picture does the same in globals.css (.tour-picture img). */
+const topCut = (spare: number) => Math.min(spare, 0.13) + Math.max(0, spare - 0.13) / 2
 
 /**
  * Plays pre-rendered frame strips on a 2D canvas, scrubbed by scroll. Compressed frames stay in memory;
@@ -144,14 +146,14 @@ export class FramePlayer {
   private put(b: ImageBitmap, alpha = 1, m = STILL, x = this.ctx!) {
     x.globalAlpha = alpha; this.space(b, m, x); x.drawImage(b, 0, 0, 1, 1); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1
   }
-  /** Draw in fractions of the moved picture, which covers the canvas when it has not moved. An upright picture loses its top first: there is ceiling or sky, and at the bottom the text needs the room. */
+  /** Draw in fractions of the moved picture, which covers the canvas when it has not moved. */
   private space(b: ImageBitmap, m: Affine, x: CanvasRenderingContext2D) {
     const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), w = b.width * k, h = b.height * k
-    x.setTransform(m[0] * w, m[1] * h, m[2] * w, m[3] * h, (W - w) / 2 + m[4] * w, (H - h) / (b.height > b.width ? 1 : 2) + m[5] * h)
+    x.setTransform(m[0] * w, m[1] * h, m[2] * w, m[3] * h, (W - w) / 2 + m[4] * w, (b.height > b.width ? -h * topCut(1 - H / h) : (H - h) / 2) + m[5] * h)
   }
   /** Like `put`, but a side of the picture that ends inside the canvas fades out, over more of it the further in it ends */
   private lay(b: ImageBitmap, alpha: number, m: Affine) {
-    const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), u = (1 - W / (b.width * k)) / 2, spare = 1 - H / (b.height * k), v = b.height > b.width ? spare : spare / 2, v1 = v + 1 - spare
+    const { width: W, height: H } = this.canvas, k = Math.max(W / b.width, H / b.height), u = (1 - W / (b.width * k)) / 2, spare = 1 - H / (b.height * k), v = b.height > b.width ? topCut(spare) : spare / 2, v1 = v + 1 - spare
     // The corners of the canvas in the moved picture: beyond 0..1 there is nothing to show
     const back = after(STILL, m), C = [[u, v], [1 - u, v], [u, v1], [1 - u, v1]].map(([x, y]) => [back[0] * x + back[2] * y + back[4], back[1] * x + back[3] * y + back[5]])
     const X = C.map((c) => c[0]), Y = C.map((c) => c[1]), bare = [-Math.min(...X), Math.max(...X) - 1, -Math.min(...Y), Math.max(...Y) - 1]

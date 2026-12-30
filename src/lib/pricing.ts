@@ -145,7 +145,7 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     tiers: [
       { id: 'good', name: 'Siding', includes: 'Soft wash of the house siding.', base: [150, 220], rate: [0.11, 0.165] },
       { id: 'better', name: 'Siding, driveway and walk', includes: 'Siding plus a two-car driveway and the front walk.', base: [300, 460], rate: [0.125, 0.185] },
-      { id: 'best', name: 'Whole exterior', includes: 'Siding, driveway, walks and one deck or patio, at a lower price because it is one visit.', base: [380, 560], rate: [0.135, 0.195] },
+      { id: 'best', name: 'Whole exterior', includes: 'Siding, driveway, walks and one deck or patio. Costs less than adding the deck or patio on its own.', base: [385, 560], rate: [0.125, 0.195] },
     ],
     layouts: [
       { id: 'two', name: 'Two stories', about: 'Most colonials', factor: 1 },

@@ -99,7 +99,7 @@ export const CHAPTERS: Chapter[] = [
       before: { label: 'Before', text: 'Gray, cupped boards, loose balusters, and posts that lean.' },
       design: { label: 'Design', text: 'Size, stairs and railing drawn in place, one story up, before we order a board.' },
       demolition: { label: 'Demolition', text: 'The old deck comes apart board by board and leaves the yard. Then we look at the wall it was fastened to, because that is where the rot hides.', steps: [[0, 'Railing and stairs off'], [0.3294, 'Old boards up'], [0.377, 'Joists and posts down'], [0.4087, 'Ledger off, rot behind it']] },
-      construction: { label: 'Construction', text: 'The wall is repaired and flashed first. Then footings, posts, beam and joists, and after that the boards, stairs and railing.', steps: [[0, 'Rotten wall cut open'], [0.4563, 'Wall repaired and flashed, footings dug'], [0.4722, 'New ledger, concrete poured'], [0.504, 'Posts and beam'], [0.5278, 'Joists on hangers'], [0.623, 'Joists taped'], [0.631, 'Deck boards'], [0.7183, 'Stairs'], [0.7579, 'Patio underneath'], [0.7738, 'Railing'], [0.8294, 'Lights']] },
+      construction: { label: 'Construction', text: 'The wall is repaired and flashed first. Then footings, posts, beam and joists, and after that the boards, stairs and railing.', steps: [[0, 'Rotten wall cut open'], [0.4563, 'Wall repaired, footings dug'], [0.4722, 'New ledger, concrete poured'], [0.504, 'Posts and beam'], [0.5278, 'Joists on hangers'], [0.623, 'Joists taped'], [0.631, 'Deck boards'], [0.7183, 'Stairs'], [0.7579, 'Patio underneath'], [0.7738, 'Railing'], [0.8294, 'Lights']] },
       finished: { label: 'Finished', text: 'Room to cook, eat and sit out until the lights come on.' },
     },
     styles: [

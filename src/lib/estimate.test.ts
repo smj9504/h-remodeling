@@ -80,6 +80,14 @@ test('a bath with tub and shower room never costs less than a smaller layout wit
   }
 })
 
+test('washing the whole exterior never costs more than its parts', () => {
+  const m = PRICING.powerwash
+  for (const { id } of m.layouts) for (let size = m.size.min; size <= m.size.max; size += m.size.step) for (const heavy of [0, 1]) for (const part of ['patio', 'deck']) {
+    const all = estimate(pick('powerwash', 'best', size, id, { heavy })), parts = estimate(pick('powerwash', 'better', size, id, { heavy, [part]: 1 }))
+    assert.ok(all.low <= parts.low && all.high <= parts.high, `${id} ${size} ${part}: ${all.low}-${all.high} vs ${parts.low}-${parts.high}`)
+  }
+})
+
 test('the quote mail names the picture as the site does, and drops made-up ones', () => {
   assert.match(describe({ ...pick('decking', 'good', 320, 'raised'), style: 'classic' }).join('\n'), /Picture: Pressure-treated/)
   assert.doesNotMatch(describe({ ...pick('decking', 'good', 320, 'raised'), style: 'nosuch' }).join('\n'), /Picture/)

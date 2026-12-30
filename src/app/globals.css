@@ -55,8 +55,8 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
 [data-motion=on] [data-copy][data-on] { opacity: 1; transform: none; pointer-events: auto; transition-delay: .08s }
 /* Left of the measurement on the floor */
 @media (min-width: 761px) and (min-aspect-ratio: 4/5) { [data-motion=on] [data-copy='basement.design'] { max-width: 22vw } }
-/* Upright pictures lose their top first, the same as in frames.ts */
-@media (max-aspect-ratio: 4/5) { [data-motion=on] .tour-picture img { object-position: 50% 100% } }
+/* Upright pictures lose their top first, the same as topCut in frames.ts. The picture is 16/9 as high as the screen is wide, and 200.89 is that times 1.13. */
+@media (max-aspect-ratio: 4/5) { [data-motion=on] .tour-picture img { --h: calc(100svh - var(--bar)); object-position: 50% calc(-1 * max(0px, min(177.78vw - var(--h), (200.89vw - var(--h)) / 2))) } }
 [data-motion=on] .opening { max-width: min(44rem, calc(100vw - 2 * var(--pad))) }
 [data-motion=on] .story > header { bottom: calc(84px + 2.2vh + 7.6rem); max-width: min(42rem, calc(100vw - 2 * var(--pad))) } .story > header small { display: block; margin-top: .9rem; font-size: 1.05rem; font-weight: 400; font-stretch: 100%; letter-spacing: 0; line-height: 1.4; opacity: .9 }
 /* A soft shade behind the headline only, so the rest of the picture keeps its light */
@@ -82,12 +82,11 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
   .rail-rooms { left: 0; right: auto } .rail-rooms a { padding: .55rem .55rem } [data-motion=on] .tour-label { right: auto; left: var(--pad) }
   [data-motion=on] .story > header { bottom: calc(84px + 2.2vh + 8.4rem) } [data-motion=on] .opening { bottom: 1.8rem }
 }
-/* On an upright phone the text stands higher, so the shade is measured like the text */
-@media (max-width: 760px) and (min-height: 561px) { [data-motion=on] .tour-picture::after { background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .54) 14rem, rgb(12 19 16 / .44) 21rem, transparent 30rem) } }
-/* and the headline goes to the top, over the ceiling or the house wall, so that the room itself stays in view */
-@media (max-width: 760px) and (min-height: 561px) and (max-aspect-ratio: 1/1) {
+/* On an upright phone the text stands higher, so the shade is measured like the text: higher still while the opening is on. The headlines go to the top, over the ceiling or the house wall, so that the room itself stays in view. */
+@property --mid { syntax: '<number>'; inherits: false; initial-value: 0 }
+@media (max-width: 760px) and (min-height: 540px) and (max-aspect-ratio: 1/1) {
+  [data-motion=on] .tour-stage .tour-picture::after { --mid: 0; background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .54) 14rem, rgb(12 19 16 / max(.36, var(--mid))) 18rem, rgb(12 19 16 / var(--mid)) 24rem, transparent 30rem); transition: opacity .3s, --mid .3s } [data-motion=on] .tour-stage:has(.opening[data-on]) .tour-picture::after { --mid: .44 }
   [data-motion=on] .story > header { bottom: auto; top: 3.4rem } [data-motion=on] :has(> .rail .rail-rooms) > .story > header { top: 6.4rem }
-  [data-motion=on] .tour-stage:has(.story > header[data-on]) .tour-picture::after { background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .54) 14rem, transparent 21rem) }
 }
 /* One line per step, so the caption keeps its height while the steps change */
 @media (max-width: 480px) { [data-motion=on] .steps { display: block; margin: 0 0 .4rem } }
@@ -97,7 +96,7 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
   [data-motion=on] .tour-picture::after { background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .62) 55%, transparent 95%) }
 }
 /* A phone held sideways: only the name of the job fits, at the top left, so the links and the label go right */
-@media (max-height: 560px) and (min-aspect-ratio: 1/1) { [data-motion=on] .story > header { top: .9rem; bottom: auto } [data-motion=on] .story > header::before { display: none } [data-motion=on] .story > header :is(h1, h2) { font-size: 0 } [data-motion=on] .story > header small { margin: 0; padding: .1rem .7rem .2rem; background: rgb(12 19 16 / .6); font-size: 1.5rem; font-weight: 640; opacity: 1 } }
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) { [data-motion=on] .story > header { top: .9rem; bottom: auto } [data-motion=on] .story > header::before, [data-motion=on] .story > header .where { display: none } [data-motion=on] .story > header :is(h1, h2) { font-size: 0 } [data-motion=on] .story > header small { margin: 0; padding: .1rem .7rem .2rem; background: rgb(12 19 16 / .6); font-size: 1.5rem; font-weight: 640; opacity: 1 } }
 @media (max-width: 1040px) and (max-height: 560px) and (min-aspect-ratio: 1/1) { .rail-rooms { left: auto; right: 0 } [data-motion=on] .tour-label { left: auto; right: var(--pad) } }
 @media (max-width: 1040px) and (max-height: 380px) { .rail-rooms { display: none } [data-motion=on] :has(.rail-rooms) > .tour-label { top: .9rem } }
 

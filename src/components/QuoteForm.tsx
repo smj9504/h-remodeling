@@ -10,7 +10,7 @@ const reveal = (el: HTMLDivElement | null) => { el?.focus({ preventScroll: true 
 
 export function QuoteForm() {
   const sel = useSyncExternalStore(watchSelection, readSelection, () => null), [attach, setAttach] = useState(true)
-  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle'), [error, setError] = useState(''), [fields, setFields] = useState<Record<string, string>>({})
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle'), [error, setError] = useState(''), [fields, setFields] = useState<Record<string, string>>({}), [answers, setAnswers] = useState(0)
   const e = sel && estimate(sel)
 
   async function submit(ev: FormEvent<HTMLFormElement>) {
@@ -22,7 +22,7 @@ export function QuoteForm() {
       if (r.ok) { setState('sent'); return }
       setError(j.error ?? 'Your request was not sent.'); setFields(j.fields ?? {}); const first = Object.keys(j.fields ?? {})[0]; if (first) (form.elements.namedItem(first) as HTMLElement | null)?.focus()
     } catch { setFields({}); setError(`Your request was not sent. Check your connection, or call ${BUSINESS.phone}.`) }
-    setState('idle')
+    setState('idle'); setAnswers((n) => n + 1) // A new alert each time, so the same message is read out again
   }
   if (state === 'sent') return <div ref={reveal} tabIndex={-1} className="quote-done" role="status"><h3>Your request is on its way.</h3><p>We will get back to you to talk it over and set up a visit. In a hurry? Call <a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a>.</p></div>
 
@@ -36,7 +36,7 @@ export function QuoteForm() {
       <label className="field">What would you like done?<textarea name="message" rows={4} maxLength={4000} /></label>
       <label className="hp" aria-hidden="true">Leave this empty<input name="hr_check" tabIndex={-1} autoComplete="off" /></label>
       {sel && e && <label className="attach"><input type="checkbox" name="attach" autoComplete="off" checked={attach} onChange={() => setAttach(!attach)} /><span>Include my price range: {SERVICE_NAMES[sel.service]}, {sel.size.toLocaleString('en-US')} sq ft, {PRICING[sel.service].tiers.find((t) => t.id === sel.tier)?.name.toLowerCase()}, {usd(e.low)} to {usd(e.high)}</span></label>}
-      {error && <p className="err" role="alert">{error}</p>}
+      {error && <p key={answers} className="err" role="alert">{error}</p>}
       <button className="btn" aria-disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Request a quote'}</button>
     </form>
   )
