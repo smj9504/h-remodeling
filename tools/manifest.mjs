@@ -27,9 +27,9 @@ for (const [room, parts] of Object.entries(FINISHES)) {
   const lost = parts.flatMap((p) => p.options.flatMap((o) => widths.map((w) => `${p.id}-${o.id}-${w}.webp`))).filter((f) => !files.includes(f)); if (lost.length) { console.log(`skipped the finishes of the ${room}: no ${lost.join(', ')}`); continue }
   const big = `${dir}/base-${widths.at(-1)}.webp`, { width: w, height: h } = await sharp(big).metadata(), samples = {}, mark = createHash('sha1')
   for (const p of parts) for (const o of p.options) {
-    const [x, y, s, bright] = p.sample, d = Math.round(s * w), spot = { left: Math.round(x * w - d / 2), top: Math.round(y * h - d / 2), width: d, height: d }, own = await sharp(`${dir}/${p.id}-${o.id}-${w}.webp`).extract(spot).png().toBuffer()
+    const [x, y, s] = p.sample, d = Math.round(s * w), spot = { left: Math.round(x * w - d / 2), top: Math.round(y * h - d / 2), width: d, height: d }, own = await sharp(`${dir}/${p.id}-${o.id}-${w}.webp`).extract(spot).png().toBuffer()
     if ((await sharp(own).ensureAlpha().stats()).channels[3].mean < 250) console.log(`the sample of ${room} ${p.id} ${o.id} is not all ${p.id}: move "sample" in src/content/finishes.ts`)
-    const cut = await sharp(await sharp(big).extract(spot).composite([{ input: own }]).png().toBuffer()).resize(96, 96).linear(bright, 0).webp({ quality: 62, effort: 6 }).toBuffer()
+    const cut = await sharp(await sharp(big).extract(spot).composite([{ input: own }]).png().toBuffer()).removeAlpha().resize(96, 96).linear([...p.light], [0, 0, 0]).webp({ quality: 62, effort: 6 }).toBuffer()
     samples[`${p.id}-${o.id}`] = `data:image/webp;base64,${cut.toString('base64')}`
   }
   for (const f of files.sort()) mark.update(await readFile(`${dir}/${f}`))

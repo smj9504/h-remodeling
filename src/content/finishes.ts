@@ -8,19 +8,20 @@
 export interface Material { id: string; name: string }
 export interface Part {
   id: string; name: string
-  /** Where in the picture the round sample is cut out: centre from the left and from the top, and width, as shares of the picture's width and height. Last, how much
-   * brighter to show it: these spots lie in the shade, and a swatch should look the way the material does in good light. The same for all materials of the part. */
-  sample: readonly [number, number, number, number]
+  /** Where in the picture the round sample is cut out: centre from the left and from the top, and width, as shares of the picture's width and height */
+  sample: readonly [number, number, number]
+  /** Those spots lie in the shade of a warmly lit room. This takes the shade and the tint of the light out (red, green, blue), so that white looks white. The same for all materials of the part. */
+  light: readonly [number, number, number]
   options: readonly [Material, ...Material[]]
 }
 
 /** Parts higher in the list lie over the ones below where they meet in the picture. */
 export const FINISHES = {
   kitchen: [
-    { id: 'cabinets', name: 'Cabinets', sample: [0.184, 0.317, 0.05, 1.15], options: [{ id: 'white', name: 'White' }, { id: 'navy', name: 'Navy' }, { id: 'green', name: 'Deep green' }, { id: 'oak', name: 'Natural oak' }] },
-    { id: 'countertop', name: 'Countertop', sample: [0.76, 0.8, 0.07, 1.42], options: [{ id: 'veined', name: 'Veined quartz' }, { id: 'plain', name: 'White quartz' }, { id: 'dark', name: 'Dark stone look' }] },
-    { id: 'backsplash', name: 'Backsplash', sample: [0.955, 0.46, 0.07, 1.3], options: [{ id: 'zellige', name: 'Zellige' }, { id: 'subway', name: 'Subway' }, { id: 'stacked', name: 'Stacked' }] },
-    { id: 'floor', name: 'Floor', sample: [0.08, 0.85, 0.09, 1.35], options: [{ id: 'oak', name: 'Light oak' }, { id: 'walnut', name: 'Walnut' }, { id: 'stone', name: 'Stone-look tile' }] },
+    { id: 'cabinets', name: 'Cabinets', sample: [0.19, 0.317, 0.045], light: [1.27, 1.31, 1.35], options: [{ id: 'white', name: 'White' }, { id: 'navy', name: 'Navy' }, { id: 'green', name: 'Deep green' }, { id: 'oak', name: 'Natural oak' }] },
+    { id: 'countertop', name: 'Countertop', sample: [0.76, 0.8, 0.07], light: [1.47, 1.52, 1.56], options: [{ id: 'veined', name: 'Veined quartz' }, { id: 'plain', name: 'White quartz' }, { id: 'dark', name: 'Dark stone look' }] },
+    { id: 'backsplash', name: 'Backsplash', sample: [0.955, 0.46, 0.07], light: [1.4, 1.44, 1.48], options: [{ id: 'zellige', name: 'Zellige' }, { id: 'subway', name: 'Subway' }, { id: 'stacked', name: 'Stacked' }] },
+    { id: 'floor', name: 'Floor', sample: [0.08, 0.85, 0.09], light: [1.3, 1.34, 1.4], options: [{ id: 'oak', name: 'Light oak' }, { id: 'walnut', name: 'Walnut' }, { id: 'stone', name: 'Stone-look tile' }] },
   ],
 } as const satisfies Record<string, readonly Part[]>
 
