@@ -149,6 +149,9 @@ def material(m, i, tinted):
     if satin:
         r = m['rough'] * average(m['orm'])[1]; t = N('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = 6; t.inputs['Detail'].default_value = 5; L(N('ShaderNodeNewGeometry').outputs['Position'], t.inputs['Vector'])
         q = N('ShaderNodeMapRange'); q.inputs['To Min'].default_value = r * .88; q.inputs['To Max'].default_value = min(1, r * 1.14); L(t.outputs[0], q.inputs[0]); L(q.outputs[0], b.inputs['Roughness'])
+        if m['name'] == 'steel':
+            # Fine level grain draws every reflection out up and down. Part of the light is scattered by the grain itself: without it so few samples end in blotches
+            up = N('ShaderNodeCombineXYZ'); up.inputs[0].default_value = .03; up.inputs[1].default_value = .05; up.inputs[2].default_value = 1; b.inputs['Anisotropic'].default_value = .6; L(up.outputs[0], b.inputs['Tangent']); T.links.remove(b.inputs['Roughness'].links[0]); b.inputs['Roughness'].default_value = r; b.inputs['Metallic'].default_value = m['metal'] * .7
     if o:
         s = N('ShaderNodeSeparateColor'); L(o.outputs[0], s.inputs[0])
         for ch, k, inp in ((1, 'rough', 'Roughness'), (2, 'metal', 'Metallic')): q = N('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.use_clamp = True; q.inputs[1].default_value = m[k]; L(s.outputs[ch], q.inputs[0]); L(q.outputs[0], b.inputs[inp])
@@ -181,7 +184,11 @@ def material(m, i, tinted):
     if max(m['emissive']) > 0: b.inputs['Emission Color'].default_value = (*[v / max(m['emissive']) for v in m['emissive']], 1); b.inputs['Emission Strength'].default_value = max(m['emissive']) * BAL['glow']; b.name = 'glows'; mt['glow'] = max(m['emissive'])
     if max(m['emissive']) > 0 and a.look:
         # A lamp itself is far beyond white in the picture. Seen directly it is held a little above white, or its outline would come out in steps
-        cap = N('ShaderNodeMath'); cap.operation = 'MINIMUM'; cap.name = 'seen'; cap.inputs[1].default_value = BAL['cap']; q = N('ShaderNodeMix'); q.data_type = 'FLOAT'; full = N('ShaderNodeValue'); full.name = 'full'; full.outputs[0].default_value = max(m['emissive']) * BAL['glow']; L(full.outputs[0], cap.inputs[0]); L(lp.outputs['Is Camera Ray'], q.inputs[0]); L(full.outputs[0], q.inputs[2]); L(cap.outputs[0], q.inputs[3]); L(q.outputs[0], b.inputs['Emission Strength'])
+        mt['held'] = LOOK.get('cap', {}).get(m['name'], 0); cap = N('ShaderNodeMath'); cap.operation = 'MINIMUM'; cap.name = 'seen'; cap.inputs[1].default_value = LOOK.get('cap', {}).get(m['name'], BAL['cap']); q = N('ShaderNodeMix'); q.data_type = 'FLOAT'; full = N('ShaderNodeValue'); full.name = 'full'; full.outputs[0].default_value = max(m['emissive']) * BAL['glow']; L(full.outputs[0], cap.inputs[0]); L(lp.outputs['Is Camera Ray'], q.inputs[0]); L(full.outputs[0], q.inputs[2]); L(cap.outputs[0], q.inputs[3]); L(q.outputs[0], b.inputs['Emission Strength'])
+        if m['name'] == 'opal':
+            # Milk glass around a bulb: brightest in the middle, thinner toward the rim. Seen by the camera only, the light it gives stays as it is
+            fa = N('ShaderNodeLayerWeight'); fa.inputs[0].default_value = .5; b.inputs['Base Color'].default_value = (*[v * .4 for v in m['color']], 1); T.links.remove(b.inputs['Base Color'].links[0]); r = N('ShaderNodeMapRange'); r.inputs['From Min'].default_value = 0; r.inputs['From Max'].default_value = .85; r.inputs['To Min'].default_value = 1.9; r.inputs['To Max'].default_value = .3; L(fa.outputs['Facing'], r.inputs[0])
+            h_ = N('ShaderNodeMath'); h_.operation = 'MULTIPLY'; L(cap.outputs[0], h_.inputs[0]); L(r.outputs[0], h_.inputs[1]); L(h_.outputs[0], q.inputs[3])
     b.inputs['Alpha'].default_value = m['opacity']; res = b.outputs[0]
     if a.look and H.get('dusty') is not None and m['opacity'] == 1 and max(m['emissive']) == 0 and not m.get('cut') and m['name'] not in LOOK.get('clean', []): res = dusted(mt, res, m)
     if m.get('cut'):
@@ -282,7 +289,7 @@ def build():
     # Parts that stay from earlier moments still have to follow the balance of light
     for mt in bpy.data.materials:
         if 'glow' in mt: e = mt.node_tree.nodes['full'].outputs[0] if 'full' in mt.node_tree.nodes else mt.node_tree.nodes['glows'].inputs['Emission Strength']; v = mt['glow'] * BAL['glow']; e.default_value = v if abs(e.default_value - v) > 1e-4 * v else e.default_value
-        if 'glow' in mt and 'seen' in mt.node_tree.nodes: e = mt.node_tree.nodes['seen'].inputs[1]; e.default_value = BAL['cap'] if abs(e.default_value - BAL['cap']) > .01 * BAL['cap'] else e.default_value
+        if 'glow' in mt and 'seen' in mt.node_tree.nodes: e = mt.node_tree.nodes['seen'].inputs[1]; v = mt.get('held') or BAL['cap']; e.default_value = v if abs(e.default_value - v) > .01 * v else e.default_value
         if 'dusty' in mt: e = mt.node_tree.nodes['dusty'].outputs[0]; e.default_value = BAL['dust'] if abs(e.default_value - BAL['dust']) > .004 else e.default_value
     plant()
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; s = H['sky']; im = bpy.data.images.new('sky', s['w'], s['h'], float_buffer=True); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.minimum(buf(s, '<f4'), 40)); im.update(); im.pack()
