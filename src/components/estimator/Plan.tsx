@@ -30,14 +30,14 @@ function rooms(service: ServiceId, layout: string | undefined, size: number): { 
     return { w, h, body: b, note: 'Furniture and stairs are drawn at real size.' }
   }
   if (service === 'bathroom') {
-    let [w, h] = side(layout === 'primary' ? 1.3 : 1.6), note = 'The door is drawn 30 in wide.'
+    let [w, h] = side(layout === 'primary' ? 1.3 : 1.6), note = ''
     // A 5 ft tub sets the depth of a hall bath: 40 sq ft is the classic 5 × 8
     if (layout === 'hall') { if (h < 5.05) { h = 5.05; w = size / h } note = size < 30 ? 'Too small for a tub, a toilet and a sink. Most hall baths are 35 to 50 sq ft.' : 'A standard tub is 5 ft long.' }
     const d = Math.min(2.5, w * 0.35); let hinge = w * 0.3
     /** Along the back wall from the left: sink, toilet, then the tub or shower that starts at x */
     const row = (x: number, bowls = 1) => { const tx = x - 1.9, v = Math.min(5, tx - 0.5); if (tx > 0) b.push(toilet(tx, 0.1)); if (v > 1.1) b.push(basin(0.25, 0.1, v, v > 4.2 ? bowls : 1)) }
-    if (layout === 'powder') row(w - 0.4)
-    if (layout === 'hall') { b.push(R(w - 2.6, 0.05, 2.55, 5, 'fx', 0.2), R(w - 2.3, 0.35, 1.95, 4.4, 'fx', 0.8)); row(w - 2.6) }
+    if (layout === 'powder') { row(w - 0.4); note = `The door is drawn ${Math.round(d * 12)} in wide.` }
+    if (layout === 'hall') { hinge = Math.max(0.3, Math.min(hinge, w - 2.7 - d)); b.push(R(w - 2.6, 0.05, 2.55, 5, 'fx', 0.2), R(w - 2.3, 0.35, 1.95, 4.4, 'fx', 0.8)); row(w - 2.6) }
     if (layout === 'walkin') {
       const s = Math.min(3.4, Math.max(2.6, w * 0.38)); b.push(R(w - s, 0.05, s - 0.05, h - 0.1, 'fx tile'), L(`M${w - s} 0v${h * 0.62}`, 'gl'), round(w - s / 2, 1, 0.42)); row(w - s, 2)
       note = size < 30 ? 'Too small for a shower, a toilet and a sink with room to move. Most start at 35 sq ft.' : `The shower is ${ft(s)} wide.`

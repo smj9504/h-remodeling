@@ -1,5 +1,6 @@
 'use client'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { image } from '@/content/renders'
@@ -16,8 +17,10 @@ const picture = (s: Selection) => image(sceneOf(s.service) ? `${sceneOf(s.servic
 
 /** Each page with the tool keeps its own answers. Storage can be switched off, and the tool works without it. */
 const saved = {
-  read: (page: string) => { try { return readSaved(sessionStorage.getItem('prices ' + page)) } catch { return null } },
-  write: (page: string, v: Saved) => { try { sessionStorage.setItem('prices ' + page, JSON.stringify(v)) } catch { /* private mode */ } },
+  read: (page: string) => readSaved(saved.raw(page)),
+  write: (page: string, v: Saved) => saved.put(page, JSON.stringify(v)),
+  raw: (page: string) => { try { return sessionStorage.getItem('prices ' + page) } catch { return null } },
+  put: (page: string, text: string | null) => { try { if (text === null) sessionStorage.removeItem('prices ' + page); else sessionStorage.setItem('prices ' + page, text) } catch { /* private mode */ } },
 }
 /** Shared links and the "See a price range" buttons carry a selection in the address. */
 function FromAddress({ only, open }: { only?: ServiceId; open: Dispatch<SetStateAction<Choice>> }) {
@@ -27,10 +30,10 @@ function FromAddress({ only, open }: { only?: ServiceId; open: Dispatch<SetState
 }
 
 export function Estimator({ only, initial }: { only?: ServiceId; initial?: ServiceId }) {
-  const [c, setC] = useState(() => opening(only ?? initial ?? 'basement')), [copied, setCopied] = useState(false), s = useMemo(() => selected(c), [c]), held = useRef(c)
+  const [c, setC] = useState(() => opening(only ?? initial ?? 'basement')), [copied, setCopied] = useState(false), s = useMemo(() => selected(c), [c]), page = only ?? 'home', held = useRef({ c, text: null as string | null })
   // Until the visitor has chosen something there is nothing to send with the quote form
   useEffect(() => publishSelection(c.untouched ? null : s), [c, s])
-  useEffect(() => { if (!c.untouched) saved.write(only ?? 'home', { query: new URLSearchParams(location.search).toString(), now: c.service, all: { ...saved.read(only ?? 'home')?.all, [c.service]: c } }) }, [c, only])
+  useEffect(() => { if (!c.untouched) saved.write(page, { query: new URLSearchParams(location.search).toString(), now: c.service, all: { ...saved.read(page)?.all, [c.service]: c } }) }, [c, page])
   useEffect(() => () => publishSelection(null), [])
 
   const change = (p: Partial<Omit<Choice, 'own'>> & { own?: Choice['own'] }) => { setCopied(false); setC((q) => ({ ...q, ...p, own: { ...q.own, ...p.own }, untouched: false })) }
@@ -50,26 +53,26 @@ export function Estimator({ only, initial }: { only?: ServiceId; initial?: Servi
         <div className="est-steps">
           {styles.length > 0 && <fieldset>{step('Which picture is closest to what you want?')}
             <div className="cards pics" data-n={styles.length}>{styles.map((q) => { const im = image(`${s.service}-${q.id}`); return (
-              <label key={q.id} className="card"><input type="radio" name="style" checked={q.id === s.style} onChange={() => { setCopied(false); setC(pickStyle(c, q)) }} />{im ? <Image src={im.src} width={im.width} height={im.height} alt="" sizes="(min-width: 1000px) 22vw, 50vw" placeholder="blur" blurDataURL={im.blurDataURL} /> : <span className="ph" />}<strong>{q.name}</strong><small>{q.about}</small></label>) })}</div><p className="hint">These are 3D renderings, not photos of our jobs.</p></fieldset>}
+              <label key={q.id} className="card"><input type="radio" autoComplete="off" name="style" checked={q.id === s.style} onChange={() => { setCopied(false); setC(pickStyle(c, q)) }} />{im ? <Image src={im.src} width={im.width} height={im.height} alt="" sizes="(min-width: 1000px) 22vw, 50vw" placeholder="blur" blurDataURL={im.blurDataURL} /> : <span className="ph" />}<strong>{q.name}</strong><small>{q.about}</small></label>) })}</div><p className="hint">These are 3D renderings, not photos of our jobs.</p></fieldset>}
           {m.layouts.length > 0 && <fieldset>{step(s.service === 'powerwash' ? 'What does your home look like?' : s.service === 'decking' ? 'What kind of deck do you want?' : 'Which layout do you want?')}
-            <div className="cards plans" data-n={m.layouts.length}>{m.layouts.map((l) => <label key={l.id} className="card"><input type="radio" name="layout" checked={l.id === s.layout} onChange={() => change({ own: { layout: l.id } })} /><Plan service={s.service} layout={l.id} size={l.typical ?? m.size.start} dims={false} /><strong>{l.name}</strong><small>{l.about}</small></label>)}</div></fieldset>}
+            <div className="cards plans" data-n={m.layouts.length}>{m.layouts.map((l) => <label key={l.id} className="card"><input type="radio" autoComplete="off" name="layout" checked={l.id === s.layout} onChange={() => change({ own: { layout: l.id } })} /><Plan service={s.service} layout={l.id} size={l.typical ?? m.size.start} dims={false} /><strong>{l.name}</strong><small>{l.about}</small></label>)}</div></fieldset>}
           <fieldset className="size">{step('About how big is it?')}
             <div className="size-row"><div className="size-plan"><Plan service={s.service} layout={s.layout} size={s.size} /></div>
               <div><p className="size-now"><output>{s.size.toLocaleString('en-US')}</output> sq ft<small>{mark.label}{Math.abs(mark.size - s.size) > m.size.step * 2 ? (s.size > mark.size ? ', or a bit larger' : ', or a bit smaller') : ''}</small></p>
-                <input type="range" aria-label={m.size.what} min={m.size.min} max={m.size.max} step={m.size.step} value={s.size} aria-valuetext={`${s.size} square feet`} onPointerDown={() => { held.current = c }} onPointerCancel={() => setC(held.current)} onChange={(ev) => change({ own: { size: +ev.target.value } })} />
+                <input type="range" autoComplete="off" aria-label={m.size.what} min={m.size.min} max={m.size.max} step={m.size.step} value={s.size} aria-valuetext={`${s.size} square feet`} onPointerDown={() => { held.current = { c, text: saved.raw(page) } }} onPointerCancel={() => { setC(held.current.c); saved.put(page, held.current.text) }} onChange={(ev) => change({ own: { size: +ev.target.value } })} />
                 <div className="marks">{m.size.marks.map((q) => <button key={q.size} type="button" aria-pressed={q.size === s.size} onClick={() => change({ own: { size: q.size } })}>{q.label}<small>{q.size.toLocaleString('en-US')} sq ft</small></button>)}</div>
                 <p className="hint">{planNote(s.service, s.layout, s.size)}</p></div></div></fieldset>
           <fieldset>{step(sceneOf(s.service) ? 'What should it include?' : 'What level of finish?')}
-            <div className="tiers">{m.tiers.map((t) => <label key={t.id} className="tier"><input type="radio" name="tier" checked={t.id === s.tier} onChange={() => change({ tier: t.id })} /><strong>{t.name}{style?.tier === t.id && <em>Finish in your picture</em>}</strong><span>{t.includes}</span></label>)}</div></fieldset>
+            <div className="tiers">{m.tiers.map((t) => <label key={t.id} className="tier"><input type="radio" autoComplete="off" name="tier" checked={t.id === s.tier} onChange={() => change({ tier: t.id })} /><strong>{t.name}{style?.tier === t.id && <em>Finish in your picture</em>}</strong><span>{t.includes}</span></label>)}</div></fieldset>
           <fieldset>{step('Anything else?')}
             <div className="extras">{m.extras.filter((x) => available(x, s)).map((x) => { const on = !!s.extras[x.id]; return (
-              <div key={x.id} className="extra"><label><input type="checkbox" checked={on} onChange={() => change({ extras: { ...c.extras, [x.id]: on ? 0 : x.count?.start ?? 1 } })} /><span>{x.name}</span></label>
-                {on && x.count && <label className="count"><input type="number" inputMode="numeric" aria-label={`${x.name}: ${x.count.unit}`} min={x.count.min} max={x.count.max} step={x.count.step ?? 1} defaultValue={s.extras[x.id]} onChange={(ev) => { if (+ev.target.value > 0) change({ extras: { ...c.extras, [x.id]: +ev.target.value } }) }} onBlur={(ev) => { ev.target.value = String(s.extras[x.id]) }} />{x.count.unit}, {x.count.min} to {x.count.max}</label>}</div>) })}</div></fieldset>
+              <div key={x.id} className="extra"><label><input type="checkbox" autoComplete="off" checked={on} onChange={() => change({ extras: { ...c.extras, [x.id]: on ? 0 : x.count?.start ?? 1 } })} /><span>{x.name}</span></label>
+                {on && x.count && <label className="count"><input type="number" autoComplete="off" inputMode="numeric" aria-label={`${x.name}: ${x.count.unit}`} min={x.count.min} max={x.count.max} step={x.count.step ?? 1} defaultValue={s.extras[x.id]} onChange={(ev) => { if (+ev.target.value > 0) change({ extras: { ...c.extras, [x.id]: +ev.target.value } }) }} onBlur={(ev) => { ev.target.value = String(s.extras[x.id]) }} />{x.count.unit}, {x.count.min} to {x.count.max}</label>}</div>) })}</div></fieldset>
         </div>
         <aside className="est-result">
           {pic && <Image key={pic.src} src={pic.src} width={pic.width} height={pic.height} alt="" sizes="(min-width: 1000px) 34vw, 100vw" placeholder="blur" blurDataURL={pic.blurDataURL} />}
           {pic && <p className="est-note">3D rendering, not a real project</p>}
-          <div className="est-price"><p className="est-range" aria-live="polite"><small>Planning range</small>{usd(e.low)} <i>to</i> {usd(e.high)}</p><a className="btn" href="#quote" onClick={() => publishSelection(s)}>Ask for a real quote</a></div>
+          <div className="est-price"><p className="est-range" aria-live="polite"><small>Planning range</small>{usd(e.low)} <i>to</i> {usd(e.high)}</p><Link className="btn" href="#quote" onClick={() => publishSelection(s)}>Ask for a real quote</Link></div>
           <div className="est-more"><p className="est-what">{[style?.name, e.layout?.name, `${s.size.toLocaleString('en-US')} sq ft`].filter(Boolean).join(', ')}</p>
             {e.lines.length > 1 && <div className="est-lines"><p>Roughly made up of</p><ul>{e.lines.map((l) => <li key={l.label}><span>{l.label}</span><span>{usd(rough(l.range[0]))} to {usd(rough(l.range[1]))}</span></li>)}</ul></div>}
             {style?.apart && <p>{style.apart}</p>}

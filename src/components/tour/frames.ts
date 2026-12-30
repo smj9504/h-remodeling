@@ -31,6 +31,8 @@ export class FramePlayer {
   /** Where the film was last drawn (0..1), and whether it has come to rest there */
   shown = 0
   rested = true
+  /** How many pictures away the drawn one is from the right one, while that is still loading */
+  far = 0
   private spare: HTMLCanvasElement | null = null
   /** The last request, repeated after a failed download */
   private asking: [keys: string[], p: number, moved: boolean] = [[], 0, false]
@@ -108,10 +110,10 @@ export class FramePlayer {
   private nearest(key: string, f: number): ImageBitmap | null {
     const s = this.strips.get(key); if (!s) return null
     let best = -1; for (let d = 0; d < s.n && best < 0; d++) for (const i of [Math.round(f) - d, Math.round(f) + d]) if (s.blobs[i]) { best = i; break }
-    if (best >= 0) { const b = this.bitmap(key, best); if (b) return b }
+    if (best >= 0) { const b = this.bitmap(key, best); if (b) { this.far = Math.abs(best - f); return b } }
     let near: ImageBitmap | null = null, dist = 1e9
     for (const [k, v] of this.decoded) { const c = k.lastIndexOf(':'); if (k.slice(0, c) !== key) continue; const d = Math.abs(+k.slice(c + 1) - f); if (d < dist) { dist = d; near = v } }
-    return near
+    this.far = dist; return near
   }
 
   /**
@@ -128,7 +130,7 @@ export class FramePlayer {
     this.shown = f / (s.n - 1)
     const i = Math.floor(f), t = f - i, mix = Math.min(1, Math.max(0, (t - 0.3) / 0.4)), two = t > 0
     const id = `${key}|${f.toFixed(3)}|${this.canvas.width}x${this.canvas.height}`; if (id === this.last) return true
-    const a = s.blobs[i] && this.bitmap(key, i), b = two && s.blobs[i + 1] ? this.bitmap(key, i + 1) : null
+    this.far = 0; const a = s.blobs[i] && this.bitmap(key, i), b = two && s.blobs[i + 1] ? this.bitmap(key, i + 1) : null
     if (a && b) {
       const m = s.moves[i] ?? STILL, now = part(m, t), next = after(now, m)
       // The edge one picture leaves bare as it moves is filled by the other, and the seam between them is soft

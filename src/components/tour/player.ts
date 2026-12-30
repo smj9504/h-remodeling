@@ -44,19 +44,19 @@ export class TourPlayer {
     const hold = () => {
       if (innerWidth !== W || innerHeight !== H) return
       held = null; if (root.getBoundingClientRect().bottom > H / 2) return
-      const el = document.elementFromPoint(W / 2, H / 2); if (el) { const r = el.getBoundingClientRect(); held = { el, f: (H / 2 - r.top) / (r.height || 1) } }
+      const el = document.elementsFromPoint(W / 2, H / 2).find((e) => !e.closest('.top')); if (el) { const r = el.getBoundingClientRect(); held = { el, f: (H / 2 - r.top) / (r.height || 1) } }
     }
     const signal = this.off.signal, resize = () => {
       const was = this.h, y = this.y, turned = innerWidth !== W; W = innerWidth; H = innerHeight
-      if (tall !== upright()) { tall = !tall; this.frames.dispose(); this.frames = player(); this.asked = ''; this.cut = y > 0.5 }
+      if (tall !== upright()) { tall = !tall; this.frames.dispose(); this.frames = player(); this.asked = ''; this.cut = y > 0.5; if (!this.cut) { stage.dataset.ready = ''; delete stage.dataset.cut } }
       const r = stage.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, tall ? 2 : 1.5); this.h = r.height || 1; this.bar = parseFloat(getComputedStyle(stage).top) || 0
       const w = Math.round(r.width * d), h = Math.round(r.height * d); if (frameCanvas.width !== w || frameCanvas.height !== h) { frameCanvas.width = w; frameCanvas.height = h; this.frames.invalidate() }
       // Turning the phone changes how long the film is on the page: stay at the same moment
       if (held?.el.isConnected) { if (turned || was !== this.h) { const b = held.el.getBoundingClientRect(); scrollTo({ top: scrollY + b.top + held.f * b.height - H / 2, behavior: 'instant' }) } }
       else if (was > 1 && was !== this.h && y > 0 && y <= this.end + 1) { scrollTo({ top: root.getBoundingClientRect().top + scrollY - this.bar + y * this.h, behavior: 'instant' }); this.y = this.read() }
-      this.live?.resize(r.width, r.height); this.wake()
+      this.live?.resize(r.width, r.height); this.wake(); if (!turned) hold()
     }
-    addEventListener('resize', resize, { signal }); addEventListener('scroll', () => { this.wake(); hold() }, { signal, passive: true }); addEventListener('online', () => { this.asked = ''; this.wake() }, { signal })
+    addEventListener('resize', resize, { signal }); addEventListener('scroll', () => { this.wake(); hold() }, { signal, passive: true }); addEventListener('click', () => setTimeout(hold), { signal }); addEventListener('online', () => { this.asked = ''; this.wake() }, { signal })
     const io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; this.live?.pause(!this.seen); this.wake() }, { rootMargin: '20%' }); io.observe(root); signal.addEventListener('abort', () => io.disconnect())
     resize(); this.y = this.read(); this.cut = this.y > 0.5; hold(); this.wake()
     if (!tall && canGoLive()) this.goLive(resize)
@@ -92,7 +92,7 @@ export class TourPlayer {
     if (drawn) { this.cut = false; this.stage.dataset.ready = 'on' }
     // After a jump, rather a dark moment than the new headline over a picture of another room. Between strips the last picture stays.
     else if (film && this.cut && this.frames.empty(m.strip)) this.stage.dataset.ready = this.stage.dataset.cut = 'wait'
-    this.placeNotes(m, film ? this.frames.shown : m.p, drawn && !(film && this.frames.tall(m.strip)))
+    this.placeNotes(m, film ? this.frames.shown : m.p, drawn && !(film && (this.frames.tall(m.strip) || this.frames.far > 5)))
     // Copy: a link shows the heading of the chapter it leads to
     const s = m.seg, chapter = s.kind === 'phase' ? s.chapter : s.kind === 'link' ? (m.t > 0.45 ? s.to : s.from) : '', key = s.kind === 'opening' ? (m.t < 0.42 ? 'opening' : '') : s.kind === 'link' ? (m.t > 0.45 ? `${s.to}.title` : '') : s.key
     if (key !== this.activeKey) {
@@ -112,7 +112,7 @@ export class TourPlayer {
     return [list[i], list[i + 1], list[i + 2], list[i - 1]].filter(Boolean)
   }
 
-  /** The labels are placed on the wide pictures only */
+  /** The labels are placed on the wide pictures only, and never on a picture from another moment */
   private placeNotes(m: Moment, p: number, on: boolean) {
     const list = on && this.root.clientWidth >= 900 ? NOTES[m.strip] : undefined
     for (const [k, els] of this.notes) if (k !== m.strip || !list) els.forEach((e) => (e.hidden = true))

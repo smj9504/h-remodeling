@@ -35,7 +35,7 @@ export function QuoteForm() {
       {field('zip', 'ZIP code of the home', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 5 })}
       <label className="field">What would you like done?<textarea name="message" rows={4} maxLength={4000} /></label>
       <label className="hp" aria-hidden="true">Leave this empty<input name="hr_check" tabIndex={-1} autoComplete="off" /></label>
-      {sel && e && <label className="attach"><input type="checkbox" name="attach" checked={attach} onChange={() => setAttach(!attach)} /><span>Include my price range: {SERVICE_NAMES[sel.service]}, {sel.size.toLocaleString('en-US')} sq ft, {PRICING[sel.service].tiers.find((t) => t.id === sel.tier)?.name.toLowerCase()}, {usd(e.low)} to {usd(e.high)}</span></label>}
+      {sel && e && <label className="attach"><input type="checkbox" name="attach" autoComplete="off" checked={attach} onChange={() => setAttach(!attach)} /><span>Include my price range: {SERVICE_NAMES[sel.service]}, {sel.size.toLocaleString('en-US')} sq ft, {PRICING[sel.service].tiers.find((t) => t.id === sel.tier)?.name.toLowerCase()}, {usd(e.low)} to {usd(e.high)}</span></label>}
       {error && <p className="err" role="alert">{error}</p>}
       <button className="btn" aria-disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Request a quote'}</button>
     </form>

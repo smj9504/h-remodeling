@@ -17,7 +17,7 @@ export function Wipe({ scene, before, after, label }: { scene: string; before: s
       <Image src={a.src} width={a.width} height={a.height} alt={`${before} (computer visualization)`} sizes="(min-width: 1000px) 62vw, 100vw" placeholder="blur" blurDataURL={a.blurDataURL} />
       <Image className="wipe-after" src={b.src} width={b.width} height={b.height} alt={`${after} (computer visualization)`} sizes="(min-width: 1000px) 62vw, 100vw" />
       <span className="wipe-tag left" aria-hidden="true" hidden={x < 20}>After</span><span className="wipe-tag right" aria-hidden="true" hidden={x > 77}>Before</span><i className="wipe-bar" aria-hidden="true" />
-      <input type="range" min={0} max={100} value={x} step={1} aria-label={label} aria-valuetext={`${x}% done`} onChange={(e) => setX(+e.target.value)} />
+      <input type="range" autoComplete="off" min={0} max={100} value={x} step={1} aria-label={label} aria-valuetext={`${x}% done`} onChange={(e) => setX(+e.target.value)} />
     </div>
   )
 }

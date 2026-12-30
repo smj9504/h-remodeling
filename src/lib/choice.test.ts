@@ -36,7 +36,8 @@ test('answers come back for the address they were given under, and only then', (
   const now = opening('basement'), mine = { ...opening('kitchen'), tier: 'good' as const, untouched: false }, saved: Saved = { query: 'service=kitchen', now: 'kitchen', all: { kitchen: mine } }
   const at = (q: string, c = now, v: Saved | null = saved) => resume(q, fromQuery(new URLSearchParams(q)), c, v)
   assert.equal(at('service=kitchen'), mine); assert.equal(at('service=decking').untouched, true); assert.equal(at('service=decking').service, 'decking')
-  assert.equal(at(''), now); assert.equal(at('service=kitchen', mine, null), mine)
+  assert.equal(at(''), mine); assert.equal(at('', now, null), now); assert.equal(at('', { ...now, untouched: false }).service, 'basement'); assert.equal(at('service=kitchen', mine, null), mine)
   const link = toQuery(selected(opening('epoxy'))); assert.equal(at(link).service, 'epoxy'); assert.ok(!at(link).untouched)
+  const changed = { ...at(link), tier: 'good' as const }; assert.equal(at(link, now, { query: '', now: 'kitchen', all: { ...saved.all, epoxy: changed } }), changed)
   assert.deepEqual(readSaved(JSON.stringify(saved)), saved); for (const bad of [null, '', '{}', '[]', '{"query":"","now":"pool","all":{}}', '{"query":"","now":"kitchen","all":{"kitchen":{"service":"pool"}}}']) assert.equal(readSaved(bad), null)
 })

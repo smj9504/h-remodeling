@@ -57,6 +57,18 @@ test('answers survive a reload, the back button and a look at another service', 
   await page.goto('/bathroom'); await page.goBack(); await expect(page.getByRole('radio', { name: /U-shape/ })).toBeChecked()
 })
 
+test('Back after a button to a section returns to the right page, with the answers still there', async ({ page }) => {
+  await page.goto('/'); await page.getByRole('link', { name: 'See prices' }).click(); await page.getByRole('radio', { name: /^Home gym/ }).check(); await page.getByRole('link', { name: 'Ask for a real quote' }).click(); await expect(page).toHaveURL(/#quote$/)
+  await page.locator('.foot').getByRole('link', { name: 'Kitchen remodeling' }).click(); await expect(page).toHaveTitle(/^Kitchen/); await page.goBack(); await expect(page).not.toHaveTitle(/^Kitchen/); await expect(page.getByRole('radio', { name: /^Home gym/ })).toBeChecked(); await expect(page.locator('.attach')).toContainText('Basement')
+})
+
+test('scrolling with a finger on the size slider changes nothing, now or after a reload', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phones only'); await page.goto('/kitchen'); const size = page.locator('.size-now output'), bar = page.locator('.size input[type=range]'); await bar.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(300); const was = await size.innerText(), at = await page.evaluate(() => scrollY)
+  const b = (await bar.boundingBox())!, x = b.x + b.width * 0.85, y = b.y + b.height / 2, cdp = await page.context().newCDPSession(page), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dy = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - dy }] })
+  await touch('touchStart'); for (let d = 10; d <= 200; d += 10) { await touch('touchMove', d); await page.waitForTimeout(16) } await touch('touchEnd'); await page.waitForTimeout(400)
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(at + 50); await expect(size).toHaveText(was); await expect(page.locator('.attach')).toHaveCount(0); await page.reload(); await expect(size).toHaveText(was); await expect(page.locator('.attach')).toHaveCount(0)
+})
+
 test('turning the phone below the film keeps the same part of the page on screen', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phones only'); await page.goto('/'); await page.locator('#garage-epoxy').scrollIntoViewIfNeeded(); await page.locator('#garage-epoxy h3').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(300)
   await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(400); await expect(page.locator('#garage-epoxy')).toBeInViewport(); await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(400); await expect(page.locator('#garage-epoxy')).toBeInViewport()

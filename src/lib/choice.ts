@@ -11,6 +11,8 @@ export interface Choice {
   /** Options the visitor ticked (their count) or unticked (0), including ones the current finish level does not offer */
   extras: Record<string, number>
   own: { layout?: string; size?: number }
+  /** The shared link these answers started from */
+  from?: string
   /** Nothing has been picked yet: this is only how the tool opens */
   untouched?: boolean
 }
@@ -48,10 +50,11 @@ export function readSaved(text: string | null): Saved | null {
     return isService(v.now) && all[v.now] ? { query: String(v.query), now: v.now, all } : null
   } catch { return null }
 }
-/** What to show for an address: the answers given there before, the ones a shared link carries, or the ones in hand for the service it names. */
+/** What to show for an address: the answers given there before, the ones a shared link carries, or the last ones for the service it names. */
 export function resume(query: string, link: Selection | null, now: Choice, saved: Saved | null): Choice {
   if (saved && saved.query === query) return saved.all[saved.now]!
-  if (!link) return now
-  if (new URLSearchParams(query).has('tier')) return fromSelection(link)
-  return now.service === link.service && !now.untouched ? now : saved?.all[link.service] ?? opening(link.service)
+  if (!link) return now.untouched && saved ? saved.all[saved.now]! : now
+  const had = saved?.all[link.service]
+  if (new URLSearchParams(query).has('tier')) return had?.from === query ? had : { ...fromSelection(link), from: query }
+  return now.service === link.service && !now.untouched ? now : had ?? opening(link.service)
 }

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
 import { Footer, Header } from '@/components/Chrome'
+import { SkipLink, TidyAddress } from '@/components/Menu'
 import { AREAS, BUSINESS, PREVIEW } from '@/content/site'
 import './globals.css'
 
@@ -31,9 +32,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={archivo.variable} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: motion }} /></head>
       <body>
-        <a className="skip" href="#main">Skip to content</a>
+        <SkipLink /><TidyAddress />
         <Header />
-        <main id="main">{children}</main>
+        <main id="main" tabIndex={-1}>{children}</main>
         <Footer />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       </body>
