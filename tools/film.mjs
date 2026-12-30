@@ -17,7 +17,7 @@ const a = args(), strip = a._[0], set = a.set ?? 'wide', move = strip.includes('
 const n = +(a.n ?? (move ? 31 : strip === 'exterior' ? 63 : 127)), [w, h] = set === 'tall' ? [720, 1280] : [1440, 810], only = String(a.only ?? '').split(',').filter(Boolean).map(Number)
 const dir = `${a.work ?? '.assets/film'}/${set}/${strip}`, inbox = dir + '/in', raw = dir + '/raw', all = dir + '/all', id = (i) => String(i).padStart(3, '0'), t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${strip} ${set}: ${m}`)
 const bpy = process.env.BPY_PYTHON ?? 'python3', py = process.env.PHOTO_PYTHON ?? 'python3'
-const run = (cmd, argv) => { const s = { dead: null }; s.done = new Promise((ok, no) => { const c = spawn(cmd, argv.map(String), { stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; const see = (d) => { for (const l of String(d).split('\n')) if (/^frame|^plan|s key |Error|error/.test(l)) log(l) }; c.stdout.on('data', see); c.stderr.on('data', (d) => { err = (err + d).slice(-1500) }); c.on('close', (k) => (k ? no(new Error(`${argv[0]} stopped (${k}): ${err}`)) : ok())) }); s.done.catch((e) => { s.dead = e }); return s }
+const run = (cmd, argv) => { const s = { dead: null }; s.done = new Promise((ok, no) => { const c = spawn(cmd, argv.map(String), { stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; const see = (d) => { for (const l of String(d).split('\n')) if (/^frame|^plan|s key |Error|error/.test(l)) log(l) }; c.stdout.on('data', see); c.stderr.on('data', (d) => { err = (err + d).slice(-1500) }); c.on('close', (k, sig) => (k !== 0 ? no(new Error(`${argv[0]} stopped (${k ?? sig}): ${err}`)) : ok())) }); s.done.catch((e) => { s.dead = e }); return s }
 
 let studio = null
 const page = async () => {
@@ -84,8 +84,16 @@ async function main() {
   }
   const todo = real.flatMap((i) => [{ i, name: id(i) }, ...(alone(i) ? [{ i, name: id(i) + '-alone', alone: alone(i).end }] : [])]).filter((q) => a.force || !existsSync(`${raw}/${q.name}.npy`))
   if (todo.length) {
-    log(`${todo.length} moments to render`); await fresh()
-    await feed(run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--layers', '--w', w, '--h', h, '--spp', a.spp ?? 8, '--look', 'tools/look.json']), '.bin', 2, async (send) => { for (const q of todo) await info(q.name, raw, await send('exportStrip', { p: P(q.i), w, h, alone: q.alone }, q.name)) })
+    log(`${todo.length} moments to render`)
+    // A lot at a time: first all of it is written out, then the browser goes, and the path tracer has the memory to itself
+    const lot = +(a.lot ?? 30)
+    for (let k = 0; k < todo.length; k += lot) {
+      await fresh()
+      await feed({ dead: null, done: null }, '.bin', Infinity, async (send) => { for (const q of todo.slice(k, k + lot)) await info(q.name, raw, await send('exportStrip', { p: P(q.i), w, h, alone: q.alone }, q.name)) })
+      await studio?.close(); studio = null; log(`${Math.min(k + lot, todo.length)} of ${todo.length} written out`)
+      await run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--layers', '--w', w, '--h', h, '--spp', a.spp ?? 8, '--look', 'tools/look.json']).done
+      const lost = todo.slice(k, k + lot).filter((q) => !existsSync(`${raw}/${q.name}.npy`)); if (lost.length) throw new Error('not rendered: ' + lost.map((q) => q.name).join())
+    }
   }
   const from = only.length ? raw : all
   if (!only.length) {

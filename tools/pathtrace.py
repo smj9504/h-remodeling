@@ -424,7 +424,7 @@ if a.film:
     # A strip arrives moment by moment (tools/film.mjs writes <src>/NNN.bin); raw light goes to <out>/NNN.npy, to be developed by tools/film.py
     import time; os.makedirs(a.out, exist_ok=True); wait = time.time()
     while True:
-        F = sorted(f for f in os.listdir(a.src) if f.endswith('.bin'))
+        F = sorted((f for f in os.listdir(a.src) if f.endswith('.bin')), key=lambda f: (os.stat(a.src + '/' + f).st_mtime_ns, f))  # in the order they were written: later ones refer to parts of earlier ones
         if not F:
             if os.path.exists(a.src + '/end') or time.time() - wait > 900: break
             time.sleep(.3); continue
