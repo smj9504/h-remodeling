@@ -40,9 +40,15 @@ def pure(img, c):
     return np.where(w > 0, to_screen(np.clip((L - (1 - k) * Q) / np.maximum(k, .05), 0, 1) * w + Pl * (1 - w)), p).astype(np.float32), far
 def save(x, path): Image.fromarray((np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=a.quality, method=6, exact=False)
 
-def picture(q, pick):
-    """The render as a picture, with the detail of each material on its part"""
-    return more.on(crisp(grade(q['light'].astype(np.float32), ex, LIGHT), LIGHT), [(f'{k}-{o}', q[k].astype(np.float32)) for k, o in pick.items()])
+def whites(img):
+    """White balance: how much to turn red, green and blue so that the white things of the room (ceiling, white cabinets, steel) are white on average. The lamps make them cream."""
+    m = img.max(-1); L = to_light(img[(m > .45) & (m < .95) & (m - img.min(-1) < .22 * m)]).mean(0); g = L @ (.2126, .7152, .0722) / L; return (g / (g @ (.2126, .7152, .0722))).astype(np.float32)
+def picture(q, pick, white=True):
+    """The render as a picture, with the detail of each material on its part. The brightest spots keep their colour: what is blown out stays white."""
+    x = more.on(crisp(grade(q['light'].astype(np.float32), ex, LIGHT), LIGHT), [(f'{k}-{o}', q[k].astype(np.float32)) for k, o in pick.items()])
+    return np.clip(to_screen(to_light(x) * wb ** (1 - ramp(x.max(-1, keepdims=True), .9, 1))), 0, 1).astype(np.float32) if white else x
+# Like the exposure: one white balance for all layers, that of the base picture
+wb = whites(picture(B, {}, white=False)); print('white balance', wb.round(3), flush=True)
 pics = {'base': picture(B, {})}; share = {'base': {k: B[k].astype(np.float32) for k in ids}}
 for p in P['parts']:
     for o in p['options'][1:]: n = f"{p['id']}-{o}"; q = raw(n); pics[n] = picture(q, {p['id']: o}); share[n] = {p['id']: q[p['id']].astype(np.float32)}

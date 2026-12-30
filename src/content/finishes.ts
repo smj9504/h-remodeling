@@ -26,9 +26,9 @@ export interface Part {
 /** Parts higher in the list lie over the ones below where they meet in the picture (rooms without a stack of their own). */
 export const FINISHES = {
   kitchen: [
-    { id: 'cabinets', name: 'Cabinets', sample: [0.186, 0.317, 0.045], light: [1.19, 1.19, 1.18], options: [{ id: 'white', name: 'White' }, { id: 'navy', name: 'Navy' }, { id: 'green', name: 'Deep green' }, { id: 'oak', name: 'Natural oak' }, { id: 'paleoak', name: 'Light oak' }] },
-    { id: 'countertop', name: 'Countertop', sample: [0.76, 0.8, 0.07], light: [1.18, 1.15, 1.11], options: [{ id: 'veined', name: 'Veined quartz' }, { id: 'plain', name: 'White quartz' }, { id: 'dark', name: 'Dark stone look' }] },
-    { id: 'backsplash', name: 'Backsplash', sample: [0.955, 0.46, 0.07], light: [1.25, 1.27, 1.28], options: [{ id: 'zellige', name: 'Zellige' }, { id: 'subway', name: 'Subway' }, { id: 'stacked', name: 'Stacked' }, { id: 'large', name: 'Large format' }] },
+    { id: 'cabinets', name: 'Cabinets', sample: [0.166, 0.605, 0.026], light: [1.26, 1.22, 1.15], options: [{ id: 'white', name: 'White' }, { id: 'navy', name: 'Navy' }, { id: 'green', name: 'Deep green' }, { id: 'oak', name: 'Natural oak' }, { id: 'paleoak', name: 'Light oak' }] },
+    { id: 'countertop', name: 'Countertop', sample: [0.745, 0.745, 0.08], light: [1.22, 1.21, 1.18], options: [{ id: 'veined', name: 'Veined quartz' }, { id: 'plain', name: 'White quartz' }, { id: 'dark', name: 'Dark stone look' }] },
+    { id: 'backsplash', name: 'Backsplash', sample: [0.954, 0.444, 0.055], light: [1.31, 1.31, 1.29], options: [{ id: 'zellige', name: 'Zellige' }, { id: 'subway', name: 'Subway' }, { id: 'stacked', name: 'Stacked' }, { id: 'large', name: 'Large format' }] },
     { id: 'floor', name: 'Floor', sample: [0.08, 0.85, 0.09], light: [1.15, 1.15, 1.15], options: [{ id: 'oak', name: 'Light oak' }, { id: 'walnut', name: 'Walnut' }, { id: 'stone', name: 'Stone-look tile' }] },
   ],
   bathroom: [
