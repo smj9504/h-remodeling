@@ -108,11 +108,11 @@ export const kitchen: SceneDef = {
 
 /** Shared materials, wall frames and small helpers, so each trade below reads like a work order. */
 class Kit {
-  readonly n; readonly w; readonly s; readonly paint; readonly trim; readonly reveal; readonly metal; readonly oak; readonly stone; readonly wall; readonly glass
+  readonly n; readonly w; readonly s; readonly paint; readonly trim; readonly reveal; readonly metal; readonly pull; readonly oak; readonly stone; readonly wall; readonly glass
   constructor(readonly stage: Stage, readonly m: MaterialSet, readonly look: Look) {
     this.n = wallFrame(stage, R, 'n'); this.w = wallFrame(stage, R, 'w'); this.s = wallFrame(stage, R, 's')
     this.paint = m.plain({ color: look.paint, rough: 0.34 }); this.trim = m.plain({ color: '#f1eee7', rough: 0.36 }); this.reveal = m.plain({ color: '#4d4943', rough: 0.9 })
-    this.metal = m.surface('brushed', { color: look.metal.color, rough: look.metal.rough })
+    this.metal = m.surface('brushed', { color: look.metal.color, rough: look.metal.rough }); this.pull = m.surface('brushed', { color: look.metal.color, rough: look.metal.rough, slot: 'cabinets' }) // the pulls mirror the cabinets they are on, and are too thin to be cut around
     this.oak = m.surface('oakVeneer', { color: look.wood }); this.wall = m.surface('drywall', { color: look.wall }); this.glass = m.glass()
     this.stone = m.surface('quartzVein', { cA: look.stone, cB: look.vein, cC: look.gold, k: [look.veins ?? 1, look.vein2, 0, 0], clearcoat: 0.35, clearcoatRoughness: 0.08, slot: 'countertop' })
   }
@@ -603,7 +603,7 @@ function cabinets(k: Kit) {
   else k.put(k.mesh(at(merge([0, 1, 2].map((i) => at(SHAKER.door(cw - 0.003, y1 - 0.004, [0, 0]), (i + 0.5) * cw, y1 / 2, 0))), 0, 0, 0, 0, Math.PI, 0).translate(iw, 0, 0), isl), { in: [0.744, 0.756], from: [0, 0, -0.4] }, gI)
 
   let j = 0
-  for (const [g, items] of pulls) stage.field(barPull(0.17), k.metal, items.map((q, i) => ({ ...q, in: stagger(i, items.length, 0.815 + j * 0.003, 0.823 + j * 0.003) })), { from: [0, 0, 0.25] }, g), j++
+  for (const [g, items] of pulls) stage.field(barPull(0.17), k.pull, items.map((q, i) => ({ ...q, in: stagger(i, items.length, 0.815 + j * 0.003, 0.823 + j * 0.003) })), { from: [0, 0, 0.25] }, g), j++
 }
 
 // ---- stone and tile --------------------------------------------------------------------------------

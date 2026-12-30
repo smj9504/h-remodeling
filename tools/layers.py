@@ -9,7 +9,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from film import expose, grade
 
-ap = argparse.ArgumentParser(); ap.add_argument('plan'); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--check', default=''); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--quality', type=int, default=84); ap.add_argument('--under', type=float, default=2.5, help='how many pixels a layer goes on under the one above it')
+ap = argparse.ArgumentParser(); ap.add_argument('plan'); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--check', default=''); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--quality', type=int, default=90); ap.add_argument('--under', type=float, default=2.5, help='how many pixels a layer goes on under the one above it')
 a = ap.parse_args(); P = json.load(open(a.plan)); white = json.load(open(a.look)).get('white', (.955, 1, 1.085)); ids = [p['id'] for p in P['parts']]
 raw = lambda n: np.load(f'{a.raw}/{n}.npz')
 B = raw('base'); light = B['light'].astype(np.float32)
@@ -21,7 +21,7 @@ def fit(x, w):
     """Smaller by averaging, so the shares of a pixel stay shares"""
     if w == x.shape[1]: return x
     h = round(x.shape[0] * w / x.shape[1]); q = x if x.ndim == 3 else x[..., None]; o = np.stack([np.asarray(Image.fromarray(q[..., i].astype(np.float32)).resize((w, h), Image.BOX)) for i in range(q.shape[2])], -1); return o if x.ndim == 3 else o[..., 0]
-def pure(img, c):
+def nearest(img, c):
     """The colour a part has by itself: as it is where the part fills the pixel, taken from its nearest full pixels elsewhere"""
     full = c >= .97
     if not full.any(): return img, np.full(c.shape, 1e9)
@@ -29,6 +29,12 @@ def pure(img, c):
     k = np.where(c > .3, c, 0) ** 4; den = nd.gaussian_filter(k, .8); soft = np.stack([nd.gaussian_filter(img[..., i] * k, .8) for i in range(3)], -1) / np.maximum(den, 1e-6)[..., None]
     # Slivers with no full pixel close by keep the best guess from their own pixels
     return np.where(full[..., None], img, np.where(((far > 3) & (den > .02))[..., None], soft, near)), far
+to_light = lambda x: np.where(x <= .04045, x / 12.92, ((np.maximum(x, 0) + .055) / 1.055) ** 2.4); to_screen = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055); ramp = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+def pure(img, c):
+    """The same, but where the nearest full pixel cannot be what is in this one (a gap or a strip thinner than a pixel), work out what must be: the pixel less the share of what is around the part"""
+    p, far = nearest(img, c); q, _ = nearest(img, 1 - c); L, Pl, Q = to_light(img), to_light(p), to_light(q); k = c[..., None]
+    off = np.abs(Pl * k + Q * (1 - k) - L).max(-1); w = (ramp(off, .02, .08) * ramp(c, .2, .5) * (c < .97))[..., None]
+    return np.where(w > 0, to_screen(np.clip((L - (1 - k) * Q) / np.maximum(k, .05), 0, 1) * w + Pl * (1 - w)), p).astype(np.float32), far
 def save(x, path): Image.fromarray((np.clip(x, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=a.quality, method=6, exact=False)
 
 pics = {'base': grade(light, ex, white)}; share = {'base': {k: B[k].astype(np.float32) for k in ids}}

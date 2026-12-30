@@ -17,9 +17,9 @@ export interface Part {
 /** Parts higher in the list lie over the ones below where they meet in the picture. */
 export const FINISHES = {
   kitchen: [
-    { id: 'cabinets', name: 'Cabinets', sample: [0.082, 0.21, 0.05, 1.08], options: [{ id: 'white', name: 'White' }, { id: 'navy', name: 'Navy' }, { id: 'green', name: 'Deep green' }, { id: 'oak', name: 'Natural oak' }] },
+    { id: 'cabinets', name: 'Cabinets', sample: [0.184, 0.317, 0.05, 1.15], options: [{ id: 'white', name: 'White' }, { id: 'navy', name: 'Navy' }, { id: 'green', name: 'Deep green' }, { id: 'oak', name: 'Natural oak' }] },
     { id: 'countertop', name: 'Countertop', sample: [0.76, 0.8, 0.07, 1.42], options: [{ id: 'veined', name: 'Veined quartz' }, { id: 'plain', name: 'White quartz' }, { id: 'dark', name: 'Dark stone look' }] },
-    { id: 'backsplash', name: 'Backsplash', sample: [0.262, 0.43, 0.055, 1.25], options: [{ id: 'zellige', name: 'Zellige' }, { id: 'subway', name: 'Subway' }, { id: 'stacked', name: 'Stacked' }] },
+    { id: 'backsplash', name: 'Backsplash', sample: [0.955, 0.46, 0.07, 1.3], options: [{ id: 'zellige', name: 'Zellige' }, { id: 'subway', name: 'Subway' }, { id: 'stacked', name: 'Stacked' }] },
     { id: 'floor', name: 'Floor', sample: [0.08, 0.85, 0.09, 1.35], options: [{ id: 'oak', name: 'Light oak' }, { id: 'walnut', name: 'Walnut' }, { id: 'stone', name: 'Stone-look tile' }] },
   ],
 } as const satisfies Record<string, readonly Part[]>
