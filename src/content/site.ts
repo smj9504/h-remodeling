@@ -86,7 +86,7 @@ export const CHAPTERS: Chapter[] = [
     },
     styles: [
       { id: 'woodland', name: 'Stone, wood and gold', about: 'Marble-look tile, oak vanity', tier: 'best', layout: 'primary' },
-      { id: 'classic', name: 'Classic white', about: 'Subway tile, marble-look mosaic floor, nickel', tier: 'better', layout: 'primary', extras: { glass: 1 } },
+      { id: 'classic', name: 'Classic white', about: 'Subway tile, marble-look mosaic floor, nickel', tier: 'better', layout: 'primary', extras: { niche: 1, glass: 1 } },
       { id: 'dark', name: 'Dark and warm', about: 'Charcoal stone, walnut, black', tier: 'best', layout: 'primary' },
     ],
     scope: ['Walk-in showers and glass', 'Freestanding tubs', 'Large-format tile and stone', 'Niches and layered lighting', 'Vanities and fixtures', 'Waterproofing and plumbing'],

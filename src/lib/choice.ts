@@ -1,5 +1,7 @@
+import type { Part } from '../content/finishes.ts'
 import { CHAPTERS, type Style } from '../content/site.ts'
 import { available, defaults, isService, normalize, type Selection } from './estimate.ts'
+import { isRoom, partsOf, type Finishes, type Picks } from './finishes.ts'
 import { PRICING, type ServiceId, type TierId } from './pricing.ts'
 
 /**
@@ -39,6 +41,16 @@ export function fromSelection(s: Selection): Choice {
 export function selected(c: Choice): Selection {
   const layout = c.own.layout ?? layoutOf(c)
   return normalize({ service: c.service, style: c.style, tier: c.tier, extras: { ...styleOf(c)?.extras, ...c.extras }, layout, size: c.own.size ?? sizeOf(c.service, layout) })
+}
+
+/** Parts of "Try your finishes" that are options here too, like the shower niche. Once the visitor has picked a room, the picture and the price give the same answer. */
+export const pricedParts = (service: ServiceId): readonly Part[] => (isRoom(service) ? partsOf(service).filter((p) => p.priced) : [])
+export const materialFor = (p: Part, on: boolean): string => p.options.find((o) => (o.id !== 'none') === on)!.id
+export const asPicked = (c: Choice, picks: Picks = {}): Choice => ({ ...c, extras: { ...c.extras, ...Object.fromEntries(pricedParts(c.service).filter((p) => picks[p.id]).map((p) => [p.id, picks[p.id] === 'none' ? 0 : 1])) } })
+/** The other way round: what the answers here mean for a room nobody has picked anything for yet */
+export function asked(c: Choice): Finishes {
+  const own = pricedParts(c.service).filter((p) => c.extras[p.id] !== undefined).map((p) => [p.id, materialFor(p, c.extras[p.id] > 0)])
+  return own.length ? { [c.service]: Object.fromEntries(own) } : {}
 }
 
 /** Answers survive a reload, the back button and a look at another service, for as long as the tab is open. */

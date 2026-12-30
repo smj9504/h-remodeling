@@ -2,16 +2,17 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
 import { image } from '@/content/renders'
 import { ADDONS, SERVICE_NAMES as NAMES } from '@/content/site'
-import { opening, pickStyle, readSaved, resume, selected, stylesOf, type Choice, type Saved } from '@/lib/choice'
+import { asked, asPicked, materialFor, opening, pickStyle, pricedParts, readSaved, resume, selected, stylesOf, type Choice, type Saved } from '@/lib/choice'
 import { available, estimate, fromQuery, included, toQuery, usd, type Selection } from '@/lib/estimate'
-import { isRoom, withoutPicks, withPicks } from '@/lib/finishes'
-import { PRICING, type ServiceId } from '@/lib/pricing'
+import { isRoom, withoutPicks, withPicks, type Finishes } from '@/lib/finishes'
+import { PRICING, type Extra, type ServiceId } from '@/lib/pricing'
 import { Plan, planNote } from './Plan'
-import { publishSelection, readFinishes } from './selection'
+import { askPicker, publishAsked, publishSelection, readFinishes, watchSelection } from './selection'
 
+const NOTHING: Finishes = {}
 const ORDER = Object.keys(NAMES) as ServiceId[]
 const sceneOf = (id: ServiceId) => ADDONS.find((a) => a.service === id)?.scene
 const picture = (s: Selection) => image(sceneOf(s.service) ? `${sceneOf(s.service)}-after` : `${s.service}-${s.style}`)
@@ -31,13 +32,19 @@ function FromAddress({ only, open }: { only?: ServiceId; open: Dispatch<SetState
 }
 
 export function Estimator({ only, initial }: { only?: ServiceId; initial?: ServiceId }) {
-  const [c, setC] = useState(() => opening(only ?? initial ?? 'basement')), [copied, setCopied] = useState(false), s = useMemo(() => selected(c), [c]), page = only ?? 'home', held = useRef({ c, text: null as string | null })
+  const [c, setC] = useState(() => opening(only ?? initial ?? 'basement')), [copied, setCopied] = useState(false), picked = useSyncExternalStore(watchSelection, readFinishes, () => NOTHING), room = isRoom(c.service) ? picked[c.service] : undefined
+  const s = useMemo(() => selected(asPicked(c, room)), [c, room]), says = JSON.stringify(asked(c)), page = only ?? 'home', held = useRef({ c, text: null as string | null })
   // Until the visitor has chosen something there is nothing to send with the quote form
   useEffect(() => publishSelection(c.untouched ? null : s), [c, s])
   useEffect(() => { if (!c.untouched) saved.write(page, { query: withoutPicks(location.search), now: c.service, all: { ...saved.read(page)?.all, [c.service]: c } }) }, [c, page])
-  useEffect(() => () => publishSelection(null), [])
+  useEffect(() => publishAsked(JSON.parse(says)), [says])
+  useEffect(() => () => { publishSelection(null); publishAsked(NOTHING) }, [])
 
   const change = (p: Partial<Omit<Choice, 'own'>> & { own?: Choice['own'] }) => { setCopied(false); setC((q) => ({ ...q, ...p, own: { ...q.own, ...p.own }, untouched: false })) }
+  const tick = (x: Extra, n: number) => {
+    const p = pricedParts(s.service).find((p) => p.id === x.id); if (p && isRoom(s.service)) askPicker(s.service, p.id, materialFor(p, n > 0))
+    change({ extras: { ...c.extras, [x.id]: n } })
+  }
   // The address follows the button, so a price link further up the page opens its service again when it is used twice
   const service = (id: ServiceId) => { setCopied(false); setC(saved.read('home')?.all[id] ?? opening(id)); history.replaceState(null, '', `?${withPicks(`service=${id}`, readFinishes())}#estimate`) }
   const m = PRICING[s.service], e = useMemo(() => estimate(s), [s]), styles = stylesOf(s.service), pic = picture(s)
@@ -66,9 +73,9 @@ export function Estimator({ only, initial }: { only?: ServiceId; initial?: Servi
           <fieldset>{step(sceneOf(s.service) ? 'What should it include?' : 'What level of finish?')}
             <div className="tiers">{m.tiers.map((t) => <label key={t.id} className="tier"><input type="radio" autoComplete="off" name="tier" checked={t.id === s.tier} onChange={() => change({ tier: t.id })} /><strong>{t.name}{style?.tier === t.id && <em>Finish in your picture</em>}</strong><span>{t.includes}</span></label>)}</div></fieldset>
           <fieldset>{step('Anything else?')}
-            <div className="extras">{m.extras.filter((x) => available(x, s) || included(x, s)).map((x) => { const on = !!s.extras[x.id]; return included(x, s) ? (
-              <div key={x.id} className="extra"><label><input type="checkbox" checked disabled readOnly /><span>{x.name}<small>Included in {e.tier.name}</small></span></label></div>) : (
-              <div key={x.id} className="extra"><label><input type="checkbox" autoComplete="off" checked={on} onChange={() => change({ extras: { ...c.extras, [x.id]: on ? 0 : x.count?.start ?? 1 } })} /><span>{x.name}</span></label>
+            <div className="extras">{m.extras.filter((x) => available(x, s) || included(x, s)).map((x) => { const has = included(x, s), on = has ? s.extras[x.id] !== 0 : !!s.extras[x.id]; return has ? (
+              <div key={x.id} className="extra"><label><input type="checkbox" autoComplete="off" checked={on} disabled={!x.optional} onChange={() => tick(x, on ? 0 : 1)} /><span>{x.name}<small>{on ? 'Included in' : 'Left out of'} {e.tier.name}</small></span></label></div>) : (
+              <div key={x.id} className="extra"><label><input type="checkbox" autoComplete="off" checked={on} onChange={() => tick(x, on ? 0 : x.count?.start ?? 1)} /><span>{x.name}</span></label>
                 {on && x.count && <label className="count"><input type="number" autoComplete="off" inputMode="numeric" aria-label={`${x.name}: ${x.count.unit}`} min={x.count.min} max={x.count.max} step={x.count.step ?? 1} defaultValue={s.extras[x.id]} onChange={(ev) => { if (+ev.target.value > 0) change({ extras: { ...c.extras, [x.id]: +ev.target.value } }) }} onBlur={(ev) => { ev.target.value = String(s.extras[x.id]) }} />{x.count.unit}, {x.count.min} to {x.count.max}</label>}</div>) })}</div></fieldset>
         </div>
         <aside className="est-result">

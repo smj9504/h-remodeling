@@ -24,6 +24,8 @@ export interface Extra {
   tiers?: TierId[]; notLayouts?: string[]; onlyLayouts?: string[]
   /** Part of these finish levels already: shown as included, without a price of its own */
   includedIn?: TierId[]
+  /** Where it is included the visitor can still leave it out, which takes its price off */
+  optional?: true
 }
 export interface SizeMark { size: number; label: string }
 export interface ServicePricing {
@@ -74,7 +76,9 @@ export const PRICING: Record<ServiceId, ServicePricing> = {
     ],
     extras: [
       { id: 'heated', name: 'Heated floor', price: [2000, 4500], per: 'each', tiers: ['good', 'better'], includedIn: ['best'] },
-      { id: 'glass', name: 'Frameless glass, niche and bench', price: [4000, 8000], per: 'each', tiers: ['good', 'better'], onlyLayouts: ['walkin', 'primary'], includedIn: ['best'] },
+      // PLACEHOLDER: the niche price is a guess, not a published or real one. Together with the glass and bench it adds up to the 4,000 to 8,000 of the published bundle.
+      { id: 'niche', name: 'Shower niche', price: [800, 1500], per: 'each', tiers: ['good', 'better'], notLayouts: ['powder'], includedIn: ['best'], optional: true },
+      { id: 'glass', name: 'Frameless glass and bench', price: [3200, 6500], per: 'each', tiers: ['good', 'better'], onlyLayouts: ['walkin', 'primary'], includedIn: ['best'] },
       { id: 'tub', name: 'Freestanding soaking tub', price: [3500, 11000], per: 'each', notLayouts: ['primary', 'powder'] },
       { id: 'plumbing', name: 'Move plumbing fixtures', price: [1500, 5000], per: 'count', count: { unit: 'fixtures', min: 1, max: 4, start: 1 } },
     ],

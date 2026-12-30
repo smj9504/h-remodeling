@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { available, defaults, describe, estimate, fromQuery, included, normalize, toQuery, type Selection } from './estimate.ts'
+import { available, defaults, describe, estimate, fromQuery, included, normalize, toQuery, usd, type Selection } from './estimate.ts'
 import { PRICING, type ServiceId, type TierId } from './pricing.ts'
 
 const IDS = Object.keys(PRICING) as ServiceId[]
@@ -63,9 +63,19 @@ test('a shared link restores the same estimate, and bad links are safe', () => {
 
 test('what a finish level brings along is shown as included and never charged on top', () => {
   const of = (tier: TierId, layout: string) => PRICING.bathroom.extras.filter((x) => included(x, { tier, layout })).map((x) => x.id)
-  assert.deepEqual(of('best', 'primary'), ['heated', 'glass']); assert.deepEqual(of('best', 'powder'), ['heated']); assert.deepEqual(of('better', 'primary'), [])
+  assert.deepEqual(of('best', 'primary'), ['heated', 'niche', 'glass']); assert.deepEqual(of('best', 'powder'), ['heated']); assert.deepEqual(of('better', 'primary'), [])
   for (const id of IDS) for (const x of PRICING[id].extras) for (const t of x.includedIn ?? []) assert.ok(x.tiers && !x.tiers.includes(t), `${id}.${x.id} is included in ${t} and sold on top of it`)
   assert.deepEqual(estimate(pick('bathroom', 'best', 100, 'primary', { heated: 1 })).exact, estimate(pick('bathroom', 'best', 100, 'primary')).exact)
+})
+
+test('the shower niche has its price, and comes off where it is included', () => {
+  const at = (tier: TierId, extras: Record<string, number> = {}, layout = 'primary') => estimate(pick('bathroom', tier, 100, layout, extras)).exact, [low, high] = PRICING.bathroom.extras.find((x) => x.id === 'niche')!.price
+  const plus = (a: readonly number[], n: number) => [a[0] + low * n, a[1] + high * n]
+  assert.deepEqual(at('better', { niche: 1 }), plus(at('better'), 1)); assert.deepEqual(at('better', { niche: 0 }), at('better'))
+  assert.deepEqual(at('best', { niche: 0 }), plus(at('best'), -1)); assert.deepEqual(at('best', { niche: 1 }), at('best'))
+  assert.deepEqual(at('best', { niche: 0 }, 'powder'), at('best', {}, 'powder')); assert.deepEqual(at('best', { heated: 0 }), at('best')) // only what can be left out
+  const s = normalize(pick('bathroom', 'best', 100, 'primary', { niche: 0 })); assert.deepEqual(fromQuery(new URLSearchParams(toQuery(s))), s)
+  assert.ok(describe(s).includes('Left out: Shower niche')); assert.deepEqual(estimate(s).lines.at(-1), { label: 'No shower niche', range: [-low, -high] }); assert.equal(usd(-low), `-${usd(low)}`)
 })
 
 test('every layout charges for every tier it offers', () => {

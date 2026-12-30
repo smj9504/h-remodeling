@@ -32,7 +32,7 @@ test('estimator: pictures, layout, size and extras all move the range, and the l
 test('/bathroom: a heated floor is included in High-end and has its price in the other levels', async ({ page }) => {
   await page.goto('/bathroom#estimate'); const heated = page.getByRole('checkbox', { name: /^Heated floor/ }), range = page.locator('.est-range')
   await page.getByRole('radio', { name: /^High-end/ }).check(); await expect(heated).toBeChecked(); await expect(heated).toBeDisabled(); await expect(page.locator('.extra', { has: heated })).toContainText('Included in High-end')
-  await page.getByRole('radio', { name: /^Mid-range/ }).check(); await expect(heated).toBeEnabled(); await expect(heated).not.toBeChecked(); const before = await range.innerText()
+  await page.getByRole('radio', { name: /^Mid-range/ }).check(); await expect(heated).toBeEnabled(); await expect(heated).not.toBeChecked(); const before = (await range.textContent())!
   await heated.check(); await expect(range).not.toHaveText(before); await expect(page.locator('.est-lines')).toContainText('Heated floor$2,000 to $4,500')
 })
 

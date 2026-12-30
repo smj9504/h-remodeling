@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CHAPTERS } from '../content/site.ts'
-import { fromSelection, opening, pickStyle, readSaved, resume, selected, stylesOf, type Saved } from './choice.ts'
+import { asked, asPicked, fromSelection, opening, pickStyle, readSaved, resume, selected, stylesOf, type Saved } from './choice.ts'
 import { estimate, fromQuery, toQuery } from './estimate.ts'
 import { PRICING } from './pricing.ts'
 
@@ -30,6 +30,14 @@ test('an unticked picture option stays unticked, and a link repeats it', () => {
 test('somebody opening a link can still switch pictures and get the size and layout of the new one', () => {
   const [first, , other] = stylesOf('decking'), link = fromSelection(selected(opening('decking'))); assert.deepEqual(link.own, {})
   assert.deepEqual(selected(pickStyle(link, other)), selected(pickStyle(opening('decking'), other))); assert.notEqual(first.layout, other.layout)
+})
+
+test('the niche of a picked room and the niche in the price are the same one', () => {
+  const [stone, classic] = stylesOf('bathroom').map((s) => pickStyle(opening('bathroom'), s)), niche = (c: Parameters<typeof selected>[0]) => selected(c).extras.niche
+  assert.equal(niche(stone), undefined); assert.equal(niche(asPicked(stone, { niche: 'none' })), 0); assert.equal(niche(classic), 1); assert.equal(niche(asPicked(classic, { niche: 'none' })), undefined)
+  assert.equal(niche(asPicked({ ...classic, extras: { niche: 0 } }, { niche: 'with' })), 1); assert.deepEqual(asPicked(classic, { walls: 'charcoal' }), classic); assert.deepEqual(asPicked(classic), classic)
+  assert.deepEqual(asked(stone), {}); assert.deepEqual(asked({ ...stone, extras: { niche: 0 } }), { bathroom: { niche: 'none' } }); assert.deepEqual(asked({ ...stone, extras: { niche: 1, heated: 1 } }), { bathroom: { niche: 'with' } }); assert.deepEqual(asked(opening('basement')), {})
+  const left = selected({ ...stone, extras: { niche: 0 } }); assert.deepEqual(selected(fromSelection(left)), left)
 })
 
 test('answers come back for the address they were given under, and only then', () => {

@@ -1,13 +1,14 @@
 'use client'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import type { RoomId } from '@/content/finishes'
 import { layers } from '@/content/renders'
 import { SERVICE_NAMES } from '@/content/site'
 import { partsOf, picksIn, stackOf, starting, tellPicks, withPicks, type Finishes, type Picks } from '@/lib/finishes'
-import { publishFinishes } from './estimator/selection'
+import { onAsk, publishFinishes, readAsked, watchSelection } from './estimator/selection'
 
+const NOTHING: Finishes = {}
 /** On a phone the picture is as wide as the screen, but its fine pixels gain nothing from the large file, so it asks for a little less */
 const SIZES = '(min-width: 1000px) 60vw, 66vw', FADE = 380
 
@@ -44,7 +45,8 @@ function FromAddress({ open }: { open: () => void }) { const query = useSearchPa
 export function FinishPicker({ rooms, home }: { rooms: RoomId[]; home: boolean }) {
   const [room, setRoom] = useState(rooms[0]), [picked, setPicked] = useState<Finishes>({}), [at, setAt] = useState(0), [copied, setCopied] = useState(false)
   const [read, setRead] = useState(false), [near, setNear] = useState(false), [settled, setSettled] = useState<Partial<Record<RoomId, string>>>({}), [lost, setLost] = useState(false), [again, setAgain] = useState(0)
-  const box = useRef<HTMLDivElement>(null), mine = useRef(picked), set = layers(room)!, parts = partsOf(room), now: Picks = { ...starting(room), ...picked[room] }, id = stackOf(room, now).join(' ')
+  const asked = useSyncExternalStore(watchSelection, readAsked, () => NOTHING) // The shower niche can also be left out in the price tool
+  const box = useRef<HTMLDivElement>(null), mine = useRef(picked), set = layers(room)!, parts = partsOf(room), now: Picks = { ...starting(room), ...asked[room], ...picked[room] }, id = stackOf(room, now).join(' ')
 
   const open = useCallback(() => {
     const link = picksIn(location.search), had = mine.current, next = { ...had }; for (const r of rooms) if (link.picked[r]) next[r] = link.picked[r]
@@ -67,6 +69,11 @@ export function FinishPicker({ rooms, home }: { rooms: RoomId[]; home: boolean }
     const next = { ...mine.current, [room]: { ...now, [part]: id } }; mine.current = next; setPicked(next); setCopied(false); setLost(false)
     history.replaceState(null, '', `?${withPicks(location.search, next, room)}#finishes`)
   }
+  useEffect(() => onAsk((r, part, id) => {
+    const had = mine.current[r]; if (!rooms.includes(r) || !had) return
+    const next = { ...mine.current, [r]: { ...had, [part]: id } }; mine.current = next; setPicked(next); setCopied(false)
+    history.replaceState(null, '', `?${withPicks(location.search, next, r)}${location.hash}`)
+  }), [rooms])
   const enter = (r: RoomId) => { setRoom(r); setAt(0); setLost(false); setCopied(false) }
   const arrows = (e: KeyboardEvent) => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!by) return; e.preventDefault(); const r = rooms[(rooms.indexOf(room) + by + rooms.length) % rooms.length]; enter(r); document.getElementById(`finish-tab-${r}`)?.focus() }
   const share = async () => { const url = `${location.origin}${location.pathname}?${withPicks('', { [room]: now })}#finishes`; try { await navigator.clipboard.writeText(url); setCopied(true) } catch { prompt('Copy this link', url) } }

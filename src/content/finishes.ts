@@ -18,6 +18,8 @@ export interface Part {
   light: readonly [number, number, number]
   /** Other picks that give the sample a clear view: no slats in front of the tile, for one */
   sampleWith?: Readonly<Record<string, string>>
+  /** Also an option of the price tool, under the same id: picture and price always give the same answer. The material `none` leaves it out. */
+  priced?: true
   options: readonly [Material, ...Material[]]
 }
 
@@ -36,7 +38,7 @@ export const FINISHES = {
     { id: 'vanity', name: 'Vanity', sample: [0.14, 0.75, 0.26], light: [1.1, 1.1, 1.1], options: [{ id: 'standing', name: 'Standing' }, { id: 'floating', name: 'Floating' }] },
     { id: 'wood', name: 'Vanity finish', sample: [0.15, 0.7, 0.045], light: [1.15, 1.15, 1.15], sampleWith: { vanity: 'floating' }, options: [{ id: 'oak', name: 'Oak' }, { id: 'white', name: 'White' }, { id: 'walnut', name: 'Walnut' }] },
     { id: 'shower', name: 'Shower', sample: [0.63, 0.42, 0.34], light: [1.25, 1.25, 1.25], options: [{ id: 'panel', name: 'Walk-in glass' }, { id: 'booth', name: 'Glass booth' }, { id: 'open', name: 'No glass', bare: true }] },
-    { id: 'niche', name: 'Shower niche', sample: [0.61, 0.405, 0.27], light: [1.2, 1.2, 1.2], sampleWith: { shower: 'open' }, options: [{ id: 'with', name: 'With niche', bare: true }, { id: 'none', name: 'No niche' }] },
+    { id: 'niche', name: 'Shower niche', sample: [0.61, 0.405, 0.27], light: [1.2, 1.2, 1.2], sampleWith: { shower: 'open' }, priced: true, options: [{ id: 'with', name: 'With niche', bare: true }, { id: 'none', name: 'No niche' }] },
     { id: 'screen', name: 'Partition', sample: [0.37, 0.4, 0.16], light: [1, 1, 1], options: [{ id: 'slats', name: 'Wood slats' }, { id: 'tile', name: 'Tile', bare: true }] },
     { id: 'trim', name: 'Trim', sample: [0.115, 0.555, 0.058], light: [1.12, 1.12, 1.12], options: [{ id: 'gold', name: 'Gold' }, { id: 'chrome', name: 'Chrome', bare: true }, { id: 'black', name: 'Black' }] },
     { id: 'light', name: 'Lighting', sample: [0.11, 0.36, 0.2], light: [1, 1, 1], options: [{ id: 'led', name: 'LED accent' }, { id: 'ceiling', name: 'Ceiling only' }] },

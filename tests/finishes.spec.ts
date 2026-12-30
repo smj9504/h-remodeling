@@ -100,3 +100,16 @@ test('/bathroom: shapes, metal, partition and light change together, never half'
   }
   await expect(fin(page).locator('.fin-side dd')).toHaveText(['White subway', 'Warm stone', 'Modern oval', 'Floating', 'Walnut', 'Glass booth', 'No niche', 'Tile', 'Black', 'Ceiling only'])
 })
+
+test('/bathroom: the shower niche is the same in the picture and in the price', async ({ page }) => {
+  await page.goto('/bathroom'); const niche = page.getByRole('checkbox', { name: /^Shower niche/ }), range = page.locator('.est-range'), said = page.locator('.fin-side dd').filter({ hasText: /niche/ }), form = page.getByRole('checkbox', { name: /Include the finishes I picked/ })
+  await page.getByRole('radio', { name: /^High-end/ }).check(); await expect(niche).toBeChecked(); const full = (await range.textContent())!
+  // Nothing picked yet: the price tool changes the picture, and that alone does not count as a pick
+  await niche.uncheck(); await expect(range).not.toHaveText(full); await expect(page.locator('.est-lines')).toContainText('No shower niche-$'); await expect(said).toHaveText('No niche'); await expect(form).toHaveCount(0)
+  // A room that has been picked: either side changes the other
+  await page.locator('.fin-parts').getByRole('button', { name: 'Shower niche' }).click(); await page.getByRole('radio', { name: 'With niche' }).check({ force: true }); await expect(niche).toBeChecked(); await expect(range).toHaveText(full); await expect(form).toBeVisible()
+  await page.getByRole('radio', { name: 'No niche' }).check({ force: true }); await expect(niche).not.toBeChecked(); await expect(page).toHaveURL(/niche\.none/)
+  await niche.check(); await expect(said).toHaveText('With niche'); await expect(page).toHaveURL(/niche\.with/); await expect(range).toHaveText(full)
+  await niche.uncheck(); await page.reload(); await expect(said).toHaveText('No niche'); await expect(niche).not.toBeChecked(); await expect(range).not.toHaveText(full)
+  await page.getByRole('radio', { name: /^Mid-range/ }).check(); await expect(niche).not.toBeChecked(); await niche.check(); await expect(page.locator('.est-lines')).toContainText('Shower niche$'); await expect(said).toHaveText('With niche')
+})
