@@ -641,7 +641,7 @@ function finish(env: Env) {
   function tiledTub() {
     const W0 = 1.78, D0 = 0.88, H0 = 0.56, slot = { slot: 'tub' }, x = TUB[0] - 0.89, z = Z0 + FACE, y = FACE, { group, open: [ox0, oz0, ox1, oz1] } = bath.undermountTub(stage, porcelain, gold, W0, D0, H0), g = new THREE.Group(); g.position.set(x, y, z); mark(m, group, 'tub'); g.add(group)
     if (subway) {
-      const part = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => box(x1 - x0, y1 - y0, z1 - z0, { bevel: 0.002, grain: 'x' }).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), t = 0.022, o = 0.012
+      const part = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => box(x1 - x0, y1 - y0, z1 - z0, { bevel: 0.002, grain: z1 - z0 > x1 - x0 ? 'z' : 'x' }).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), t = 0.022, o = 0.012
       g.add(stage.mesh(merge([part(0, 0, D0 - 0.02, W0, H0 - t, D0), part(0, 0, 0, 0.02, H0 - t, D0 - 0.02), part(W0 - 0.02, 0, 0, W0, H0 - t, D0 - 0.02)]), m.surface('subway', slot)), stage.mesh(merge([part(-o, H0 - t, oz1, W0 + o, H0, D0 + o), part(-o, H0 - t, 0, W0 + o, H0, oz0), part(-o, H0 - t, oz0, ox0, H0, oz1), part(ox1, H0 - t, oz0, W0 + o, H0, oz1)]), m.surface('quartzWhite', slot)))
     } else {
       // Mitred edges: deck and front meet in a line, no metal
