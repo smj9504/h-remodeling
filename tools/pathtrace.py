@@ -52,7 +52,7 @@ def scan(name):
         if k in r: q = r[k].copy(); q.scale(64, 64); px = np.array(q.pixels[:]).reshape(-1, 4)[:, :3]; r[k + 'Mean'] = (np.where(px <= .04045, px / 12.92, ((px + .055) / 1.055) ** 2.4) if k == 'col' else px).mean(0); bpy.data.images.remove(q)
     scans[name] = r; return r
 def balance():
-    p = settings(LOOK, H.get('places')); BAL.clear(); BAL.update(p | {'dust': H.get('dusty') or 0} | FORCE)
+    p = settings(LOOK, H.get('places')); BAL.clear(); BAL.update(p | {'dust': H.get('dusty') or 0, 'aged': H.get('aged') or 0} | FORCE)
 def per(room, k):
     """A lamp keeps the setting of its own room, also when seen from another"""
     return FORCE.get(k, settings(LOOK, ([q for q in H.get('places') or [] if q[0].split('/')[0] == room] or [[room, 1]]) + [q for q in H.get('places') or [] if q[0] == 'site'])[k] if room else BAL[k])
@@ -80,17 +80,39 @@ def dusted(mt, res, m):
     amount = N('ShaderNodeValue'); amount.name = 'dusty'; amount.outputs[0].default_value = BAL['dust']; mt['dusty'] = 1
     big, fine, grit = noise(1.1, 9, .68), noise(26, 5), noise(210, 2, .5)
     film = math_('ADD', ramp(big, .36, .66, .28, .92), ramp(fine, .4, .75, -.12, .2)); film = math_('ADD', film, ramp(grit, .55, .72, 0, .16)); side = math_('MULTIPLY', ramp(noise(3.2, 7, .7, (1, 1, .45)), .42, .75), .12 if max(m['color']) <= .02 else .5 if m['name'] == 'plain' else .15 if m['name'] == 'drywall' else .2)
+    if BAL.get('aged'):
+        # House dust falls straight down: thick on the top of whatever stands about, next to nothing on upright faces, and feet keep it off the open floor
+        old = N('ShaderNodeValue'); old.name = 'aged'; old.outputs[0].default_value = BAL['aged']; old = old.outputs[0]; pz = N('ShaderNodeSeparateXYZ'); L(geo.outputs['Position'], pz.inputs[0]); high = math_('SUBTRACT', pz.outputs[2], H.get('floor') or 0); above = ramp(high, .02, .05)
+        side = math_('MULTIPLY', side, math_('MULTIPLY_ADD', old, -.6, 1)); film = math_('ADD', math_('MULTIPLY', film, math_('SUBTRACT', 1, math_('MULTIPLY', old, math_('MULTIPLY_ADD', above, -.7, .7)))), math_('MULTIPLY', math_('MULTIPLY', old, above), ramp(fine, .3, .62, .45, 1.35)))
     f = N('ShaderNodeMix'); f.data_type = 'FLOAT'; L(up, f.inputs[0]); L(side, f.inputs[2]); L(film, f.inputs[3]); f = math_('MULTIPLY', f.outputs[0], amount.outputs[0], clamp=True)
     if m['name'] == 'plain' and max(m['color']) > .02:
         # Tools and cans that have been on a hundred sites: scratches along and across, splashes of mud and paint
         scuff = math_('MAXIMUM', ramp(noise(9, 6, .75, (1, 1, 7)), .6, .72, 0, .55), math_('MAXIMUM', ramp(noise(9, 6, .75, (6, 6, 1)), .63, .75, 0, .5), ramp(noise(34, 2, .4), .7, .73, 0, .85))); f = math_('MAXIMUM', f, math_('MULTIPLY', scuff, math_('MINIMUM', amount.outputs[0], .8)))
+    if m['name'] == 'slabOld': f = math_('MULTIPLY', f, 0) # the old slab brings its own stains; only the litter of years comes on top
     # Only the room itself: not the garden seen through its windows
     cam = N('ShaderNodeCameraData'); f = math_('MULTIPLY', f, ramp(cam.outputs['View Distance'], 6.5, 8, 1, 0))
     c = N('ShaderNodeMix'); c.data_type = 'RGBA'; c.inputs[6].default_value = (.255, .232, .2, 1); c.inputs[7].default_value = (.5, .475, .43, 1); sand = noise(620, 2, .55); L(math_('ADD', math_('ADD', ramp(big, .3, .62, .25, .8), ramp(grit, .35, .75, -.22, .24)), ramp(sand, .3, .7, -.3, .3), clamp=True), c.inputs[0])
     # What clings to a wall is darker: hands, old glue, the outline of what hung there
     v = N('ShaderNodeMix'); v.data_type = 'RGBA'; v.inputs[6].default_value = (.23, .2, .165, 1) if m['name'] == 'drywall' else (.36, .33, .285, 1); L(up, v.inputs[0]); L(c.outputs[2], v.inputs[7]); c = v
     d = N('ShaderNodeBsdfDiffuse'); d.inputs['Roughness'].default_value = 1; L(c.outputs[2], d.inputs[0]); bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = .8; bp.inputs['Distance'].default_value = .0014; L(math_('ADD', math_('ADD', grit, math_('MULTIPLY', fine, 2)), math_('MULTIPLY', sand, .5)), bp.inputs['Height']); L(bp.outputs[0], d.inputs['Normal'])
-    mx = N('ShaderNodeMixShader'); L(f, mx.inputs[0]); L(res, mx.inputs[1]); L(d.outputs[0], mx.inputs[2]); return mx.outputs[0]
+    mx = N('ShaderNodeMixShader'); L(f, mx.inputs[0]); L(res, mx.inputs[1]); L(d.outputs[0], mx.inputs[2]); res = mx.outputs[0]
+    if not BAL.get('aged'): return res
+    # A cellar nobody has cleaned for years: dirt that has settled where things meet, along the foot of every wall and under every box, dust balls in it, and a tide mark of grime low on everything that stands on the floor
+    ao = N('ShaderNodeAmbientOcclusion'); ao.samples = 4; ao.inputs['Distance'].default_value = .16; near = math_('SUBTRACT', 1, ao.outputs['AO'])
+    low = ramp(math_('ADD', high, math_('MULTIPLY', big, .22)), .1, .34, 1, 0); patch = noise(6.5, 6, .7); lint = noise(75, 6, .72)
+    dirt = math_('MULTIPLY', math_('MULTIPLY', ramp(near, .1, .55), ramp(patch, .3, .62, .3, 1)), ramp(lint, .3, .6, .55, 1)); foot = math_('MULTIPLY', math_('MULTIPLY', low, ramp(patch, .38, .68, .1, .6)), math_('SUBTRACT', 1, up))
+    # the open floor: trodden-in dirt in patches of every size, specks of grit everywhere, thicker in the patches
+    # spills that dried years ago keep an edge; between them a grey-brown film, walked thin on the way from the stairs to the bench
+    run = noise(1.7, 9, .72, (1, .7, 1)); spill = math_('MULTIPLY', ramp(run, .545, .585), ramp(lint, .3, .62, .3, 1)); rim_ = math_('MULTIPLY', ramp(run, .53, .55), ramp(run, .556, .575, 1, 0)); film_ = math_('MULTIPLY', ramp(noise(.55, 8, .74), .4, .62), ramp(lint, .3, .65, .3, 1))
+    drops = ramp(noise(11, 1, .3), .7, .725); specks = math_('MULTIPLY', ramp(noise(95, 2, .55), .635, .665), ramp(math_('ADD', patch, math_('MULTIPLY', film_, .2)), .4, .64, .1, 1)); bits = math_('MULTIPLY', ramp(noise(48, 1, .4), .705, .725), ramp(patch, .4, .6, .15, 1))
+    lie = math_('MULTIPLY', film_, .5)
+    for q_ in (math_('MULTIPLY', spill, .54), math_('MULTIPLY', rim_, .62), math_('MULTIPLY', drops, .7), math_('MULTIPLY', specks, .92), math_('MULTIPLY', bits, .95)): lie = math_('MAXIMUM', lie, q_)
+    ground = math_('MULTIPLY', math_('MULTIPLY', up, math_('SUBTRACT', 1, above)), lie); foot = math_('MAXIMUM', foot, ground)
+    g = math_('MULTIPLY', math_('MULTIPLY', math_('MAXIMUM', dirt, foot), old), math_('MULTIPLY', ramp(cam.outputs['View Distance'], 8, 9.5, 1, 0), .82), clamp=True)
+    q = N('ShaderNodeMix'); q.data_type = 'RGBA'; q.inputs[6].default_value = (.085, .07, .053, 1); q.inputs[7].default_value = (.3, .275, .235, 1); L(math_('MULTIPLY', math_('MULTIPLY', ramp(lint, .48, .66), up), math_('MULTIPLY_ADD', above, .75, .25)), q.inputs[0]); e = N('ShaderNodeBsdfDiffuse'); e.inputs['Roughness'].default_value = 1; L(q.outputs[2], e.inputs[0]); L(bp.outputs[0], e.inputs['Normal'])
+    mx = N('ShaderNodeMixShader'); L(g, mx.inputs[0]); L(res, mx.inputs[1]); L(e.outputs[0], mx.inputs[2]); seen = mx.outputs[0]
+    # only what the camera sees: the light in the room is not worth the extra work
+    mx = N('ShaderNodeMixShader'); L(N('ShaderNodeLightPath').outputs['Is Camera Ray'], mx.inputs[0]); L(res, mx.inputs[1]); L(seen, mx.inputs[2]); return mx.outputs[0]
 def material(m, i, tinted):
     mt = bpy.data.materials.new(f"{i}-{m['name']}"); mt.use_nodes = True; T = mt.node_tree; T.nodes.clear(); N = T.nodes.new; L = T.links.new
     out = N('ShaderNodeOutputMaterial'); geo = N('ShaderNodeNewGeometry'); lp = N('ShaderNodeLightPath'); clear = N('ShaderNodeBsdfTransparent')
@@ -204,7 +226,7 @@ def material(m, i, tinted):
             fa = N('ShaderNodeLayerWeight'); fa.inputs[0].default_value = .5; b.inputs['Base Color'].default_value = (*[v * .4 for v in m['color']], 1); T.links.remove(b.inputs['Base Color'].links[0]); r = N('ShaderNodeMapRange'); r.inputs['From Min'].default_value = 0; r.inputs['From Max'].default_value = .85; r.inputs['To Min'].default_value = 1.9; r.inputs['To Max'].default_value = .3; L(fa.outputs['Facing'], r.inputs[0])
             h_ = N('ShaderNodeMath'); h_.operation = 'MULTIPLY'; L(cap.outputs[0], h_.inputs[0]); L(r.outputs[0], h_.inputs[1]); L(h_.outputs[0], q.inputs[3])
     b.inputs['Alpha'].default_value = m['opacity']; res = b.outputs[0]
-    if a.look and H.get('dusty') is not None and m['opacity'] == 1 and max(m['emissive']) == 0 and not m.get('cut') and m['name'] not in LOOK.get('clean', []): res = dusted(mt, res, m)
+    if a.look and H.get('dusty') is not None and m['opacity'] == 1 and max(m['emissive']) == 0 and not m.get('cut') and (m['name'] not in LOOK.get('clean', []) or m['name'] == 'slabOld' and H.get('aged')): res = dusted(mt, res, m)
     if m.get('cut'):
         # Leaves: shape cut out of a card, and light shining through
         t = N('ShaderNodeBsdfTranslucent'); L(col, t.inputs[0]); mx = N('ShaderNodeMixShader'); mx.inputs[0].default_value = .3; L(res, mx.inputs[1]); L(t.outputs[0], mx.inputs[2]); leaf = mx.outputs[0]
@@ -304,6 +326,7 @@ def build():
     for mt in bpy.data.materials:
         if 'glow' in mt: e = mt.node_tree.nodes['full'].outputs[0] if 'full' in mt.node_tree.nodes else mt.node_tree.nodes['glows'].inputs['Emission Strength']; v = mt['glow'] * BAL['glow']; e.default_value = v if abs(e.default_value - v) > 1e-4 * v else e.default_value
         if 'glow' in mt and 'seen' in mt.node_tree.nodes: e = mt.node_tree.nodes['seen'].inputs[1]; v = mt.get('held') or BAL['cap']; e.default_value = v if abs(e.default_value - v) > .01 * v else e.default_value
+        if 'aged' in mt.node_tree.nodes: mt.node_tree.nodes['aged'].outputs[0].default_value = BAL['aged']
         if 'dusty' in mt: e = mt.node_tree.nodes['dusty'].outputs[0]; e.default_value = BAL['dust'] if abs(e.default_value - BAL['dust']) > .004 else e.default_value
     plant()
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; s = H['sky']; im = bpy.data.images.new('sky', s['w'], s['h'], float_buffer=True); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.minimum(buf(s, '<f4'), 40)); im.update(); im.pack()

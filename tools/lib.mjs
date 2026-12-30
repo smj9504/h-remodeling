@@ -13,6 +13,7 @@ export async function openStudio({ w = 960, h = 540, quality = 'high', tex, msaa
   const server = createServer(async (q, r) => {
     const u = q.url.split('?')[0]
     if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><style>body{margin:0}</style><canvas></canvas><script type="module" src="/studio.js"></script>') }
+    if (u === '/models.json' || /^\/models\/[\w-]+\.glb$/.test(u)) try { return r.end(await readFile(u === '/models.json' ? 'src/content/models.json' : 'tools' + u)) } catch { r.statusCode = 404; return r.end() }
     try { r.setHeader('content-type', 'text/javascript'); r.end(await readFile(join(dir, u))) } catch { r.statusCode = 404; r.end() }
   }).listen(0)
   await new Promise((k) => server.once('listening', k))

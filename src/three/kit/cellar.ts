@@ -19,6 +19,12 @@ class Soup {
   pos: number[] = []; col: number[] = []; uv: number[] = []
   tri(a: V3, b: V3, c: V3, k?: V3, l = k, m = k) { this.pos.push(...a, ...b, ...c); if (k) this.col.push(...k, ...l!, ...m!) }
   quad(a: V3, b: V3, c: V3, d: V3, k?: V3) { this.tri(a, b, c, k); this.tri(a, c, d, k) }
+  /** Broken stone: edges stay sharp, but the little faces of one break run into each other */
+  crisp(own = 0.8): Geo {
+    const g = this.geo(), N = g.attributes.normal as THREE.BufferAttribute, sum = new Map<string, V3>(), key = (i: number) => `${Math.round(this.pos[i * 3] * 2e4)},${Math.round(this.pos[i * 3 + 1] * 2e4)},${Math.round(this.pos[i * 3 + 2] * 2e4)}`
+    for (let i = 0; i < N.count; i++) { const q = key(i), a = sum.get(q); if (a) { a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i) } else sum.set(q, [N.getX(i), N.getY(i), N.getZ(i)]) }
+    for (let i = 0; i < N.count; i++) { const a = sum.get(key(i))!, l = Math.hypot(...a) || 1, v = new THREE.Vector3(N.getX(i) * own + (a[0] / l) * (1 - own), N.getY(i) * own + (a[1] / l) * (1 - own), N.getZ(i) * own + (a[2] / l) * (1 - own)).normalize(); N.setXYZ(i, v.x, v.y, v.z) } return g
+  }
   geo(smooth = false): Geo { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); if (this.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); if (smooth) g.setIndex(Array.from({ length: this.pos.length / 3 }, (_, i) => i)); g.computeVertexNormals(); return metricUV(g) }
 }
 /** Bent grid: f gives the point and its colour factor for u, v in 0..1; `keep` drops cells by the middle of the cell */
@@ -146,36 +152,80 @@ export function slabWear(o: SlabWear): (x: number, z: number) => V3 {
 
 // ---- breaking it open -------------------------------------------------------------------------------
 
-/** Outline of a broken piece: four to six straight breaks, nibbled a little. The longest points lie about `R` from the middle. */
-function broken(r: () => number, R: number): V2[] {
-  const k = 4 + Math.floor(r() * 3), off = r() * 6.283, asp = 0.62 + 0.38 * r(), C = Array.from({ length: k }, (_, i): V2 => { const a = off + ((i + (r() - 0.5) * 0.6) / k) * 6.283, q = R * (0.82 + 0.34 * r()); return [Math.cos(a) * q, Math.sin(a) * q * asp] }), E: V2[] = []
-  C.forEach((c, i) => { const e = C[(i + 1) % k], l = Math.hypot(e[0] - c[0], e[1] - c[1]), m = Math.max(2, Math.round(l / 0.02)); for (let j = 0; j < m; j++) { const u = j / m, b = j ? (r() - 0.55) * 0.011 : 0; E.push([c[0] + (e[0] - c[0]) * u + ((e[1] - c[1]) / l) * b, c[1] + (e[1] - c[1]) * u - ((e[0] - c[0]) / l) * b]) } }); return E
+/** Uneven ground made of flat little faces with creases between them, the way stone parts; about -0.5..0.5 */
+const facets = (seed: number) => { const h = (i: number, j: number) => { const q = Math.sin(i * 127.1 + j * 311.7 + seed * 7.13) * 43758.5453; return q - Math.floor(q) - 0.5 }; return (u: number, v: number) => { const x = u * 0.94 + v * 0.34, y = v * 0.94 - u * 0.34, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j; return a + b < 1 ? h(i, j) + (h(i + 1, j) - h(i, j)) * a + (h(i, j + 1) - h(i, j)) * b : h(i + 1, j + 1) + (h(i, j + 1) - h(i + 1, j + 1)) * (1 - a) + (h(i + 1, j) - h(i + 1, j + 1)) * (1 - b) } }
+/** One broken piece: the outline it rests on, its height, and how to lay its triangles down */
+interface Lump { E: V2[]; t: number; lay(top: Soup, side: Soup, M: THREE.Matrix4, flip: boolean): void }
+/**
+ * Piece of the slab as the hammer leaves it. The breaks around a point cut it out, so no two have the same outline: long, three-cornered, stubby.
+ * Every break leans its own way and bulges or hollows; the rim is chipped; a `sawn` one kept the clean top third of a saw cut; `wedge`: thins out to one side.
+ */
+function plate(r: () => number, R: number, t: number, sawn: boolean, wedge: number): Lump {
+  const n = field2(Math.floor(r() * 9999)), f = facets(Math.floor(r() * 9999)), k = 5 + Math.floor(r() * 4), off = r() * 6.283, asp = 0.42 + 0.58 * r(); let C: V2[] = [[-9, -9], [9, -9], [9, 9], [-9, 9]], tag = [-1, -1, -1, -1]
+  for (let c = 0; c < k; c++) {
+    const a = off + ((c + (r() - 0.5) * 0.85) / k) * 6.283, x = Math.cos(a), z = Math.sin(a), d = Math.hypot(x, z * asp) * (0.58 + 0.42 * r()), D = C.map((q) => q[0] * x + q[1] * z - d), o: V2[] = [], q: number[] = []
+    C.forEach((A, i) => { const m = (i + 1) % C.length, B = C[m], u = D[i] / (D[i] - D[m]), X: V2 = [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u]; if (D[i] <= 0) { o.push(A); q.push(tag[i]); if (D[m] > 0) { o.push(X); q.push(c) } } else if (D[m] <= 0) { o.push(X); q.push(tag[i]) } }); C = o; tag = q
+  }
+  const cx = C.reduce((a, q) => a + q[0], 0) / C.length, cz = C.reduce((a, q) => a + q[1], 0) / C.length, big = R / Math.max(...C.map((q) => Math.hypot(q[0] - cx, q[1] - cz))); C = C.map((q) => [(q[0] - cx) * big, (q[1] - cz) * big])
+  const len = C.map((q, i) => { const e = C[(i + 1) % C.length]; return Math.hypot(e[0] - q[0], e[1] - q[1]) }), saw = sawn ? len.indexOf(Math.max(...len)) : -1, lean = C.map((_, i) => (i === saw ? 0 : -0.32 + 0.9 * r())), bow = C.map((_, i) => (i === saw ? 0 : (r() - 0.42) * 0.26 * t)), st = Math.max(0.0085, Math.min(0.0145, R * 0.075))
+  // walk round the outline: a break wanders and steps, a saw cut does not
+  const E: V2[] = [], at0: { s: number; lean: number; bow: number; saw: boolean }[] = []; let s0 = 0
+  C.forEach((A, i) => {
+    const B = C[(i + 1) % C.length], l = len[i], m = Math.max(2, Math.round(l / st)), N: V2 = [(B[1] - A[1]) / l, -(B[0] - A[0]) / l], p = (i + C.length - 1) % C.length, q = (i + 1) % C.length, mix = (v: number[], u: number) => v[i] + (u < 0.25 ? (v[p] - v[i]) * 0.5 * ss(0.25, 0, u) : (v[q] - v[i]) * 0.5 * ss(0.75, 1, u))
+    for (let j = 0; j < m; j++) { const u = j / m, w = Math.sin(u * Math.PI), d = i === saw ? 0 : w * l * 0.34 * (n(u * 2.2 + i * 9, 1.5, 1) - 0.5) + Math.min(1, w * 3) * (0.022 * f((s0 + u * l) * 21, 8.5) + 0.009 * f((s0 + u * l) * 62, 4.5)) * Math.min(1, R / 0.1); E.push([A[0] + (B[0] - A[0]) * u + N[0] * d, A[1] + (B[1] - A[1]) * u + N[1] * d]); at0.push({ s: s0 + u * l, lean: mix(lean, u), bow: mix(bow, u), saw: i === saw }) } s0 += l
+  })
+  const m = E.length, wa = r() * 6.283, thick = E.map(([x, z]) => t * (1 - wedge * (0.5 + (0.5 * (x * Math.cos(wa) + z * Math.sin(wa))) / R))), rows = Math.max(4, Math.round(t / 0.0105)), rough = Math.min(1, t / 0.05), tone = 0.9 + 0.2 * r(), soil = 0.35 + 0.65 * r()
+  const out = E.map((_, i): V2 => { const a = E[(i + m - 2) % m], b = E[(i + 2) % m], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l] })
+  const chip = at0.map((e, i) => (e.saw ? 0.35 : 1) * Math.max(0, f(e.s * 17, 31.5 + 0 * i) - 0.12) * 0.07 + 0.0005), P: V3[][] = [E.map(([x, z], i) => [x - out[i][0] * chip[i], 0, z - out[i][1] * chip[i]])], K: V3[][] = [E.map(() => [tone, tone, tone * 0.985])]
+  for (let j = 1; j <= rows; j++) {
+    const line: V3[] = [], hue: V3[] = []
+    E.forEach(([x, z], i) => {
+      const e = at0[i], h = thick[i], first = Math.min(h * 0.4, 0.002 + chip[i] * 0.62), y = first + ((h - first) * (j - 1)) / (rows - 1), cut = e.saw && y < 0.035, u = y / t
+      const d = cut ? 0 : e.lean * (e.saw ? y - 0.035 : y) + e.bow * Math.sin(Math.min(1, u) * Math.PI) + (rough * (0.026 * f(e.s * 20 + 3, y * 24 + 11) + 0.011 * f(e.s * 52, y * 56 + 40) + 0.004 * (n(e.s * 140, y * 140 + 40, 2) - 0.5)) + (e.saw ? 0.006 : 0)) * Math.min(1, y / 0.012)
+      const v = tone * (0.8 + 0.4 * n(e.s * 19 + 70, y * 22, 3)) * (cut ? 1.1 : 1), b = soil * ss(0.62, 1, y / h) * (0.5 + 0.8 * n(e.s * 12, 90.5, 2)); line.push([x + out[i][0] * d, -y + (j > 1 && j < rows && !cut ? 0.006 * (n(e.s * 60, y * 70 + 7, 2) - 0.5) : 0), z + out[i][1] * d]); hue.push([v * (1 - 0.16 * b), v * (1 - 0.28 * b), v * (1 - 0.42 * b)])
+    }); P.push(line); K.push(hue)
+  }
+  const inner = (q: number): V3[] => E.map(([x, z], i) => [x * q, -thick[i] + 0.016 * (f(x * q * 24 + 50, z * q * 24 + 50) - 0.1) * rough, z * q]), low = [0.84, 0.67, 0.5, 0.34, 0.17].map(inner), core: V3 = [0, -t * (1 - wedge * 0.5) - 0.002, 0], caked = 0.25 + 0.75 * r(), earth = (x: number, z: number): V3 => { const q = ss(0.62 - 0.42 * caked, 0.8 - 0.42 * caked, n(x * 13 + 5, z * 13 + 5, 3)), v = tone * (0.7 + 0.34 * n(x * 45, z * 45 + 9, 2)); return [v * (1 - 0.26 * q), v * (1 - 0.43 * q), v * (1 - 0.58 * q)] }, at1 = (j: number, i: number) => { const q = [1, 0.84, 0.67, 0.5, 0.34, 0.17][j]; return earth(E[i][0] * q, E[i][1] * q) }
+  const worn = (x: number, z: number): V3 => { const v = 0.74 + 0.36 * n(x * 11 + 20, z * 11 + 20, 3); return [v, v * 0.99, v * 0.96] }, ring = E.map(([x, z]): V3 => [x * 0.6, 0.0007 * (n(x * 16, z * 16, 1) - 0.5), z * 0.6])
+  return { E, t, lay(top, side, M, flip) {
+    const w = new THREE.Vector3(), put = (p: V3): V3 => { w.set(p[0], flip ? -p[1] : p[1] + t, flip ? -p[2] : p[2]).applyMatrix4(M); return [w.x, w.y, w.z] }, G = P.map((q) => q.map(put)), A = ring.map(put), U = [G[rows], ...low.map((q) => q.map(put))], mid = put([0, 0, 0]), c0 = put(core)
+    for (let i = 0; i < m; i++) {
+      const e = (i + 1) % m, a = worn(P[0][i][0], P[0][i][2]), b = worn(P[0][e][0], P[0][e][2]), c = worn(ring[i][0], ring[i][2]), d = worn(ring[e][0], ring[e][2])
+      top.tri(mid, A[e], A[i], worn(0, 0), d, c); top.tri(A[i], A[e], G[0][e], c, d, b); top.tri(A[i], G[0][e], G[0][i], c, b, a)
+      for (let j = 0; j < rows; j++) { side.tri(G[j][i], G[j][e], G[j + 1][e], K[j][i], K[j][e], K[j + 1][e]); side.tri(G[j][i], G[j + 1][e], G[j + 1][i], K[j][i], K[j + 1][e], K[j + 1][i]) }
+      for (let j = 1; j < U.length; j++) { side.tri(U[j][i], U[j - 1][i], U[j - 1][e], at1(j, i), at1(j - 1, i), at1(j - 1, e)); side.tri(U[j][i], U[j - 1][e], U[j][e], at1(j, i), at1(j - 1, e), at1(j, e)) } side.tri(c0, U[5][i], U[5][e], earth(0, 0), at1(5, i), at1(5, e))
+    }
+  } }
 }
-/** The piece itself: trowelled face, sides broken through the stones, underside brown from the ground. Lies on y = 0 before `M` moves it; `flip`: face down */
-function piece(r: () => number, E: V2[], t: number, top: Soup, side: Soup, M: THREE.Matrix4, flip: boolean) {
-  const lean = (r() - 0.5) * 0.3, tone = 0.86 + 0.24 * r(), rows = [0, 0.05, 0.24, 0.45, 0.68, 0.88, 1], P = rows.map((y, j) => E.map(([x, z]): V3 => { const l = Math.hypot(x, z) || 1, b = j ? (j > 1 ? (r() - 0.5) * 0.013 : -0.002) + lean * y * t : 0; return [x + (x / l) * b, -y * t + (j > 1 && j < 6 ? (r() - 0.5) * 0.01 : j === 6 ? (r() - 0.5) * 0.005 : 0), z + (z / l) * b] })), w = new THREE.Vector3(), put = (p: V3): V3 => { w.set(p[0], flip ? -p[1] : p[1] + t, flip ? -p[2] : p[2]).applyMatrix4(M); return [w.x, w.y, w.z] }
-  const G = P.map((q) => q.map(put)), n = E.length, mid = put([0, 0, 0]), low = put([0, -t, 0]), under = P[6].map((q) => put([q[0] * 0.55, -t + (r() - 0.5) * 0.004, q[2] * 0.55])), wear = (0.9 + 0.2 * r()) * 1.02, T: V3 = [wear, wear, wear * 0.985], mud: V3 = [tone * 0.78, tone * 0.68, tone * 0.56]
-  for (let i = 0; i < n; i++) { const m = (i + 1) % n; top.tri(mid, G[0][m], G[0][i], T); side.tri(low, under[i], under[m], mud); side.tri(under[i], G[6][i], G[6][m], mud); side.tri(under[i], G[6][m], under[m], mud); for (let j = 0; j < 6; j++) { const q = tone * (0.86 + 0.28 * r()), c: V3 = j > 4 ? [q * 0.86, q * 0.77, q * 0.66] : [q, q, q * 0.985]; side.tri(G[j][i], G[j][m], G[j + 1][m], c); side.tri(G[j][i], G[j + 1][m], G[j + 1][i], c) } }
+/** Bit that flew off under the hammer: a splinter of mortar and stone bounded by a handful of breaks, no two alike */
+function shard(r: () => number, R: number): Lump {
+  const n = field2(Math.floor(r() * 9999)), g = new THREE.IcosahedronGeometry(1, R > 0.05 ? 5 : R > 0.028 ? 3 : R > 0.016 ? 2 : 1), p = g.attributes.position, F = Array.from({ length: 11 + Math.floor(r() * 7) }, () => { const z = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - z * z); return [Math.cos(a) * q, z, Math.sin(a) * q, 0.36 + 0.5 * r()] })
+  const size: V3 = [R, R * (0.26 + 0.42 * r()), R * (0.5 + 0.45 * r())], tone = 0.8 + 0.34 * r(), warm = r() < 0.3 ? 0.9 : 0.985, Q: V3[] = []
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, y, z), d = [x / l, y / l, z / l]; let q = 1; for (const [a, b, c, h] of F) { const e = a * d[0] + b * d[1] + c * d[2]; if (e > 0.05) q = Math.min(q, h / e) } q *= 0.96 + 0.08 * n(d[0] * 4 + d[1] * 3 + 9, d[2] * 4 - d[1] + 9, 3); Q.push([d[0] * q * size[0], d[1] * q * size[1], d[2] * q * size[2]]) }
+  const lo = Math.min(...Q.map((q) => q[1])), hi = Math.max(...Q.map((q) => q[1])), E = Array.from({ length: 10 }, (_, i): V2 => { const a = (i / 10) * 6.283; let e = 0; for (const q of Q) e = Math.max(e, q[0] * Math.cos(a) + q[2] * Math.sin(a)); return [Math.cos(a) * e * 0.8, Math.sin(a) * e * 0.8] })
+  return { E, t: hi - lo, lay(_, side, M, flip) { const w = new THREE.Vector3(), put = (q: V3): V3 => { w.set(q[0], flip ? hi - q[1] : q[1] - lo, flip ? -q[2] : q[2]).applyMatrix4(M); return [w.x, w.y, w.z] }; for (let i = 0; i < Q.length; i += 3) { const v = [0, 1, 2].map((e): V3 => { const c = tone * (0.84 + 0.34 * n(Q[i + e][0] * 40 + 30, (Q[i + e][1] + Q[i + e][2]) * 40 + 30, 2)); return [c, c * (0.5 + 0.5 * warm), c * warm] }); side.tri(put(Q[i]), put(Q[i + 1]), put(Q[i + 2]), v[0], v[1], v[2]) } } }
 }
-export interface RubbleOptions { r: V2; n: number; seed?: number; /** Pieces after which the pile is cut into a part of its own */ parts?: number[]; /** Half size of the pieces, small and big */ size?: V2; t?: number; fines?: number; /** Nothing beyond these: x0, z0, x1, z1 */ keep?: Rect; /** Pieces that would stand higher than this are left out */ lid?: number; top: LitMaterial; side: LitMaterial; tones: string[] }
-/** Broken slab thrown on a pile. Each piece slides to a low spot and comes to rest on what is already there, touching it and leaning the way that brings it down furthest. One group per part, small stuff in the last. */
+export interface RubbleOptions { r: V2; n: number; seed?: number; /** Pieces after which the pile is cut into a part of its own */ parts?: number[]; /** Reach of the pieces from their middle, smallest and biggest; there are many small ones and few big ones */ size?: V2; t?: number; /** Splinters that fall into the gaps between them, for every piece */ fill?: number; fines?: number; /** Nothing beyond these: x0, z0, x1, z1 */ keep?: Rect; /** Pieces that would stand higher than this are left out */ lid?: number; top: LitMaterial; side: LitMaterial; tones: string[] }
+/** Broken slab thrown on a pile: a few plates, more fist-sized lumps, many splinters. Each piece slides to a low spot and comes to rest on what is already there, touching it and leaning the way that brings it down furthest. One group per part, small stuff in the last. */
 export function rubble(s: Stage, o: RubbleOptions): THREE.Group[] {
   const r = rng((o.seed ?? 1) * 31), [rx, rz] = o.r, T = o.t ?? 0.095, [sa, sb] = o.size ?? [0.05, 0.22], cell = Math.max(0.014, Math.min(0.02, sa * 0.3)), W = Math.ceil((rx * 5 + 1) / cell), D = Math.ceil((rz * 5 + 1) / cell), H = new Float32Array(W * D), ix = (x: number) => Math.max(0, Math.min(W - 1, Math.round(x / cell + W / 2))), iz = (z: number) => Math.max(0, Math.min(D - 1, Math.round(z / cell + D / 2))), gauss = () => (r() + r() + r() - 1.5) * 1.15, K = o.keep ?? [-9, -9, 9, 9]
-  const cuts = [...(o.parts ?? []), o.n], out: THREE.Group[] = [], slopes: V2[] = [[0, 0]]; for (const g of [0.08, 0.18, 0.3, 0.42, 0.55, 0.68]) for (let a = 0; a < 16; a++) slopes.push([g * Math.cos((a / 16) * 6.2832), g * Math.sin((a / 16) * 6.2832)]); let top = new Soup(), side = new Soup()
-  for (let i = 0; i < o.n; i++) {
-    const big = r(), R = big < 0.2 ? sb * (0.75 + 0.25 * r()) : big < 0.62 ? sa + (sb - sa) * (0.3 + 0.3 * r()) : sa + (sb - sa) * 0.24 * r(), t = R < 0.09 ? T * (0.5 + 0.5 * r()) : T * (0.94 + 0.12 * r()), E = broken(r, R), inner: V2[] = []
+  const fill = o.fill ?? 0, N = Math.round(o.n * (1 + fill)), after = (q: number) => Math.round(q * (1 + fill)), cuts = [...(o.parts ?? []).map(after), N], out: THREE.Group[] = [], slopes: V2[] = [[0, 0]]; for (const g of [0.08, 0.18, 0.3, 0.42, 0.55, 0.7, 0.9, 1.15]) for (let a = 0; a < 16; a++) slopes.push([g * Math.cos((a / 16) * 6.2832), g * Math.sin((a / 16) * 6.2832)]); let top = new Soup(), side = new Soup()
+  let first = 0
+  for (let i = 0; i < N; i++) {
+    // big and small as they come, then the splinters of that part
+    const part = cuts.find((c) => i < c)!, bits = i - first >= (part - first) / (1 + fill), R = bits ? 0.012 + 0.034 * r() ** 1.8 : sa * (1 - r() * (1 - (sa / sb) ** 0.9)) ** (-1 / 0.9), whole = R > 0.095, L = !bits && (whole || (R > 0.05 && r() < 0.6)) ? plate(r, R, whole ? T * (0.92 + 0.16 * r()) : Math.min(T, R * (0.55 + 0.6 * r())), whole ? r() < 0.4 : r() < 0.15, whole ? (r() < 0.35 ? 0.45 * r() : 0.12 * r()) : 0.3 + 0.4 * r()) : shard(r, R), { E, t } = L, inner: V2[] = []; if (i + 1 === part) first = part
     for (let a = -R * 1.1; a <= R * 1.1; a += cell) for (let b = -R * 1.1; b <= R * 1.1; b += cell) if (inside(E, a, b)) inner.push([a, b])
-    let best = { y: 9, x: 0, z: 0, g: slopes[0], h: 9 }; for (let k = 0; k < 9; k++) {
-      const x = Math.max(K[0] + R, Math.min(K[2] - R, gauss() * rx)), z = Math.max(K[1] + R, Math.min(K[3] - R, gauss() * rz)), h = inner.map(([a, b]) => H[iz(z + b) * W + ix(x + a)]), flat = h.every((v) => v < 0.004)
-      for (const g of flat ? slopes.slice(0, 1) : slopes) { let y = 0; for (let q = 0; q < h.length; q++) y = Math.max(y, h[q] - g[0] * inner[q][0] - g[1] * inner[q][1]); for (const [a, b] of E) y = Math.max(y, -g[0] * a - g[1] * b); const cost = y + 0.03 * Math.hypot(...g) + 0.05 * Math.hypot(x / rx, z / rz) ** 2; if (cost < best.h) best = { y, x, z, g, h: cost } }
+    let best = { y: 9, x: 0, z: 0, g: slopes[0], h: 9 }; for (let k = 0; k < (bits ? 7 : 9); k++) {
+      const x = Math.max(K[0] + R, Math.min(K[2] - R, gauss() * rx)), z = Math.max(K[1] + R, Math.min(K[3] - R, gauss() * rz)), h = (inner.length ? inner : ([[0, 0]] as V2[])).map(([a, b]) => H[iz(z + b) * W + ix(x + a)]), flat = h.every((v) => v < 0.004)
+      for (const g of flat ? slopes.slice(0, 1) : slopes) { let y = 0; if (!inner.length) y = h[0]; for (let q = 0; q < inner.length; q++) y = Math.max(y, h[q] - g[0] * inner[q][0] - g[1] * inner[q][1]); for (const [a, b] of E) y = Math.max(y, -g[0] * a - g[1] * b); const cost = y + 0.03 * Math.hypot(...g) + 0.05 * Math.hypot(x / rx, z / rz) ** 2; if (cost < best.h) best = { y, x, z, g, h: cost } }
     }
     if (best.y + t < (o.lid ?? 9)) { const { x, z, g: [gx, gz] } = best, y = best.y - (best.y > 0.01 ? 0.004 : 0), N = new THREE.Vector3(-gx, 1, -gz).normalize(), Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), N)
-    piece(r, E, t, top, side, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), Q, new THREE.Vector3(1, 1, 1)), i > 3 && r() < 0.16)
+    L.lay(top, side, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), Q, new THREE.Vector3(1, 1, 1)), r() < (whole ? 0.38 : 0.5))
     const up = t / N.y; for (const [a, b] of inner) { const X = x + a - gx * t * N.y, Z = z + b - gz * t * N.y, j = iz(Z) * W + ix(X); H[j] = Math.max(H[j], y + gx * (a - gx * t * N.y) + gz * (b - gz * t * N.y) + up) } }
-    if (cuts.includes(i + 1)) { const G = new THREE.Group(); G.add(s.mesh(top.geo(), o.top), s.mesh(side.geo(), o.side)); out.push(G); top = new Soup(); side = new Soup() }
+    if (cuts.includes(i + 1)) { const G = new THREE.Group(); if (top.pos.length) G.add(s.mesh(top.geo(), o.top)); G.add(s.mesh(side.crisp(), o.side)); out.push(G); top = new Soup(); side = new Soup() }
   }
   // crumbs and grit on the floor round the pile, a few lying on the pieces
-  const f: V3[] = []; for (let i = 0; i < (o.fines ?? 500); i++) { const a = r() * 6.283, q = 0.3 + 2.1 * r() ** 1.4, x = Math.cos(a) * rx * q, z = Math.sin(a) * rz * q; if (x < K[0] || x > K[2] || z < K[1] || z > K[3]) continue; const h = H[iz(z) * W + ix(x)]; if (h < 0.004) f.push([x, -0.001, z]); else if (r() < 0.35 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([u, v]) => Math.abs(H[iz(z + v * cell * 1.5) * W + ix(x + u * cell * 1.5)] - h) < 0.02)) f.push([x, h - 0.006, z]) }
+  const f: V3[] = []; for (let i = 0; i < (o.fines ?? 500); i++) { const a = r() * 6.283, q = 0.3 + 2.1 * r() ** 1.4, x = Math.cos(a) * rx * q, z = Math.sin(a) * rz * q; if (x < K[0] || x > K[2] || z < K[1] || z > K[3]) continue; const h = H[iz(z) * W + ix(x)]; if (h < 0.004) f.push([x, -0.001, z]); else if (r() < 0.12 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([u, v]) => Math.abs(H[iz(z + v * cell * 1.5) * W + ix(x + u * cell * 1.5)] - h) < 0.02)) f.push([x, h - 0.006, z]) }
   if (f.length) out[out.length - 1].add(...crushed(s, f, o.tones, [0.0025, 0.017], (o.seed ?? 1) + 2)); return out
 }
 

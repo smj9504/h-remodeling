@@ -7,6 +7,8 @@ import type { V3 } from '../src/three/kit/geo'
 import { exportScene, Kept } from './export'
 import { motion, snapshot } from './motion'
 import { scenesFor, showStrip } from '../src/three/tour-world'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { hasScan, holdScan } from '../src/three/kit/scans'
 import * as THREE from 'three'
 const { Vector3 } = THREE
 
@@ -26,9 +28,28 @@ const placesOf = (strip: string, p: number, alone?: 'a' | 'b'): [string, number]
 const DUST: Record<string, [number, number][]> = {
   kitchen: [[0.305, 0], [0.335, 0.45], [0.385, 0.95], [0.424, 1], [0.446, 0.8], [0.5, 0.6], [0.7, 0.5], [0.79, 0.35], [0.835, 0]],
   bathroom: [[0.32, 0], [0.35, 0.5], [0.385, 0.95], [0.42, 1], [0.455, 0.75], [0.52, 0.55], [0.7, 0.4], [0.79, 0.25], [0.835, 0]],
-  basement: [[0, 0.35], [0.34, 0.4], [0.4, 0.8], [0.44, 0.65], [0.6, 0.5], [0.7, 0.6], [0.79, 0.3], [0.835, 0]],
+  basement: [[0, 0.42], [0.34, 0.42], [0.4, 0.8], [0.44, 0.65], [0.6, 0.5], [0.7, 0.6], [0.79, 0.3], [0.835, 0]],
 }
-const dustOf = (strip: string, p: number): number | null => { const k = DUST[strip]; if (!k) return null; if (p <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (p < k[i][0]) { const [a, u] = k[i - 1], [b, v] = k[i]; return Math.round((u + ((v - u) * (p - a)) / (b - a)) * 50) / 50 } return k[k.length - 1][1] }
+/** Years of neglect: dirt in every corner and along the foot of the walls, until the room is scrubbed and closed in */
+const AGED: Record<string, [number, number][]> = { basement: [[0, 1], [0.35, 1], [0.44, 0.55], [0.6, 0.35], [0.7, 0]] }
+const curve = (k: [number, number][] | undefined, p: number): number | null => { if (!k) return null; if (p <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (p < k[i][0]) { const [a, u] = k[i - 1], [b, v] = k[i]; return Math.round((u + ((v - u) * (p - a)) / (b - a)) * 50) / 50 } return k[k.length - 1][1] }
+/** Height of each room's floor in the house: the cellar's is not at nought */
+const floors = new Map<string, number>()
+const dustOf = (strip: string, p: number) => curve(DUST[strip], p)
+/** Scanned things a scene uses (src/content/models.json). Those that are not on this machine are left out; the scene then shows its stand-ins. */
+async function scans(id: string) {
+  const list = (await (await fetch('/models.json')).json()) as { name: string; in: string[]; px?: number }[], px = 1024
+  await Promise.all(list.filter((q) => q.in.includes(id) && !hasScan(q.name)).map(async (q) => {
+    const r = await fetch(`/models/${q.name}.glb`); if (!r.ok) { console.warn('no scan of ' + q.name); return }
+    const g = (await new GLTFLoader().parseAsync(await r.arrayBuffer(), '')).scene, seen = new Set<THREE.Texture>()
+    g.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap]) if (t) seen.add(t) })
+    // stored with whole numbers to save room; the export wants plain ones
+    g.traverse((o) => { const y = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined; if (y) for (const [k, v] of Object.entries(y.attributes)) if (!(v.array instanceof Float32Array) || (v as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) { const n = v.itemSize, w = new Float32Array(v.count * n); for (let i = 0; i < v.count; i++) for (let c = 0; c < n; c++) w[i * n + c] = v.getComponent(i, c); y.setAttribute(k, new THREE.BufferAttribute(w, n)) } })
+    // small things do not need big pictures
+    for (const t of seen) { const im = t.image as ImageBitmap, k = Math.min(1, (q.px ?? px) / Math.max(im.width, im.height)); if (k < 1) { t.image = await createImageBitmap(im, { resizeWidth: Math.round(im.width * k), resizeHeight: Math.round(im.height * k), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.needsUpdate = true } }
+    holdScan(q.name, g)
+  }))
+}
 const api = {
   async init(o: { w: number; h: number; quality: Quality['name']; tex?: number; msaa?: number }) {
     const q = { ...QUALITY[o.quality], dpr: 1 }
@@ -39,7 +60,7 @@ const api = {
   async load(id: SceneId, o: { style?: string; origin?: V3; gi?: number[] | null; bounces?: number; cube?: number; bake?: boolean; place?: boolean } = {}) {
     const t0 = performance.now(), load = SCENES[id]
     if (!load) throw new Error('unknown scene ' + id)
-    const room = engine.add(await load(), { style: o.style, origin: o.origin ?? (o.place ? placeOf(id) : undefined) })
+    await scans(id); const origin = o.origin ?? (o.place ? placeOf(id) : undefined), room = engine.add(await load(), { style: o.style, origin }); floors.set(id, origin?.[1] ?? 0)
     const t1 = performance.now()
     let gi: Float32Array[] = []
     if (o.bake !== false) gi = engine.prepare(room, { data: o.gi ? new Uint8Array(o.gi).buffer : null, bounces: o.bounces, cube: o.cube })
@@ -74,7 +95,7 @@ const api = {
   async exportStrip(o: { strip: string; p: number; order: string[]; w: number; h: number; scene?: boolean; alone?: 'a' | 'b' }) {
     const f = api.frame({ ...o, quality: 1 }); engine.rooms.forEach((r) => { r.stage.exporting = true; r.stage.update(r.p) })
     const small = new OffscreenCanvas(64, 64), x = small.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let live = 0; for (let i = 0; i < d.length; i += 4) live += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 / 4096
-    const dust = dustOf(o.strip, o.p), places = placesOf(o.strip, o.p, o.alone); if (dust) places.push(['site', dust]); if (o.scene !== false) save(await exportScene(engine, sent, kept, places, dust), 'scene.bin')
+    const dust = dustOf(o.strip, o.p), places = placesOf(o.strip, o.p, o.alone); if (dust) places.push(['site', dust]); if (o.scene !== false) save(await exportScene(engine, sent, kept, places, dust, curve(AGED[o.strip], o.p) ?? 0, floors.get(o.strip) ?? 0), 'scene.bin')
     return { places, live, notes: f.notes, texts: f.texts, overlay: api.overlay(o.w, o.h), exposure: engine.shot!.exposure, focus: engine.shot!.focus, blur: engine.shot!.blur }
   },
   /** How the moment `p` relates to pairs of other moments of the strip (see motion.ts): one table per pair, in one file. `live` adds a quick picture of the moment. Returns the cameras. */

@@ -28,7 +28,7 @@ export function Footer() {
         <div><h2>Hours</h2><dl>{BUSINESS.hours.map(([d, h]) => <div key={d}><dt>{d}</dt><dd>{h}</dd></div>)}</dl></div>
         <div><h2>Where we work</h2>{AREAS.map((a) => <p key={a.state}>{a.state}</p>)}</div>
       </div>
-      <p className="foot-note">{VISUAL_NOTE} Price ranges are for planning and are not quotes.</p>
+      <p className="foot-note">{VISUAL_NOTE} Price ranges are for planning and are not quotes. <Link href="/credits">Picture credits</Link></p>
       <p className="foot-note">© {new Date().getFullYear()} {BUSINESS.name}{BUSINESS.licenses.map((l) => ` · ${l.label} ${l.number}`)}</p>
     </footer>
   )

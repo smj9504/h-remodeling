@@ -207,7 +207,7 @@ export function pailFull(s: Stage, tones: string[], size: V2, n = 260, seed = 3)
 export function barrowLoad(s: Stage, top: THREE.Object3D, tones: string[], seed = 3): THREE.Group {
   const g = new THREE.Group(), r = rng(seed), f = field2(seed), at0 = (a: number, q: number, w: number, l: number): V2 => { const c = Math.cos(a), d = Math.sin(a), e = (Math.abs(c) ** 4 + Math.abs(d) ** 4) ** -0.25; return [c * e * w * q, d * e * l * q] }, y = (x: number, z: number, q: number) => 0.585 - 0.05 * q ** 3 + 0.05 * (f(x * 9 + 9, z * 9 + 9, 3) - 0.5)
   g.add(s.mesh(sheet(48, 14, (u, v) => { const [x, z] = at0(u * 6.2832, v, 0.272, 0.382); return [[x, y(x, z, v), z + 0.015], [x, z]] }, true), s.mats.surface('concrete', { color: '#a9a399', scale: 0.3, normal: 2, k: [0, 0, 0, 0], side: THREE.DoubleSide })))
-  g.add(...crushed(s, Array.from({ length: 420 }, () => { const q = Math.sqrt(r()) * 0.98, [x, z] = at0(r() * 6.2832, q, 0.265, 0.375); return [x, y(x, z, q), z + 0.015] as V3 }), tones, [0.006, 0.03], seed)); top.position.set(0, 0.55, 0.015); top.scale.setScalar(0.52); g.add(top); return g
+  g.add(...crushed(s, Array.from({ length: 420 }, () => { const q = Math.sqrt(r()) * 0.98, [x, z] = at0(r() * 6.2832, q, 0.265, 0.375); return [x, y(x, z, q), z + 0.015] as V3 }), tones, [0.006, 0.03], seed)); top.position.set(0, 0.55, 0.015); g.add(top); return g
 }
 /** Drywall lift on casters, cranked up until its cradle holds a sheet against the framing: `top` is the underside of that sheet. Sheet lies along x. */
 export function boardLift(s: Stage, top: number): THREE.Group {
