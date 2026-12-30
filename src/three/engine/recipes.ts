@@ -31,6 +31,11 @@ vec2 r=vec2(uv.x+uv.y,uv.y*2.-uv.x); vec2 p=warp(uv,ivec2(3,3),.12,S); float clo
 float v1=pow(ridged(warp(r,ivec2(4,4),.20,S+5),ivec2(2,5),5,S+11),9.)*ss(.38,.62,fbm(uv,ivec2(3,3),3,S+12)); float v2=pow(ridged(warp(r,ivec2(7,7),.10,S+15),ivec2(4,11),4,S+21),14.);
 col=mix(cB,cA,ss(.22,.72,cloud*.75+fine*.25)); col*=.95+.10*fine; col=mix(col,cC,sat(v1*.95)); col=mix(col,cC,sat(v2*.4)); col=mix(col,cB*.78,pow(sat(1.-cloud),5.)*.8);
 h=.5; rough=.14+.05*fine; metal=0.;` },
+  // Matt porcelain that looks like plain limestone: no veins, only soft clouds, a brushed grain along the slab and fine specks
+  limestone: { size: [2.4, 2.4], res: [2048, 2048], relief: 0.00025, cA: '#c9bca6', cB: '#b9ab94', cC: '#d9cfbd', seed: 52, glsl: /* glsl */ `
+float cloud=fbm(warp(uv,ivec2(3,3),.12,S),ivec2(4,4),6,S+2); float mott=fbm(warp(uv,ivec2(10,10),.03,S+5),ivec2(30,42),4,S+7); float grain=fbm(uv,ivec2(230,260),3,S+9); float brush=fbm(vec2(uv.x+.01*mott,uv.y),ivec2(26,210),3,S+13);
+col=mix(cB,cA,ss(.28,.72,cloud*.55+mott*.45)); col*=.95+.10*grain; col*=.975+.05*brush; col=mix(col,cC,ss(.6,.8,fbm(uv,ivec2(95,80),3,S+21))*.3); col=mix(col,cB*.8,ss(.72,.86,fbm(uv,ivec2(170,170),2,S+31))*.3);
+h=.5+.35*(grain-.5)+.2*(brush-.5); rough=.62+.12*mott; metal=0.;` },
   quartzWhite: { size: [3.2, 3.2], res: [2048, 2048], relief: 0.00005, cA: '#f1eeea', cB: '#a59c90', cC: '#c3a77c', seed: 57, glsl: /* glsl */ `
 vec2 p=warp(uv,ivec2(2,2),.34,S); float r1=ridged(p,ivec2(2,1),4,S+3); float a=pow(r1,16.)*ss(.42,.62,fbm(uv,ivec2(3,3),3,S+9));
 float r2=pow(ridged(warp(uv,ivec2(3,3),.26,S+31),ivec2(4,3),4,S+33),22.)*ss(.5,.66,fbm(uv,ivec2(2,3),3,S+39));

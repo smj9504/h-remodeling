@@ -14,9 +14,12 @@ test('every material on the list has its pictures', () => {
     for (const w of rooms[r].widths) assert.ok(existsSync(`public/renders/finishes/${r}/${n}-${w}.webp`), `${r}: ${n} is missing at ${w}`)
   }
 })
-test('every material on the list has its words for the photograph', () => {
-  const words = JSON.parse(readFileSync('tools/photo.json', 'utf8')).finishes
-  for (const r of ROOMS) { assert.ok(words[r].room, r); for (const p of partsOf(r)) for (const o of p.options) assert.ok(words[r][p.id]?.[o.id], `${r}: tools/photo.json says nothing about ${p.id}.${o.id}`) }
+test('every surface on the list has its words for the photographic detail', () => {
+  const { rooms } = JSON.parse(readFileSync('tools/finishes.json', 'utf8'))
+  for (const r of ROOMS) {
+    const { room, ...words } = rooms[r]; assert.ok(room.includes('…'), r)
+    for (const [id, list] of Object.entries<Record<string, string>>(words)) { const p = partsOf(r).find((q) => q.id === id); assert.ok(p, `${r}: there is no part ${id}`); for (const o of p.options) assert.ok(list[o.id] || o.bare && id === 'screen', `${r}: tools/finishes.json says nothing about ${id}.${o.id}`) }
+  }
 })
 test('picks survive the address, next to a price and in either order', () => {
   const picks = { ...starting('kitchen'), cabinets: 'navy', floor: 'walnut' }

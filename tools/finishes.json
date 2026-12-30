@@ -32,11 +32,13 @@
       "room": "a finished bathroom with …, polished chrome with soft reflections, clear glass, a white ceiling",
       "walls": {
         "warm": "matte cool greige stone-look porcelain wall tile with quiet pale veins",
+        "matte": "large matte plain beige limestone-look porcelain wall panels without any veins, hairline joints",
         "charcoal": "matte charcoal stone-look porcelain wall tile with quiet pale veins",
         "subway": "glossy white subway wall tile"
       },
       "floor": {
         "warm": "matte light greige stone-look floor tile with quiet pale veins",
+        "matte": "large matte plain beige limestone-look floor tile without any veins",
         "charcoal": "matte charcoal stone-look floor tile with quiet pale veins",
         "hex": "small white marble hexagon floor tile"
       },
