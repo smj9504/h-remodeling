@@ -1,0 +1,83 @@
+"""Cut the pictures of a room in which things change their shape (STACKS in src/content/finishes.ts) into layers.
+  python tools/shapes.py plan.json <raw folder> <out folder> [--check folder]
+The raw folder holds, from tools/pathtrace.py --layers, `room` (no tub, vanity, glass or slats) and the same room with one thing more or one surface changed.
+ - a surface (walls, floor) covers all of its pixels
+ - a thing covers its own pixels. Around it the layer holds only what the thing changes there: its shadow, its reflection in floor and mirror, the tint of
+   glass. That is worked out as the least cover that turns the bare room into the picture, so it looks right on another floor too.
+ - metal is rendered as chrome only; gold and black are the same light on another metal
+ - with --dim in the tracer there is a second light for every picture, without the LED strips. Surfaces take the change from the bare room."""
+import argparse, json, os
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+from concurrent.futures import ThreadPoolExecutor
+from film import expose, grade
+
+ap = argparse.ArgumentParser(); ap.add_argument('plan'); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--check', default=''); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--quality', type=int, default=88)
+a = ap.parse_args(); P = json.load(open(a.plan)); white = json.load(open(a.look)).get('white', (.955, 1, 1.085)); options = {p['id']: p['options'] for p in P['parts']}; bare = {p['id']: p['bare'] for p in P['parts']}
+METAL = {'chrome': '#c9cbcc', 'gold': '#cfae6c', 'black': '#26241f'}; tone = lambda h: np.array([((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5)], np.float32); ratio = {k: np.maximum(tone(v) / tone(METAL['chrome']), .035) for k, v in METAL.items()}
+files = {}
+def raw(n):
+    if n not in files: files[n] = {k: v.astype(np.float32) for k, v in np.load(f'{a.raw}/{n}.npz').items()}
+    return files[n]
+R = raw('room'); H, W = R['light'].shape[:2]; zero = np.zeros((H, W), np.float32); cov = lambda n, s: raw(n).get(s, zero)
+ex = expose(R['light'], float(R['exposure']), .42, .6, white); print('exposure', round(ex, 3), flush=True)
+def light(n, dim):
+    q = raw(n)
+    if not dim: return q['light']
+    if 'dim' in q: return q['dim']
+    # the same shapes in the same light, only another colour: what the strips add is the same share of it
+    r = raw(P['like'][n]); return q['light'] * np.clip(nd.gaussian_filter(r['dim'], (1, 1, 0)) / np.maximum(nd.gaussian_filter(r['light'], (1, 1, 0)), 1e-4), 0, 1.02)
+seen = {}
+def picture(n, metal, dim):
+    k = (n, metal, dim)
+    if k not in seen: c = cov(n, 'trim')[..., None]; seen[k] = grade(light(n, dim) * (1 - c + c * ratio[metal]), ex, white).astype(np.float32)
+    return seen[k]
+ramp = lambda x, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((x - lo) / (hi - lo), 0, 1))
+def fill(img, full):
+    """Every pixel takes the colour of the full ones close by"""
+    if not full.any(): return img
+    at = nd.distance_transform_edt(~full, return_distances=False, return_indices=True); near = img[at[0], at[1]]; den = nd.gaussian_filter(full.astype(np.float32), .9)
+    soft = np.stack([nd.gaussian_filter(img[..., i] * full, .9) for i in range(3)], -1) / np.maximum(den, 1e-6)[..., None]; return np.where(full[..., None], img, np.where((den > .02)[..., None], soft, near))
+def change(T, B):
+    """Colour and least cover that turn B into T. What is only noise is left out."""
+    d = T - B; al = np.max(np.where(d < 0, -d / np.maximum(B, 1e-3), d / np.maximum(1 - B, 1e-3)), -1); al = np.clip(al, 0, 1); C = np.clip(B + d / np.maximum(al, 1e-3)[..., None], 0, 1)
+    al *= ramp(nd.gaussian_filter(np.abs(d).max(-1), .8), 3 / 255, 9 / 255)
+    # Faint changes are broad ones: smooth, they hold no grain of their own (and the files stay small)
+    sg = W / 500; n = nd.gaussian_filter(al, sg); soft = np.stack([nd.gaussian_filter(C[..., i] * al, sg) for i in range(3)], -1) / np.maximum(n, 1e-4)[..., None]; k = ramp(al, .12, .35); return soft * (1 - k[..., None]) + C * k[..., None], n * (1 - k) + al * k
+def surface(n, slot, other, dim):
+    T, B = picture(n, 'chrome', dim), picture('room', 'chrome', dim); c, o, t = cov(n, slot), cov(n, other), cov(n, 'trim'); C, al = change(T, B)
+    on = c > .03; al = np.where(on, np.where(o > .03, c / np.maximum(c + o, 1e-3), 1), al * (1 - np.clip(o + t, 0, 1))); return np.where((on & (o > .03))[..., None], fill(T, c >= .97), np.where(on[..., None], T, C)), al
+def fixtures(metal, dim):
+    T = picture('room', metal, dim); c = cov('room', 'trim'); full = c >= .9; near = nd.distance_transform_edt(~full) < 3 if full.any() else full; return np.where((near & (c < .9))[..., None], fill(T, full), T), np.where(c > .04, c, 0)
+def thing(n, slot, metal, dim):
+    T, B = picture(n, metal, dim), picture('room', metal, dim); t0, t1 = cov('room', 'trim'), cov(n, 'trim'); more = t1 - t0; own = np.clip(cov(n, slot) + np.where(more > .06, more, 0), 0, 1); own = np.where(own < .03, 0, np.where(own > .97, 1, own))
+    # Its own colour where it fills only a part of a pixel: the pixel less the share of the bare room behind it
+    k = own[..., None]; mine = np.where(k > .35, np.clip((T - (1 - k) * B) / np.maximum(k, .35), 0, 1), fill(T, own >= .97)); mine = np.where(k >= .97, T, mine)
+    C, al = change(T, B); al *= 1 - np.clip(np.minimum(t0, t1) * 1.5, 0, 1); C, al = fill(np.where((own < .03)[..., None], C, 0), own < .03), np.where(own < .03, al, 0); rim = (own >= .03) & (nd.distance_transform_edt(own >= .03) < 2.5)
+    if rim.any(): at = nd.distance_transform_edt(own >= .03, return_distances=False, return_indices=True); al = np.where(rim, al[at[0], at[1]], al)
+    out = own + (1 - own) * al; return np.where((out > 0)[..., None], (mine * k + C * (al * (1 - own))[..., None]) / np.maximum(out, 1e-4)[..., None], 0), out
+
+def fit(x, w):
+    if w == W: return x
+    h = round(H * w / W); al = x[..., 3:]; p = np.dstack([x[..., :3] * al, al]); q = np.stack([np.asarray(Image.fromarray(p[..., i].astype(np.float32)).resize((w, h), Image.BOX)) for i in range(4)], -1); return np.dstack([q[..., :3] / np.maximum(q[..., 3:], 1e-4), q[..., 3]])
+def save(n, x):
+    for w in P['widths']: Image.fromarray((np.clip(fit(x, w), 0, 1) * 255 + .5).astype(np.uint8)).convert('RGBA' if x[..., 3].min() < 1 else 'RGB').save(f'{a.out}/{n}-{w}.webp', quality=a.quality, alpha_quality=80, method=4, exact=False)
+over = lambda x, q: x * (1 - q[..., 3:]) + q[..., :3] * q[..., 3:]
+os.makedirs(a.out, exist_ok=True); made = {}
+for dim in (False, True):
+    end = '-dim' if dim else ''; made['room' + end] = np.dstack([picture('room', 'chrome', dim), np.ones((H, W))])
+    for n, j in P['layers'].items(): made[n + end] = np.dstack(surface(j['raw'], j['id'], 'floor' if j['id'] == 'walls' else 'walls', dim) if j['id'] in ('walls', 'floor') else fixtures(j['metal'], dim) if j['id'] == 'trim' else thing(j['raw'], j['id'], j.get('metal', 'chrome'), dim))
+    seen.clear()
+def whole(names):
+    x = made[names[0]][..., :3]
+    for n in names[1:]: x = over(x, made[n])
+    return x
+made['base'] = np.dstack([whole(P['start']), np.ones((H, W))])
+with ThreadPoolExecutor(os.cpu_count()) as pool: list(pool.map(lambda n: save(n, made[n]), made))
+size = sum(os.path.getsize(f'{a.out}/{f}') for f in os.listdir(a.out)); print(f"{len(os.listdir(a.out))} files, {size // 1024} KB", flush=True)
+if a.check:
+    os.makedirs(a.check, exist_ok=True)
+    for name, q in P['checks'].items():
+        x, y = whole(q['stack']), picture('check-' + name, q['metal'], q['dim']); d = np.abs(x - y); lum = lambda v: float((v @ (.2126, .7152, .0722)).mean()); print(f"{name}: mean difference {d.mean() * 255:.1f} of 255, brightness layers {lum(x):.3f} whole {lum(y):.3f}", flush=True)
+        gap = np.ones((H, 12, 3)); Image.fromarray((np.clip(np.hstack([x, gap, y, gap, np.clip(d * 4, 0, 1)]), 0, 1) * 255 + .5).astype(np.uint8)).save(f'{a.check}/{name}.png')

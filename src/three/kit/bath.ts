@@ -224,6 +224,33 @@ export function slipperTub(s: Stage, white: Mat, metal: Mat): THREE.Group {
   return p.group()
 }
 
+/** Rolled rim, inside and bottom of a freestanding tub whose rim stands at H; `outer` are the rings of its outside, from the floor up; a rolled rim stands `lip` out from the wall */
+function tubBody(s: Stage, white: Mat, metal: Mat, outer: Ring[], A: number, B: number, n: number, H: number, floor: number, lip = 0): Parts {
+  const S = { seg: 88 }, r = [...outer]
+  for (const [d, y] of [[0.004, -0.012], [0.007, -0.005], [0.004, 0.001], [-0.004, 0.0035], [-0.014, 0.003], [-0.021, -0.003], [-0.025, -0.012]]) r.push(oval(A + d, B + d, n, H + y, S))
+  if (lip) r.push(oval(A - 0.028 - lip / 2, B - 0.028 - lip / 2, n, H - 0.02, S))
+  for (const [t, k] of [[0.15, 0.055], [0.4, 0.085], [0.65, 0.12], [0.82, 0.165], [0.92, 0.215], [0.97, 0.27], [1, 0.36]]) r.push(oval(A - k - lip, B - k * 0.78 - lip, n, H - 0.012 + (floor - H + 0.012) * t, S))
+  return new Parts(s).put(white, loft(r, { cap0: true, cap1: true })).put(metal, cyl(0.032, 0.034, 0.006, 28, 'y', 0.002), 0.1, floor + 0.004, 0).put(metal, softBox(0.07, 0.016, 0.006, 0.003, 2), 0, H - 0.09, -B + 0.045, -0.12)
+}
+/** Straight-rimmed modern tub, 1.70 x 0.80 m */
+export function ovalTub(s: Stage, white: Mat, metal: Mat): THREE.Group {
+  const H = 0.58, S = { seg: 88 }; return tubBody(s, white, metal, [[0, 0.735, 0.31], [0.015, 0.75, 0.322], [0.12, 0.772, 0.338], [0.35, 0.812, 0.366], [0.6, 0.835, 0.384], [0.97, 0.85, 0.398]].map(([t, a, b]) => oval(a, b, 2.5, 0.004 + (H - 0.004) * t, S)), 0.85, 0.4, 2.5, H, 0.13).group()
+}
+/** Roll-top tub on four feet, 1.68 x 0.78 m */
+export function clawTub(s: Stage, white: Mat, metal: Mat): THREE.Group {
+  const H = 0.6, S = { seg: 88 }, p = tubBody(s, white, metal, [...[[0.13, 0.45, 0.13], [0.135, 0.56, 0.2], [0.16, 0.66, 0.262], [0.22, 0.735, 0.312], [0.34, 0.782, 0.345], [0.5, 0.8, 0.357], [0.555, 0.806, 0.362]].map(([y, a, b]) => oval(a, b, 2.3, y, S)), oval(0.836, 0.392, 2.3, 0.572, S), oval(0.852, 0.408, 2.3, 0.586, S)], 0.85, 0.405, 2.3, H, 0.19, 0.05)
+  for (const x of [-1, 1]) for (const z of [-1, 1]) p.put(metal, tube([[x * 0.56, 0.235, z * 0.262], [x * 0.605, 0.17, z * 0.3], [x * 0.6, 0.1, z * 0.3], [x * 0.575, 0.055, z * 0.285], [x * 0.6, 0.025, z * 0.305]], 0.019, { seg: 28, radial: 12 })).put(metal, new THREE.SphereGeometry(0.031, 20, 14), x * 0.603, 0.031, z * 0.308).put(metal, softBox(0.11, 0.07, 0.02, 0.008, 2), x * 0.56, 0.235, z * 0.262, z * 0.5, x * z * 0.9)
+  return p.group()
+}
+/** Rectangular tub built in against the wall: panelled front, flat deck, filler on the ledge. Origin on the wall, left end, floor. */
+export function builtinTub(s: Stage, white: Mat, metal: Mat, W = 1.78, D = 0.86, H = 0.56): THREE.Group {
+  const p = new Parts(s), t = 0.035, y1 = H - t, bowl = { x: W / 2, z: D / 2 + 0.045, a: W / 2 - 0.09, b: D / 2 - 0.115, n: 11, depth: 0.42 }, b = basinTop(W + 0.02, D + 0.01, t, [bowl])
+  p.put(white, box(W, y1, 0.02, { bevel: 0.0015 }), W / 2, y1 / 2, D - 0.01); for (const x of [0.01, W - 0.01]) p.put(white, box(0.02, y1, D - 0.02, { bevel: 0.0015, grain: 'y' }), x, y1 / 2, (D - 0.02) / 2)
+  p.put(white, b.slab, -0.01, y1, 0).put(white, b.bowls, -0.01, y1, 0).put(metal, cyl(0.032, 0.034, 0.006, 28, 'y', 0.002), W * 0.72, H - 0.42, bowl.z).put(metal, softBox(0.016, 0.055, 0.055, 0.006, 2), W - 0.11, H - 0.1, bowl.z)
+  const f = faucet().scale(1.25, 1.1, 1.35); p.put(metal, f, W * 0.36, H, 0.075); for (const k of [-0.13, 0.13]) p.put(metal, merge([at(cyl(0.021, 0.023, 0.05, 24, 'y', 0.002), 0, 0.025, 0), at(softBox(0.012, 0.012, 0.075, 0.003, 2), 0, 0.056, 0.02)]), W * 0.36 + k, H, 0.075)
+  return p.group()
+}
+
 /** Tankless skirted smart toilet with a black glass deck. Back at z=0, 0.69 m deep. */
 export function smartToilet(s: Stage, white: Mat, black: Mat, metal: Mat): THREE.Group {
   const o = { seg: 64, turn: true, cz: 0.30 }, B: Two = [0.30, 0.39], N: Two = [7, 2.3], k = (f: number): [number, number] => [0.30 * Math.min(1, f + 0.02), 0.39 * f]
@@ -286,6 +313,16 @@ export function vanity(s: Stage, L: VanityLook, W = 1.83, D = 0.53, H = 0.86): T
   const bw = [0.25, 0.75].map((k) => ({ x: k * W, z: 0.285, a: 0.27, b: 0.155, n: 9, depth: Math.min(0.12, tt + 0.045) })), t = basinTop(W + 0.012, D + 0.012, tt, bw)
   p.put(L.top, t.slab, -0.006, y1, 0).put(L.top, t.bowls, -0.006, y1, 0)
   for (const q of bw) { p.put(L.metal, cyl(0.021, 0.021, 0.004, 24, 'y', 0.001), q.x - 0.006, H - q.depth - 0.001, q.z); p.put(L.metal, softBox(0.055, 0.011, 0.004, 0.002, 2), q.x - 0.006, H - 0.032, q.z - 0.151) }
+  return p.group()
+}
+/** The same width and height hung on the wall: two rows of flat drawers with a finger groove instead of pulls, open floor below. */
+export function floatingVanity(s: Stage, L: VanityLook, W = 1.83, D = 0.53, H = 0.86, y0 = 0.36): THREE.Group {
+  const p = new Parts(s), tt = L.topT ?? 0.085, y1 = H - tt, f = D - 0.02, dark = L.dark ?? s.mats.plain({ color: '#15110d', rough: 0.9 }), g = 0.02, h = (y1 - y0 - 2 * g) / 2
+  for (const x of [0.01, W - 0.01]) p.put(L.wood, box(0.02, y1 - y0, f + 0.01, { grain: 'y' }), x, (y0 + y1) / 2, (f + 0.01) / 2)
+  p.put(L.wood, box(W - 0.04, 0.02, f), W / 2, y0 + 0.01, f / 2).put(dark, box(W - 0.05, y1 - y0 - 0.01, 0.01), W / 2, (y0 + y1) / 2, f - 0.035)
+  for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) p.put(L.wood, box((W - 0.04) / 2 - 0.004, h, 0.02, { grain: 'x', bevel: 0.0012, uv: [i * 1.7, k * 0.6] }), 0.02 + ((i + 0.5) * (W - 0.04)) / 2, y0 + h / 2 + k * (h + g), f)
+  const bw = [0.25, 0.75].map((k) => ({ x: k * W, z: 0.285, a: 0.27, b: 0.155, n: 9, depth: Math.min(0.12, tt + 0.045) })), t = basinTop(W + 0.012, D + 0.012, tt, bw)
+  p.put(L.top, t.slab, -0.006, y1, 0).put(L.top, t.bowls, -0.006, y1, 0); for (const q of bw) p.put(L.metal, cyl(0.021, 0.021, 0.004, 24, 'y', 0.001), q.x - 0.006, H - q.depth - 0.001, q.z)
   return p.group()
 }
 /** Square single-hole faucet, spout toward +z */

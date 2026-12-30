@@ -2,15 +2,15 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { FINISHES } from '../content/finishes.ts'
-import { cleanPicks, describePicks, partsOf, picksIn, readPicks, ROOMS, starting, tellPicks, withoutPicks, withPicks, writePicks } from './finishes.ts'
+import { cleanPicks, describePicks, partsOf, picksIn, picturesOf, readPicks, ROOMS, stackOf, starting, tellPicks, withoutPicks, withPicks, writePicks } from './finishes.ts'
 
 test('names in the list are safe in an address and in a file name, and used once', () => {
   for (const r of ROOMS) { const parts = partsOf(r); assert.equal(new Set(parts.map((p) => p.id)).size, parts.length); for (const p of parts) { assert.ok(p.options.length > 1); assert.equal(new Set(p.options.map((o) => o.id)).size, p.options.length); for (const id of [p.id, ...p.options.map((o) => o.id)]) assert.match(id, /^[a-z]+$/) } }
 })
 test('every material on the list has its pictures', () => {
   const rooms = JSON.parse(readFileSync('src/content/render-manifest.json', 'utf8')).rooms ?? {}
-  for (const r of Object.keys(rooms) as (keyof typeof FINISHES)[]) for (const n of ['base', ...partsOf(r).flatMap((p) => p.options.map((o) => `${p.id}-${o.id}`))]) {
-    if (n !== 'base') assert.ok(rooms[r].samples[n], `${r}: no swatch for ${n}`)
+  for (const r of ROOMS) for (const p of partsOf(r)) for (const o of p.options) assert.ok(rooms[r]?.samples[`${p.id}-${o.id}`], `${r}: no swatch for ${p.id} ${o.id}`)
+  for (const r of Object.keys(rooms) as (keyof typeof FINISHES)[]) for (const n of picturesOf(r)) {
     for (const w of rooms[r].widths) assert.ok(existsSync(`public/renders/finishes/${r}/${n}-${w}.webp`), `${r}: ${n} is missing at ${w}`)
   }
 })
@@ -32,4 +32,12 @@ test('what is not on the list is dropped', () => {
 })
 test('the picks can be read out', () => {
   assert.deepEqual(describePicks('kitchen', { cabinets: 'green', countertop: 'dark' }), ['Cabinets: Deep green', 'Countertop: Dark stone look']); assert.equal(tellPicks('kitchen', { cabinets: 'green' }), 'deep green cabinets')
+})
+test('a room is put together from the pictures its picks need', () => {
+  assert.deepEqual(stackOf('kitchen', { ...starting('kitchen'), cabinets: 'navy' }), ['base', 'floor-oak', 'backsplash-zellige', 'countertop-veined', 'cabinets-navy'])
+  const go = (picks: Record<string, string>) => stackOf('bathroom', { ...starting('bathroom'), ...picks })
+  assert.deepEqual(go({}), ['room', 'trim-gold', 'screen-slats', 'shower-panel-gold', 'vanity-standing-oak-gold', 'tub-slipper-gold'])
+  // What the bare room shows by itself has no layer, metal changes on everything that has some, and the light changes every picture
+  assert.deepEqual(go({ screen: 'tile', shower: 'open', trim: 'chrome', floor: 'hex', light: 'ceiling' }), ['room', 'floor-hex', 'vanity-standing-oak-chrome', 'tub-slipper-chrome'].map((n) => n + '-dim'))
+  const all = new Set(picturesOf('bathroom')); for (const p of partsOf('bathroom')) for (const o of p.options) for (const n of go({ [p.id]: o.id })) assert.ok(all.has(n), n); for (const n of go({ walls: 'charcoal', vanity: 'floating', wood: 'walnut', trim: 'black', light: 'ceiling' })) assert.ok(all.has(n), n)
 })

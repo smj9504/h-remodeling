@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { FINISHES } from '../src/content/finishes'
+import { FINISHES, type RoomId } from '../src/content/finishes'
+import { picturesOf, stackOf, starting } from '../src/lib/finishes'
 
 /** "Try your finishes". The phone shows the materials of one part at a time, so there a part is opened first. */
-const fin = (page: Page) => page.locator('.fin'), radio = (page: Page, name: string) => fin(page).getByRole('radio', { name, exact: true }), shown = (page: Page) => fin(page).locator('.fin-picture img.shown[data-layer]')
-const part = async (page: Page, name: string) => { const b = fin(page).locator('.fin-parts').getByRole('button', { name }); if (await b.isVisible()) await b.click() }
+const fin = (page: Page) => page.locator('.fin'), radio = (page: Page, name: string) => fin(page).getByRole('radio', { name, exact: true }), shown = (page: Page) => fin(page).locator('.fin-stack.shown img[data-layer]')
+const part = async (page: Page, name: string) => { const b = fin(page).locator('.fin-parts').getByRole('button', { name, exact: true }); if (await b.isVisible()) await b.click() }
 const layers = async (page: Page) => (await shown(page).evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.layer!))).sort()
-const START = ['backsplash-zellige', 'cabinets-white', 'countertop-veined', 'floor-oak'], open = async (page: Page, path = '/kitchen') => { await page.goto(path + '#finishes'); await expect(shown(page)).toHaveCount(4) }
+const START = ['backsplash-zellige', 'cabinets-white', 'countertop-veined', 'floor-oak'], open = async (page: Page, path = '/kitchen', n = 4) => { await page.goto(path + '#finishes'); await expect(shown(page)).toHaveCount(n) }
 
 for (const path of ['/', '/kitchen']) test(`${path}: a material changes the picture at once, above the price tool`, async ({ page }) => {
   await open(page, path); expect(await layers(page)).toEqual(START)
@@ -30,7 +31,7 @@ test('a picture that fails says so, keeps the old one, and can be tried again', 
 test('first the picture on show is fetched, then the other materials, and nothing at all from far away', async ({ page }) => {
   const got: string[] = []; page.on('request', (r) => { const m = /finishes\/kitchen\/(.+)-\d+\.webp/.exec(r.url()); if (m) got.push(m[1]) })
   await page.goto('/'); await page.waitForTimeout(1200); expect(got.filter((n) => n !== 'base')).toEqual([])
-  await fin(page).evaluate((e) => e.scrollIntoView({ behavior: 'instant' })); await expect(shown(page)).toHaveCount(4); await expect.poll(() => new Set(got).size).toBe(1 + FINISHES.kitchen.reduce((n, p) => n + p.options.length, 0))
+  await fin(page).evaluate((e) => e.scrollIntoView({ behavior: 'instant' })); await expect(shown(page)).toHaveCount(4); await expect.poll(() => new Set(got).size).toBe(picturesOf('kitchen').length)
   expect(got.filter((n) => n !== 'base').slice(0, 4).sort()).toEqual(START); const before = got.length; await radio(page, 'Navy').check(); await expect.poll(() => layers(page)).toContain('cabinets-navy'); expect(got.length).toBe(before)
 })
 
@@ -69,15 +70,33 @@ test('the quote form sends the picks only when there are any, and only if the vi
 })
 
 test('materials and picture are on screen together, and the swatches are big enough for a finger', async ({ page, isMobile }) => {
-  for (const [width, height] of isMobile ? [[390, 664], [320, 568], [844, 390], [768, 1024]] : [[1440, 900], [1280, 720], [1024, 768]]) {
-    await page.setViewportSize({ width, height }); await open(page); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0)
+  for (const [path, n] of [['/kitchen', 4], ['/bathroom', 6]] as const) for (const [width, height] of isMobile ? [[390, 664], [320, 568], [844, 390], [768, 1024]] : [[1440, 900], [1280, 720], [1024, 768]]) {
+    await page.setViewportSize({ width, height }); await open(page, path, n); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0)
     await fin(page).locator('.fin-bar').evaluate((e, up) => scrollTo({ top: Math.min(e.getBoundingClientRect().top, document.querySelector('.fin-picture')!.getBoundingClientRect().top) + scrollY - up, behavior: 'instant' }), 60); await page.waitForTimeout(200)
     const pic = (await fin(page).locator('.fin-picture').boundingBox())!; expect(pic.y, `${width}x${height}`).toBeGreaterThanOrEqual(59); expect(pic.y + pic.height, `${width}x${height}`).toBeLessThanOrEqual(height + 1)
-    for (const name of ['Cabinets', 'Countertop', 'Backsplash', 'Floor']) { await part(page, name); for (const s of await fin(page).locator('.swatch:visible').all()) { const b = (await s.boundingBox())!; expect(Math.min(b.width, b.height), `${width} ${name}`).toBeGreaterThanOrEqual(44); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width) } }
+    for (const { name } of FINISHES[path.slice(1) as RoomId]) { await part(page, name); for (const s of await fin(page).locator('.swatch:visible').all()) { const b = (await s.boundingBox())!; expect(Math.min(b.width, b.height), `${width} ${name}`).toBeGreaterThanOrEqual(44); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width) } }
   }
 })
 
 test('with reduced motion the picture changes without a fade', async ({ browser }) => {
   const page = await (await browser.newContext({ reducedMotion: 'reduce', baseURL: 'http://localhost:3457' })).newPage(); await open(page); await radio(page, 'Navy').check(); await expect.poll(() => layers(page)).toContain('cabinets-navy')
-  expect(await fin(page).locator('[data-layer=cabinets-navy]').evaluate((e) => getComputedStyle(e).transitionDuration)).toBe('0s')
+  expect(await fin(page).locator('[data-layer=cabinets-navy]').evaluate((e) => getComputedStyle(e.parentElement!).transitionDuration)).toBe('0s')
+})
+
+/** The bathroom: things change their shape there, and one pick can change several of them */
+const bath = (picks: Record<string, string>) => stackOf('bathroom', { ...starting('bathroom'), ...picks }).slice(1).sort()
+test('the home page has both rooms, each with its own picks and its own price link', async ({ page }) => {
+  await open(page, '/'); const tab = (name: string) => fin(page).getByRole('tab', { name }); await expect(tab('Kitchen')).toHaveAttribute('aria-selected', 'true'); await radio(page, 'Navy').check()
+  await tab('Bathroom').click(); await expect.poll(() => layers(page)).toEqual(bath({})); await part(page, 'Bathtub'); await radio(page, 'Built-in').check(); await expect.poll(() => layers(page)).toEqual(bath({ tub: 'builtin' }))
+  await expect(page).toHaveURL(/kitchen=cabinets\.navy.*bathroom=.*tub\.builtin/); await tab('Bathroom').press('ArrowLeft'); await expect(tab('Kitchen')).toBeFocused(); await expect(radio(page, 'Navy')).toBeChecked()
+  await page.reload(); await expect(tab('Kitchen')).toHaveAttribute('aria-selected', 'false'); await expect.poll(() => layers(page)).toEqual(bath({ tub: 'builtin' }))
+  await fin(page).getByRole('link', { name: 'See a price range' }).click(); await expect(page.locator('.est-services [aria-pressed=true]')).toHaveText('Bathroom'); await expect.poll(() => layers(page)).toEqual(bath({ tub: 'builtin' }))
+})
+test('/bathroom: shapes, metal, partition and light change together, never half', async ({ page }) => {
+  await open(page, '/bathroom', 6); await expect(fin(page).getByRole('tab')).toHaveCount(0); expect(await layers(page)).toEqual(bath({}))
+  const now: Record<string, string> = {}; for (const [p, id] of [['tub', 'clawfoot'], ['vanity', 'floating'], ['wood', 'walnut'], ['shower', 'booth'], ['screen', 'tile'], ['trim', 'black'], ['walls', 'subway'], ['light', 'ceiling']] as const) {
+    const P = FINISHES.bathroom.find((q) => q.id === p)!, name = P.options.find((o) => o.id === id)!.name; now[p] = id; await part(page, P.name); await radio(page, name).check()
+    await expect.poll(() => layers(page), P.name).toEqual(bath(now))
+  }
+  await expect(fin(page).locator('.fin-side dd')).toHaveText(['White subway', 'Warm stone', 'Clawfoot', 'Floating', 'Walnut', 'Glass booth', 'Tile', 'Black', 'Ceiling only'])
 })

@@ -11,6 +11,7 @@ import type { LitMaterial, MaterialSet, SurfaceOptions } from '../engine/materia
 import { CameraPath, type CamKey } from '../engine/camera-path'
 import type { BuildContext, Lamp, SceneDef, SceneInstance } from '../engine/types'
 import { PLAN, REAR_SUN, SKYLIGHT } from './house-plan'
+import type { PickOf } from '../../content/finishes'
 
 /**
  * Primary bathroom. New layout, seen from the east: wet-room shower along the west wall with a full-length lit niche,
@@ -27,11 +28,24 @@ const T = { grout: [0.7585, 0.777] as [number, number], done: 0.782, lights: [0.
 /** The strip has 127 pictures. Work on site is timed by picture number: a state that starts at F(44) is there in picture 44. */
 const F = (i: number) => (i - 0.5) / 126, on = (i: number): PartTiming => ({ in: [F(i), F(i)] })
 
-type Look = { stone: SurfaceOptions; metal: SurfaceOptions; metal2: SurfaceOptions; slat: 'oakNatural' | 'oakWhite' | 'walnut'; slatTint: string; vanity: LitMaterial; pull: LitMaterial; classic?: boolean; towel: string; ceiling: string }
+type Look = { stone: SurfaceOptions; metal: SurfaceOptions; metal2: SurfaceOptions; slat: 'oakNatural' | 'oakWhite' | 'walnut'; slatTint: string; vanity: LitMaterial; pull: LitMaterial; classic?: boolean; towel: string; ceiling: string; /** What was picked in "Try your finishes" */ picks?: Picks }
+/** `none`: the bare room, which the pictures of everything that stands in it are laid over (STACKS in content/finishes.ts) */
+type Picks = { walls: PickOf<'bathroom', 'walls'>; floor: PickOf<'bathroom', 'floor'>; tub: PickOf<'bathroom', 'tub'> | 'none'; vanity: PickOf<'bathroom', 'vanity'> | 'none'; wood: PickOf<'bathroom', 'wood'>; shower: PickOf<'bathroom', 'shower'>; screen: PickOf<'bathroom', 'screen'> }
+const CHARCOAL: SurfaceOptions = { cA: '#4c4a48', cB: '#312f2e', cC: '#857f78', k: [0.16, 0.65, 0, 0] }
+/** All metal is rendered as chrome and marked: tools/shapes.py makes gold and black out of it */
+function picked(m: MaterialSet, p: Picks): Look {
+  const metal: SurfaceOptions = { color: '#c9cbcc', rough: 0.55, slot: 'trim' }, wood = { oak: () => m.surface('oakWhite', { color: '#f2dcc0' }), white: () => m.plain({ color: '#efeeea', rough: 0.36 }), walnut: () => m.surface('walnut') }
+  return { stone: p.walls === 'charcoal' ? CHARCOAL : {}, metal, metal2: metal, slat: 'oakNatural', slatTint: '#f3dcc2', vanity: wood[p.wood](), pull: m.surface('brushed', metal), towel: '#f1ebe0', ceiling: '#f3f0ea', picks: p }
+}
+/** Marks everything in a group that has no mark of its own yet as one part of the room */
+function mark(m: MaterialSet, g: THREE.Object3D, slot: string) {
+  const own = new Map<LitMaterial, LitMaterial>()
+  g.traverse((o) => { const q = o as THREE.Mesh, was = q.material as LitMaterial; if (!q.isMesh || Array.isArray(was) || was.userData.slot || was.userData.glass) return; let c = own.get(was); if (!c) { c = m.copy(was); c.userData = { ...was.userData, slot }; own.set(was, c) } q.material = c })
+}
 function looks(m: MaterialSet, style?: string): Look {
   const gold = { color: '#cfae6c', rough: 0.9 }
   if (style === 'classic') return { stone: {}, metal: { color: '#d9d4ca', rough: 0.45 }, metal2: { color: '#d9d4ca', rough: 0.45 }, slat: 'oakWhite', slatTint: '#ffffff', vanity: m.plain({ color: '#efeeea', rough: 0.36 }), pull: m.surface('brushed', { color: '#d9d4ca', rough: 0.45 }), classic: true, towel: '#f3f1ec', ceiling: '#f4f3ef' }
-  if (style === 'dark') return { stone: { cA: '#4c4a48', cB: '#312f2e', cC: '#857f78', k: [0.16, 0.65, 0, 0] }, metal: { color: '#26241f', rough: 1.25 }, metal2: gold, slat: 'walnut', slatTint: '#ffffff', vanity: m.surface('walnut'), pull: m.surface('brushed', gold), towel: '#d9d2c6', ceiling: '#efede8' }
+  if (style === 'dark') return { stone: CHARCOAL, metal: { color: '#26241f', rough: 1.25 }, metal2: gold, slat: 'walnut', slatTint: '#ffffff', vanity: m.surface('walnut'), pull: m.surface('brushed', gold), towel: '#d9d2c6', ceiling: '#efede8' }
   return { stone: {}, metal: gold, metal2: gold, slat: 'oakNatural', slatTint: '#f3dcc2', vanity: m.surface('oakWhite', { color: '#f2dcc0' }), pull: m.plain({ color: '#141312', rough: 0.42, metal: 0.6 }), towel: '#f1ebe0', ceiling: '#f3f0ea' }
 }
 
@@ -39,7 +53,7 @@ export const bathroom: SceneDef = {
   id: 'bathroom',
   room: R,
   build(ctx) {
-    const { mats: m, stage } = ctx, L = looks(m, ctx.style), side = (k: 'n' | 's' | 'e' | 'w') => wallFrame(stage, R, k)
+    const { mats: m, stage } = ctx, L = ctx.finishes ? picked(m, ctx.finishes as Picks) : looks(m, ctx.style), side = (k: 'n' | 's' | 'e' | 'w') => wallFrame(stage, R, k)
     const env: Env = {
       ctx, L, W: { n: side('n'), s: side('s'), w: side('w'), e: side('e') },
       put: (o, t = {}, parent) => stage.add(o, t, parent),
@@ -501,25 +515,28 @@ function trowel(stage: Env['ctx']['stage'], m: MaterialSet) {
 /** Permanent finishes in the order the trades install them. */
 function finish(env: Env) {
   const { ctx: { mats: m, stage, density }, L, W, put, gold, brass, white, porcelain } = env
-  const stone = m.surface('porcelain', L.stone), groutC = L.stone.cA ? '#3a3836' : '#c4b8a8', tint = ['#ffffff', '#f6f1ea', '#faf6f0', '#efe9e0'], P2 = Math.PI / 2
+  const P = L.picks, subway = P ? P.walls === 'subway' : !!L.classic, hex = P ? P.floor === 'hex' : !!L.classic, slats = P ? P.screen === 'slats' : !L.classic, wallSlot = P ? { slot: 'walls' } : {}, floorSlot = P ? { slot: 'floor' } : {}
+  const stone = m.surface('porcelain', { ...L.stone, ...wallSlot }), groutOf = (dark: boolean) => (dark ? '#3a3836' : '#c4b8a8'), groutC = groutOf(!!L.stone.cA), tint = ['#ffffff', '#f6f1ea', '#faf6f0', '#efe9e0'], P2 = Math.PI / 2
   // Row by row, each tile into a bed combed just before: `t` runs from the first picture with a tile to the first one with all of them
   const seq = (a: number, b: number, w: number, h: number) => (x: number, y: number): [number, number] => { const k = F(a + (b - a) * Math.min(1, Math.max(0, (Math.floor(y / 0.6) + x / w) / Math.ceil(h / 0.6)))); return [k, k] }
   const big = { tw: 1.2, th: 0.6, shift: 0.5, lift: 0.0065, tint }, beds: FieldItem[] = [], lay = (a: bath.TileArea) => { beds.push(...bath.layTiles({ ...a, lift: 0.0025, gap: 0.014, in: (x, y) => { const k = a.in!(x, y)[0] - 0.95 / 126; return [k, k] }, out: () => [T.done, T.done] }).items.map((i) => ({ ...i, color: undefined }))); return bath.layTiles(a) }
   const wall = (o: V3, ry: number, w: number, h: number, t: [number, number], more: Partial<bath.TileArea> = {}) => lay({ ...big, o, r: [0, ry, 0], w, h, in: seq(t[0], t[1], w, h), ...more })
   const flat = (x0: number, z1: number, w: number, d: number, t: [number, number], more: Partial<bath.TileArea> = {}) => lay({ ...big, o: [x0, 0, z1], r: [-P2, 0, 0], w, h: d, in: seq(t[0], t[1], w, d), ...more })
   const WHEN = { w: [80, 85], n: [83, 88.4], s: [87, 91.6], part: [85, 88], floor: [89.5, 93.4] } as const, win = (k: keyof typeof WHEN) => [...WHEN[k]] as [number, number]
-  const sets = L.classic ? [] : [
+  const sets = subway ? [] : [
     wall([X0, 0, Z1], P2, Z1 - Z0, H, win('w'), { holes: [NICHE], x0: 0.42, seed: 11 }),
     wall([X0, 0, Z0], 0, X1 - X0, H, win('n'), { holes: [WIN, GOLD], x0: 0.3, seed: 12 }),
     wall([X1, 0, Z1], Math.PI, X1 - X0, H, win('s'), { holes: [SHELF], x0: 0.7, seed: 13 }),
     wall([S.x1, 0, S.z], Math.PI, S.x1 - X0, H, win('part'), { seed: 14 }), wall([X0, 0, S.zb], 0, S.x0 - X0, H, [87, 90], { seed: 15 }), wall([S.x0, 0, S.zb], -P2, S.screen - S.zb, H, [88, 90], { seed: 16 }), wall([S.x0, 0, S.screen], 0, S.x1 - S.x0, H, [89, 91], { seed: 17, shift: 0 }),
+    // The end of the partition, where there are no slats on it
+    ...(slats ? [] : [wall([S.x1, 0, S.screen], P2, S.screen - S.z, H, [89, 91], { seed: 28, x0: 0.25, shift: 0 })]),
     wall([X0, 0, S.bench], 0, S.x0 - X0, S.benchH, [86, 87], { seed: 18 }), wall([S.x0, 0, S.bench], P2, S.bench - Z0, S.benchH, [87, 88], { seed: 24, shift: 0 }), wall([S.x1, 0, S.z], P2, S.z - Z0, S.curb, [90, 91.5], { seed: 19, x0: 0.5 }), wall([S.x0, 0, Z0], -P2, S.z - Z0, S.curb, [89, 90], { seed: 20 }),
     // Niche lining
     wall([X0 - DEPTH, NICHE[1], Z1 - NICHE[0]], P2, NICHE[2] - NICHE[0], NICHE[3] - NICHE[1], [87, 87], { seed: 21, tw: 1.9, shift: 0, lift: 0.0045 }),
   ]
   const top = (y: number, a: bath.TileSet) => a.items.map((i) => ({ ...i, p: [i.p[0], y + i.p[1], i.p[2]] as V3 }))
-  const tops = L.classic ? [] : [...top(S.benchH, bath.layTiles({ ...big, o: [X0, 0, S.bench], r: [-P2, 0, 0], w: S.x0 - X0, h: S.bench - Z0, in: () => [F(88), F(88)], seed: 22 })), ...top(S.curb, bath.layTiles({ ...big, o: [S.x1 + 0.011, 0, S.z], r: [-P2, 0, P2], w: S.z - Z0, h: 0.142, in: () => [F(91), F(91)], seed: 23, shift: 0 }))]
-  if (!L.classic) {
+  const tops = subway ? [] : [...top(S.benchH, bath.layTiles({ ...big, o: [X0, 0, S.bench], r: [-P2, 0, 0], w: S.x0 - X0, h: S.bench - Z0, in: () => [F(88), F(88)], seed: 22 })), ...top(S.curb, bath.layTiles({ ...big, o: [S.x1 + 0.011, 0, S.z], r: [-P2, 0, P2], w: S.z - Z0, h: 0.142, in: () => [F(91), F(91)], seed: 23, shift: 0 }))]
+  if (!subway) {
     const walls = bath.metricInstances(stage.field(bath.tileGeo(), stone, [...sets.flatMap((s) => s.items), ...tops])).material as LitMaterial
     // The cube map shows the old room, then the lit one: keep it faint on polished tile until the lights are on
     stage.tween((p) => { walls.envMapIntensity = 0.1 + 0.6 * smooth(seg(p, ...T.lights)) })
@@ -527,11 +544,11 @@ function finish(env: Env) {
   // Floors
   const showerFloor = flat(X0, S.z, S.x0 - X0, S.z - S.bench, [88, 89.5], { tw: 0.575, th: 1.2, shift: 0, holes: [[0.24, 0.57, 0.31, 1.57]], seed: 25 }), drainCover = flat(X0 + 0.247, S.z - 0.577, 0.056, 0.986, [91, 91], { tw: 0.056, th: 0.986, shift: 0, seed: 26 })
   const mainFloor = flat(X0, Z1, X1 - X0, Z1 - Z0, win('floor'), { holes: [[0, Z1 - S.zb, S.x1 - X0, 9], [S.x0 - X0, Z1 - S.screen, S.x1 - X0, Z1 - S.zb]], x0: 0.33, y0: 0.2, seed: 27 })
-  const floorMat = L.classic ? m.surface('hexMarble') : m.copy(stone)
+  const floorMat = hex ? m.surface('hexMarble', floorSlot) : P ? m.surface('porcelain', { ...(P.floor === 'charcoal' ? CHARCOAL : {}), ...floorSlot }) : m.copy(stone)
   let floorMesh: THREE.Mesh
-  if (L.classic) { floorMesh = put(skin(stage, deck(X0, Z0, X1, Z1), floorMat, [0, FACE, 0])) } else floorMesh = bath.metricInstances(stage.field(bath.tileGeo(), floorMat, [...showerFloor.items, ...drainCover.items, ...mainFloor.items]))
-  if (!L.classic) bath.metricInstances(stage.field(patch(), m.surface('mortarComb', { color: '#e3dfd5' }), beds, { castShadow: false }))
-  if (density >= 1 && !L.classic) {
+  if (hex) { floorMesh = put(skin(stage, deck(X0, Z0, X1, Z1), floorMat, [0, FACE, 0])) } else floorMesh = bath.metricInstances(stage.field(bath.tileGeo(), floorMat, [...showerFloor.items, ...drainCover.items, ...mainFloor.items]))
+  if (!hex) bath.metricInstances(stage.field(patch(), m.surface('mortarComb', { color: '#e3dfd5' }), beds, { castShadow: false }))
+  if (density >= 1 && !hex) {
     const sheen = new bath.PlanarReflection(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), stage, { floor: true, res: 1024, soft: 1.2 })
     sheen.rotation.x = -P2; sheen.position.y = FACE + 0.0008; put(sheen)
     // The planar image replaces the cube-map sheen once the floor is clean. Live view only: the path tracer reflects by itself, and there the sheet would cover the tile
@@ -541,16 +558,16 @@ function finish(env: Env) {
   const clipItems = [...(['w', 'n', 's', 'part'] as const).map((k, i) => ({ s: sets[i], t: win(k), w: [3.6, 4.2, 4.2, 1.27][i], h: H })), { s: mainFloor, t: win('floor'), w: 4.2, h: 3.6 }].filter((q) => q.s).flatMap(({ s, t, w, h }) => s.clips.map((c, i): FieldItem => { const a = seq(t[0], t[1], w, h)(c.cx, c.cy)[1], k = F(94.4 + ((i * 0.618) % 1) * 1.4); return { p: c.p, r: c.r, in: [a, a], out: [k, k] } }))
   if (clipItems.length) { stage.field(bath.clipWedge(), m.plain({ color: '#b4231c', rough: 0.42 }), clipItems, { castShadow: false }); stage.field(bath.clipStrap(), m.plain({ color: '#e9e7e1', rough: 0.5 }), clipItems, { castShadow: false }) }
   // Grout, just below the tile face
-  if (!L.classic) {
-    const grout = m.surface('drywall', { color: groutC }), gz = FACE - 0.0014, g = (f: Env['W']['n'], o: Opening[], dir: V3, range: [number, number]) => stage.wipe(skin(stage, panel(f.w, H, o, gz), grout), { dir, range, in: T.grout, rough: 0.1 }, f.g)
+  if (!hex) stage.wipe(skin(stage, deck(X0, Z0, X1, Z1, [[S.x0, S.zb, S.x1, S.screen], [-1.861, -1.15, -1.789, -0.15]]), m.surface('drywall', { color: P ? groutOf(P.floor === 'charcoal') : groutC, ...floorSlot }), [0, FACE - 0.0014, 0]), { dir: [1, 0, 0], range: [X0, X1], in: T.grout, rough: 0.1 })
+  if (!subway) {
+    const grout = m.surface('drywall', { color: groutC, ...wallSlot }), gz = FACE - 0.0014, g = (f: Env['W']['n'], o: Opening[], dir: V3, range: [number, number]) => stage.wipe(skin(stage, panel(f.w, H, o, gz), grout), { dir, range, in: T.grout, rough: 0.1 }, f.g)
     g(W.w, [NICHE], [0, 1, 0], [0, H]); g(W.n, [WIN, GOLD], [1, 0, 0], [X0, X1]); g(W.s, [SHELF], [-1, 0, 0], [-X1, -X0])
-    stage.wipe(skin(stage, deck(X0, Z0, X1, Z1, [[S.x0, S.zb, S.x1, S.screen], [-1.861, -1.15, -1.789, -0.15]]), grout, [0, gz, 0]), { dir: [1, 0, 0], range: [X0, X1], in: T.grout, rough: 0.1 })
     const box6 = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => box(x1 - x0, y1 - y0, z1 - z0, { bevel: 0 }).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
-    put(stage.mesh(merge([box6(X0, 0, S.z - gz, S.x1 - 0.002, H, S.zb + gz), box6(S.x0 - gz, 0, S.zb, S.x1 - 0.002, H, S.screen + gz), box6(X0, 0, Z0, S.x0, S.benchH + gz, S.bench + gz), box6(S.x0 - gz, 0, Z0, S.x1 + gz, S.curb + gz, S.z)]), grout), on(97))
+    put(stage.mesh(merge([box6(X0, 0, S.z - gz, S.x1 - 0.002, H, S.zb + gz), box6(S.x0 - gz, 0, slats ? S.zb : S.z - gz, slats ? S.x1 - 0.002 : S.x1 + gz, H, S.screen + gz), box6(X0, 0, Z0, S.x0, S.benchH + gz, S.bench + gz), box6(S.x0 - gz, 0, Z0, S.x1 + gz, S.curb + gz, S.z)]), grout), on(97))
   } else {
-    const sub = m.surface('subway'), paint = m.surface('drywall', { color: '#dfe3e2' })
+    const sub = m.surface('subway', wallSlot), paint = P ? sub : m.surface('drywall', { color: '#dfe3e2' })
     W.w.g.add(skin(stage, panel(W.w.w, H, [NICHE], FACE), sub)); W.n.g.add(skin(stage, panel(W.n.w, H, [WIN, GOLD], FACE), sub)); W.s.g.add(skin(stage, panel(W.s.w, H, [SHELF], FACE), paint))
-    const b = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => box(x1 - x0, y1 - y0, z1 - z0, { bevel: 0.002, grain: Math.abs(z1 - z0) > Math.abs(x1 - x0) ? 'z' : 'x' }).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), q = m.surface('quartzWhite')
+    const b = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => box(x1 - x0, y1 - y0, z1 - z0, { bevel: 0.002, grain: Math.abs(z1 - z0) > Math.abs(x1 - x0) ? 'z' : 'x' }).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), q = m.surface('quartzWhite', wallSlot)
     put(stage.mesh(merge([b(X0, 0, S.z - FACE, S.x0, H, S.zb + FACE), b(S.x0 - FACE, 0, S.z - FACE, S.x1 + FACE, H, S.screen + FACE), b(X0, 0, Z0, S.x0 + FACE, S.benchH, S.bench + FACE), b(S.x0 - FACE, 0, Z0, S.x1 + FACE, S.curb, S.z)]), sub))
     // Caulked inside corners and ceiling line
     const c = 0.017, run = (x0: number, z0: number, x1: number, z1: number, y = H - 0.004) => b(x0 - c / 2, y - c / 2, z0 - c / 2, x1 + c / 2, y + c / 2, z1 + c / 2), f = FACE + 0.001, up = (x: number, z: number) => b(x - c / 2, 0, z - c / 2, x + c / 2, H, z + c / 2)
@@ -559,11 +576,11 @@ function finish(env: Env) {
     put(stage.mesh(plane(NICHE[2] - NICHE[0], NICHE[3] - NICHE[1]), q, [(NICHE[0] + NICHE[2]) / 2, (NICHE[1] + NICHE[3]) / 2, -DEPTH + 0.002]), {}, W.w.g)
   }
   // The open east side is never seen directly, only in the mirror and in bounced light
-  stage.wipe(skin(stage, panel(W.e.w, H, [], 0.001), L.classic ? m.surface('drywall', { color: '#dfe3e2' }) : stone), { dir: [0, 1, 0], range: [0, H], in: [F(91), F(94)], rough: 0.02 }, W.e.g)
+  stage.wipe(skin(stage, panel(W.e.w, H, [], 0.001), subway ? m.surface('drywall', { color: '#dfe3e2' }) : stone), { dir: [0, 1, 0], range: [0, H], in: [F(91), F(94)], rough: 0.02 }, W.e.g)
   // The painted walls of the classic bath get a baseboard, tiled ones do not
   if (L.classic) put(stage.mesh(crownRun([[X1 - 0.001, Z0 + FACE], [X1 - 0.001, Z1 - FACE], [X0 + FACE, Z1 - FACE]], FACE, PROFILES.base.slice(1)), white), on(97))
   // Edge trims, niche returns and drain frame; metal edges are bedded with the tile they finish
-  const trim = new bath.Parts(stage), [nx0, ny0, nx1, ny1] = NICHE, nw = nx1 - nx0, nh = ny1 - ny0, D = DEPTH + FACE, ret = L.classic ? m.surface('quartzWhite') : stone
+  const trim = new bath.Parts(stage), [nx0, ny0, nx1, ny1] = NICHE, nw = nx1 - nx0, nh = ny1 - ny0, D = DEPTH + FACE, ret = subway ? m.surface('quartzWhite', wallSlot) : stone
   for (const y of [ny0, ny1]) trim.put(ret, box(nw, 0.006, D - 0.002, { bevel: 0 }), (nx0 + nx1) / 2, y, -DEPTH + D / 2 - 0.001)
   for (const x of [nx0, nx1]) trim.put(ret, box(0.006, nh, D - 0.002, { bevel: 0, grain: 'y' }), x, (ny0 + ny1) / 2, -DEPTH + D / 2 - 0.001)
   trim.put(brass, bath.frame(nw + 0.02, nh + 0.02, 0.011, 0.006), (nx0 + nx1) / 2, (ny0 + ny1) / 2, FACE + 0.0005)
@@ -576,8 +593,8 @@ function finish(env: Env) {
   const lined = new bath.Parts(stage); bath.linedNiche(lined, brass, GOLD, DEPTH); put(lined.group(), on(98), W.n.g)
   const shelf = new bath.Parts(stage); bath.linedNiche(shelf, brass, SHELF, DEPTH, [0.27, 0.535]); put(shelf.group(), on(98), W.s.g)
   // Slat screen: black felt first, battens one by one
-  if (!L.classic) {
-    const felt = m.plain({ color: '#0d0c0b', rough: 1 }), wood = m.surface(L.slat, { color: L.slatTint, turn: false }), w0 = S.z + 0.022, w1 = S.screen - 0.022, n = 16, pitch = (w1 - w0) / n, wall2 = 1.215
+  if (slats) {
+    const mine = P ? { slot: 'screen' } : {}, felt = m.plain({ color: '#0d0c0b', rough: 1, ...mine }), wood = m.surface(L.slat, { color: L.slatTint, turn: false, ...mine }), w0 = S.z + 0.022, w1 = S.screen - 0.022, n = 16, pitch = (w1 - w0) / n, wall2 = 1.215
     put(stage.mesh(box(0.009, H, w1 - w0, { bevel: 0 }), felt, [S.x1 + 0.0045, H / 2, (w0 + w1) / 2]), on(98))
     put(stage.mesh(box(0.009, H - wall2, Z1 - S.zb - 0.03, { bevel: 0 }), felt, [X0 + FACE + 0.0045, (H + wall2) / 2, (Z1 + S.zb) / 2]), on(98))
     const items: FieldItem[] = Array.from({ length: n }, (_, i) => ({ p: [S.x1 + 0.0195, H / 2, w0 + (i + 0.5) * pitch], s: [1, H - 0.002, 1], in: stagger(i, n, F(98.4), F(102.4), 0.05), uv: [i * 0.53, i * 0.171] }))
@@ -586,29 +603,52 @@ function finish(env: Env) {
     slatField(env, slat, wood, items)
   }
   // Vanity wall
-  const top2 = m.plain({ color: '#f6f5f2', rough: 0.16, clearcoat: 0.5 }), van = bath.vanity(stage, { wood: L.vanity, top: L.classic ? m.surface('quartzWhite') : top2, pull: L.pull, metal: gold, shaker: L.classic, topT: L.classic ? 0.032 : 0.085 }); van.position.set(0.19, FACE, FACE)
-  put(van, on(100), W.s.g)
-  const taps = new bath.Parts(stage); for (const k of [0.25, 0.75]) taps.put(gold, bath.faucet(), 0.19 + k * 1.83, 0.86 + FACE, FACE + 0.075); put(taps.group(), on(103), W.s.g)
+  if (P?.vanity !== 'none') {
+    const top2 = m.plain({ color: '#f6f5f2', rough: 0.16, clearcoat: 0.5 }), look: bath.VanityLook = { wood: L.vanity, top: L.classic ? m.surface('quartzWhite') : top2, pull: L.pull, metal: gold, shaker: L.classic, topT: L.classic ? 0.032 : 0.085 }, van = P?.vanity === 'floating' ? bath.floatingVanity(stage, look) : bath.vanity(stage, look); van.position.set(0.19, FACE, FACE)
+    put(van, on(100), W.s.g); if (P) mark(m, van, 'vanity')
+    const taps = new bath.Parts(stage); for (const k of [0.25, 0.75]) taps.put(gold, bath.faucet(), 0.19 + k * 1.83, 0.86 + FACE, FACE + 0.075); put(taps.group(), on(103), W.s.g)
+  }
   mirror(env)
   // Tub under the window: goes in before the vanity takes up the room, rim covered until the end
-  const tub = bath.slipperTub(stage, porcelain, gold); tub.position.set(TUB[0], FACE, TUB[1]); put(tub, on(98)); covered(env)
-  const fill = bath.tubFiller(stage, gold); fill.position.set(0.02, FACE, -0.745); fill.rotation.y = Math.PI; put(fill, on(105))
-  // Shower glass goes in last, on setting blocks in its channel
-  const glass = new THREE.Group(), gL = 1.285, gH = 2.02, gy = S.curb + FACE + 0.012, gz = Z0 + FACE + 0.006 + gL / 2, clear = m.glass({ opacity: 0.07, tint: '#e4efe9' }), edge = m.plain({ color: '#8fb8a8', rough: 0.1, opacity: 0.55 })
-  glass.add(stage.mesh(box(0.01, gH, gL, { bevel: 0.0005 }), clear, [0, gH / 2, 0]), stage.mesh(merge([at(box(0.0102, gH, 0.002, { bevel: 0 }), 0, gH / 2, gL / 2), at(box(0.0102, 0.002, gL, { bevel: 0 }), 0, gH, 0)]), edge)); 
-  // The path tracer takes the far side of a pane for the inside of solid glass and turns it black at a slant: there both faces look into the room
-  const pane = glass.children[0], faces = stage.mesh(merge([-0.005, 0.005].map((x) => plane(gL, gH).rotateY(P2).translate(x, gH / 2, 0))), clear); glass.add(faces); stage.tween(() => { pane.visible = !stage.exporting; faces.visible = stage.exporting })
-  glass.children.forEach((c) => (c.castShadow = false)); glass.position.set(-0.89, gy, gz)
-  put(glass, on(105))
-  const chan = new bath.Parts(stage).put(gold, merge([at(box(0.02, 0.014, gL), 0, 0, 0), at(box(0.02, gH, 0.014), 0, gH / 2, -gL / 2)]), -0.89, gy, gz).put(gold, box(-0.89 - X0 + 0.02, 0.018, 0.018, { bevel: 0.002 }), (X0 - 0.89 + 0.01) / 2, gy + gH + 0.004, gz + gL / 2 - 0.05).put(gold, box(0.03, 0.05, 0.04, { bevel: 0.002 }), -0.89, gy + gH - 0.01, gz + gL / 2 - 0.05).put(gold, box(0.006, 0.05, 0.05), X0 + FACE + 0.003, gy + gH + 0.004, gz + gL / 2 - 0.05)
-  put(chan.group(), on(103))
-  env.rest(stage.mesh(merge([-0.42, 0.42].map((d) => box(0.012, 0.007, 0.05).translate(-0.89, gy + 0.0095, gz + d))), m.plain({ color: '#1b1b1c', rough: 0.7 })), [0, 0, 0], 0, 103, 105)
+  if (P?.tub !== 'none') {
+    const kind = P?.tub ?? 'slipper', tub = { slipper: bath.slipperTub, oval: bath.ovalTub, clawfoot: bath.clawTub, builtin: bath.builtinTub }[kind](stage, porcelain, gold); if (kind === 'builtin') tub.position.set(TUB[0] - 0.89, FACE, Z0 + FACE); else tub.position.set(TUB[0], FACE, TUB[1]); put(tub, on(98)); if (P) mark(m, tub, 'tub'); else covered(env)
+    if (kind !== 'builtin') { const fill = bath.tubFiller(stage, gold); fill.position.set(0.02, FACE, -0.745); fill.rotation.y = Math.PI; put(fill, on(105)) }
+  }
+  if (P) booth(env, P.shower)
+  else {
+    // Shower glass goes in last, on setting blocks in its channel
+    const glass = new THREE.Group(), gL = 1.285, gH = 2.02, gy = S.curb + FACE + 0.012, gz = Z0 + FACE + 0.006 + gL / 2, clear = m.glass({ opacity: 0.07, tint: '#e4efe9' }), edge = m.plain({ color: '#8fb8a8', rough: 0.1, opacity: 0.55 })
+    glass.add(stage.mesh(box(0.01, gH, gL, { bevel: 0.0005 }), clear, [0, gH / 2, 0]), stage.mesh(merge([at(box(0.0102, gH, 0.002, { bevel: 0 }), 0, gH / 2, gL / 2), at(box(0.0102, 0.002, gL, { bevel: 0 }), 0, gH, 0)]), edge)); 
+    // The path tracer takes the far side of a pane for the inside of solid glass and turns it black at a slant: there both faces look into the room
+    const pane = glass.children[0], faces = stage.mesh(merge([-0.005, 0.005].map((x) => plane(gL, gH).rotateY(P2).translate(x, gH / 2, 0))), clear); glass.add(faces); stage.tween(() => { pane.visible = !stage.exporting; faces.visible = stage.exporting })
+    glass.children.forEach((c) => (c.castShadow = false)); glass.position.set(-0.89, gy, gz)
+    put(glass, on(105))
+    const chan = new bath.Parts(stage).put(gold, merge([at(box(0.02, 0.014, gL), 0, 0, 0), at(box(0.02, gH, 0.014), 0, gH / 2, -gL / 2)]), -0.89, gy, gz).put(gold, box(-0.89 - X0 + 0.02, 0.018, 0.018, { bevel: 0.002 }), (X0 - 0.89 + 0.01) / 2, gy + gH + 0.004, gz + gL / 2 - 0.05).put(gold, box(0.03, 0.05, 0.04, { bevel: 0.002 }), -0.89, gy + gH - 0.01, gz + gL / 2 - 0.05).put(gold, box(0.006, 0.05, 0.05), X0 + FACE + 0.003, gy + gH + 0.004, gz + gL / 2 - 0.05)
+    put(chan.group(), on(103))
+    env.rest(stage.mesh(merge([-0.42, 0.42].map((d) => box(0.012, 0.007, 0.05).translate(-0.89, gy + 0.0095, gz + d))), m.plain({ color: '#1b1b1c', rough: 0.7 })), [0, 0, 0], 0, 103, 105)
+  }
   // Shower fixtures, towel warmer, toilet
   const fx = new bath.Parts(stage), nozzle = m.plain({ color: '#2a2622', rough: 0.7 }); for (const u of [1.8, 2.62]) { bath.rainHead(fx, gold, nozzle, u + 0.16, 2.18, FACE); bath.valveTrim(fx, gold, u, 0.95, FACE); bath.handShower(fx, gold, u + 0.32, 0.98, FACE) } put(fx.group(), on(104), W.w.g)
   const warm = new THREE.Group(), tw = bath.towelWarmer(stage, brass); warm.add(tw); warm.position.set(1.7, 1.36, FACE); put(warm, on(104), W.n.g)
   const wc = bath.smartToilet(stage, porcelain, m.plain({ color: '#0b0b0c', rough: 0.3 }), gold); wc.position.set(Z1 - 1.17, FACE, FACE); put(wc, on(104), W.w.g)
   put(bath.shutters(stage, white, WIN), on(106), W.n.g)
   const plates = new bath.Parts(stage).put(white, plate('switch'), 2.30, 1.06, FACE).put(white, plate('switch'), 2.38, 1.06, FACE); put(plates.group(), on(105), W.s.g)
+}
+
+/** Shower glass to pick from: one fixed pane with a brace, or closed off by a door in a metal frame */
+function booth({ ctx: { mats: m, stage }, put, gold }: Env, kind: Picks['shower']) {
+  if (kind === 'open') return
+  const x = -0.89, y0 = S.curb + FACE + 0.012, h = 2.02, z0 = Z0 + FACE + 0.006, z1 = z0 + 1.285, z2 = S.z - FACE - 0.004, clear = m.glass({ opacity: 0.07, tint: '#e4efe9' }), edge = m.plain({ color: '#8fb8a8', rough: 0.1, opacity: 0.55 }), p = new bath.Parts(stage)
+  const glass = (a: number, b: number, y = y0) => { const w = b - a, k = y0 + h - y; put(stage.mesh(merge([-0.005, 0.005].map((d) => plane(w, k).rotateY(Math.PI / 2).translate(x + d, y + k / 2, (a + b) / 2))), clear)); put(stage.mesh(merge([at(box(0.0102, k, 0.002, { bevel: 0 }), x, y + k / 2, b), at(box(0.0102, 0.002, w, { bevel: 0 }), x, y0 + h, (a + b) / 2)]), edge)) }
+  const bar = (a: V3, b: V3, t = 0.02) => p.put(gold, box(Math.abs(b[0] - a[0]) + t, Math.abs(b[1] - a[1]) + t, Math.abs(b[2] - a[2]) + t, { bevel: 0.002 }), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+  glass(z0, z1); bar([x, y0, z0], [x, y0, z1], 0.014); bar([x, y0, z0], [x, y0 + h, z0], 0.014)
+  if (kind === 'panel') { bar([X0 + FACE, y0 + h + 0.004, z1 - 0.05], [x, y0 + h + 0.004, z1 - 0.05], 0.018); p.put(gold, box(0.03, 0.05, 0.04, { bevel: 0.002 }), x, y0 + h - 0.01, z1 - 0.05).put(gold, box(0.006, 0.05, 0.05), X0 + FACE + 0.003, y0 + h + 0.004, z1 - 0.05) }
+  else {
+    glass(z1 + 0.012, z2 - 0.022, y0 + 0.006); bar([x, y0 + h + 0.012, z0], [x, y0 + h + 0.012, z2], 0.026); bar([x, y0, z1 + 0.003], [x, y0 + h, z1 + 0.003], 0.016); bar([x, y0, z2 - 0.008], [x, y0 + h, z2 - 0.008], 0.02)
+    for (const y of [0.28, 1.72]) p.put(gold, box(0.034, 0.09, 0.055, { bevel: 0.002 }), x, y0 + y, z2 - 0.045)
+    for (const d of [-0.05, 0.05]) { p.put(gold, box(0.018, 0.42, 0.018, { bevel: 0.003 }), x + d, y0 + 0.98, z1 + 0.085); for (const k of [-0.16, 0.16]) p.put(gold, cyl(0.007, 0.007, 0.05, 12, 'x'), x + d / 2, y0 + 0.98 + k, z1 + 0.085) }
+  }
+  put(p.group())
 }
 
 function slatField({ ctx: { stage } }: Env, g: THREE.BufferGeometry, wood: LitMaterial, items: FieldItem[]) {
@@ -629,7 +669,7 @@ function covered({ ctx: { mats: m, stage }, rest }: Env) {
 
 /** Backlit mirror with a frosted light band; a true planar reflection on capable devices. */
 function mirror({ ctx: { mats: m, stage, density }, W, put }: Env) {
-  const w = 1.65, h = 0.88, g = new THREE.Group(), glow = m.copy(m.plain({ color: '#fdf6ea', rough: 0.4, emissive: '#ffe2bd', emissiveIntensity: 5 }))
+  const w = 1.65, h = 0.88, g = new THREE.Group(), glow = m.copy(m.plain({ color: '#fdf6ea', rough: 0.4, emissive: '#ffe2bd', emissiveIntensity: 5, slot: 'leds' }))
   stage.tween((p) => { glow.emissiveIntensity = 5.5 * seg(p, ...T.lights) })
   g.add(stage.mesh(box(w, h, 0.026, { bevel: 0.002 }), m.plain({ color: '#e9eceb', rough: 0.03, metal: 1 }), [0, 0, 0.016]))
   const band = stage.mesh(bath.frame(w - 0.07, h - 0.07, 0.034, 0.0012, 0), glow, [0, 0, 0.0305]); band.castShadow = false; g.add(band)
@@ -639,7 +679,7 @@ function mirror({ ctx: { mats: m, stage, density }, W, put }: Env) {
 
 /** Can lights, exhaust grille and the visible LED tape, plus the line lights that go with them. */
 function ledPlan({ ctx: { mats: m, stage }, put, L }: Env): bath.Strip[] {
-  const warm = '#ffdab0', lit = (p: number) => smooth(seg(p, ...T.lights)), tape = m.copy(m.plain({ color: '#fff4e2', emissive: warm, emissiveIntensity: 1 })), lens = m.copy(m.plain({ color: '#ffffff', emissive: '#ffdfb8', emissiveIntensity: 1 }))
+  const warm = '#ffdab0', lit = (p: number) => smooth(seg(p, ...T.lights)), tape = m.copy(m.plain({ color: '#fff4e2', emissive: warm, emissiveIntensity: 1, slot: 'leds' })), lens = m.copy(m.plain({ color: '#ffffff', emissive: '#ffdfb8', emissiveIntensity: 1 }))
   stage.tween((p) => { tape.emissiveIntensity = 11 * lit(p); lens.emissiveIntensity = 0.05 + 13 * lit(p) })
   const t = new bath.Parts(stage), out: bath.Strip[] = [], line = (a: V3, b: V3, power: number, face?: V3, r = 0.006, show = true) => {
     const s: V3 = [Math.abs(b[0] - a[0]) + r, Math.abs(b[1] - a[1]) + r, Math.abs(b[2] - a[2]) + r]; if (show) t.put(tape, box(...s, { bevel: 0 }), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
@@ -648,10 +688,10 @@ function ledPlan({ ctx: { mats: m, stage }, put, L }: Env): bath.Strip[] {
   const nz0 = Z1 - NICHE[2] + 0.01, nz1 = Z1 - NICHE[0] - 0.01, nx = X0 - DEPTH + 0.028
   line([nx, NICHE[3] - 0.008, nz0], [nx, NICHE[3] - 0.008, nz1], 0.6, [0.1, -1, 0])
   line([X0 + GOLD[0] + 0.01, GOLD[3] - 0.008, Z0 - DEPTH + 0.02], [X0 + GOLD[2] - 0.01, GOLD[3] - 0.008, Z0 - DEPTH + 0.02], 0.5, [0, -1, 0.1])
-  if (!L.classic) { line([S.x1 + 0.012, 0.02, S.z + 0.012], [S.x1 + 0.012, H - 0.02, S.z + 0.012], 0.13, undefined, 0.007); line([S.x1 + 0.012, 0.02, S.screen - 0.012], [S.x1 + 0.012, H - 0.02, S.screen - 0.012], 0.11, undefined, 0.007); line([X0 + 0.05, H - 0.02, S.zb + 0.05], [X0 + 0.05, H - 0.02, Z1 - 0.05], 0.35, [0, -1, 0]) }
+  if (L.picks ? L.picks.screen === 'slats' : !L.classic) { line([S.x1 + 0.012, 0.02, S.z + 0.012], [S.x1 + 0.012, H - 0.02, S.z + 0.012], 0.13, undefined, 0.007); line([S.x1 + 0.012, 0.02, S.screen - 0.012], [S.x1 + 0.012, H - 0.02, S.screen - 0.012], 0.11, undefined, 0.007); line([X0 + 0.05, H - 0.02, S.zb + 0.05], [X0 + 0.05, H - 0.02, Z1 - 0.05], 0.35, [0, -1, 0]) }
   const sx0 = X1 - SHELF[2] + 0.01, sx1 = X1 - SHELF[0] - 0.01, sz = Z1 + DEPTH - 0.02; line([sx0, SHELF[3] - 0.008, sz], [sx1, SHELF[3] - 0.008, sz], 0.42, [0, -1, -0.1]); line([sx0, SHELF[1] + 0.52, sz], [sx1, SHELF[1] + 0.52, sz], 0.3, [0, -1, -0.1])
   // Toe-kick glow and the mirror's halo
-  line([X1 - 0.24, 0.1, Z1 - 0.44], [X1 - 1.97, 0.1, Z1 - 0.44], 0.34, [0, -1, -0.3], 0.006)
+  const toe: V3 = L.picks?.vanity === 'floating' ? [0, 0.362, 0.2] : [0, 0.1, 0.44]; if (L.picks?.vanity !== 'none') line([X1 - 0.24, toe[1], Z1 - toe[2]], [X1 - 1.97, toe[1], Z1 - toe[2]], 0.34, [0, -1, -0.3], 0.006)
   const my = 1.58, mu0 = X1 - 0.3, mu1 = X1 - 1.91; line([mu0, my + 0.4, Z1 - 0.06], [mu1, my + 0.4, Z1 - 0.06], 0.34, undefined, 0.006, false); line([mu0, my - 0.4, Z1 - 0.06], [mu1, my - 0.4, Z1 - 0.06], 0.34, undefined, 0.006, false)
   const g = t.group(); put(g, on(99));
   for (const [i, [x, z]] of CANS.entries()) { const c = canLight(stage, 0.06); (c.userData.lens as THREE.Mesh).material = lens; c.position.set(x, H - 0.0015, z); put(c, on(100 + (i % 3) * 0.7)) }
@@ -667,7 +707,7 @@ function styling({ ctx: { mats: m, stage }, W, L, put, gold, brass }: Env) {
   const st = new bath.Parts(stage).put(oak, bath.stool(0.43, 0.16)); bath.foldedTowels(st, [terry, sand, terry], 0.25, 0.19, 0, 0.43, 0, 0.3); put(st.group([-0.42, FACE, -0.64]), at0(0))
   const tray = new bath.Parts(stage).put(oak, softBox(0.17, 0.016, 0.86, 0.006, 2, 'z'), 0, 0, 0)
   tray.put(ceramic, lathe([[0, 0], [0.036, 0], [0.04, 0.004], [0.04, 0.075], [0.036, 0.075], [0.035, 0.05], [0, 0.05]], 32), 0.01, 0.009, 0.14).put(wax, cyl(0.034, 0.034, 0.012, 24), 0.01, 0.062, 0.14).put(black, softBox(0.12, 0.018, 0.17, 0.003, 2), 0, 0.018, -0.08, 0, 0.12).put(ceramic, box(0.114, 0.013, 0.164), 0.003, 0.018, -0.08, 0, 0.12)
-  put(tray.group([0.86, FACE + 0.596, -1.25]), at0(1))
+  if (!L.picks) put(tray.group([0.86, FACE + 0.596, -1.25]), at0(1))
   // Towels on the warmer
   const tw = new bath.Parts(stage).put(terry, bath.drapedTowel(0.36, 0.44, 0.40, 0.014, 0.012, 2), 1.7, 1.36 + 0.668 + 0.004, FACE + 0.085); put(tw.group(), at0(2), W.n.g)
   // Niche bottles, bench towel
@@ -682,8 +722,8 @@ function styling({ ctx: { mats: m, stage }, W, L, put, gold, brass }: Env) {
   ;[[0.96, 0.15, 0.03, 0], [1.04, 0.15, 0.03, 0]].forEach(([x, h, r]) => { const [b, c] = bath.pumpBottle(h, r); vt.put(amber, b, x, vy + 0.012, 1.68).put(gold, c, x, vy + 0.012, 1.68, 0, Math.PI) })
   vt.put(ceramic, lathe([[0, 0], [0.042, 0], [0.056, 0.012], [0.068, 0.035], [0.074, 0.065], [0.072, 0.1], [0.06, 0.135], [0.044, 0.162], [0.034, 0.182], [0.03, 0.205], [0.035, 0.22], [0.026, 0.22], [0.024, 0.2], [0, 0.19]], 44), 0.2, vy, 1.62)
   bath.foldedTowels(vt, [sand, terry], 0.2, 0.15, 1.72, vy, 1.45, 0.2, 9)
-  put(vt.group(), at0(4))
-  const sp = bath.sprigs(7, 0.44), leaf = m.plain({ color: '#c3cfba', rough: 0.6, side: THREE.DoubleSide }), sg = new THREE.Group(); sg.add(stage.mesh(sp.stem, m.plain({ color: '#6f6b4d', rough: 0.7 }))); stage.field(bath.coinLeaf(), leaf, sp.leaves, {}, sg); sg.position.set(0.2, vy + 0.2, 1.62); put(sg, at0(5))
+  const deco = L.picks?.vanity !== 'none', vg = vt.group(); if (deco) put(vg, at0(4)); if (L.picks) mark(m, vg, 'vanity')
+  const sp = bath.sprigs(7, 0.44), leaf = m.plain({ color: '#c3cfba', rough: 0.6, side: THREE.DoubleSide }), sg = new THREE.Group(); sg.add(stage.mesh(sp.stem, m.plain({ color: '#6f6b4d', rough: 0.7 }))); stage.field(bath.coinLeaf(), leaf, sp.leaves, {}, sg); sg.position.set(0.2, vy + 0.2, 1.62); if (L.picks) mark(m, sg, 'vanity'); if (deco) put(sg, at0(5))
   // Shelf contents
   const sh = new bath.Parts(stage), shx = 2.36, sy = SHELF[1]; bath.foldedTowels(sh, [terry, terry], 0.2, 0.07, shx, sy + 0.006, -0.03, 0, 3)
   ;[[shx - 0.06, 0.13, 0.024], [shx + 0.01, 0.1, 0.028], [shx + 0.075, 0.14, 0.022]].forEach(([u, h, r], i) => sh.put(i === 1 ? ceramic : amber, lathe([[0, 0], [r, 0], [r, h * 0.7], [r * 0.5, h * 0.82], [r * 0.5, h], [0, h]], 28), u, sy + 0.275, -0.03)); sh.put(ceramic, lathe([[0, 0], [0.03, 0], [0.045, 0.05], [0.04, 0.05], [0.028, 0.006], [0, 0.006]], 32), shx, sy + 0.54, -0.03)
@@ -745,6 +785,8 @@ function story(ex: number): SceneInstance {
       { p: [0.965, 1], at: [X0, NICHE[3], Z1 - 2.5], text: 'Lit niche' }, { p: [0.985, 1], at: [-0.2, 0.85, -1.1], text: 'Soaking tub' },
     ],
     stills: {
+      /** "Try your finishes": walls, floor, tub, vanity, shower and lights all in one picture */
+      finishes: { p: 1, pos: [3.7, 1.62, -0.2], look: [-1.2, 0.93, 0.1], fov: 54, exposure: ex },
       card: { p: 1, pos: [3.0, 1.46, 0.74], look: [-1.0, 1.04, -0.5], fov: 50, exposure: ex },
       before: { p: 0, pos: [3.0, 1.45, 0.78], look: [-0.95, 1.06, -0.42], fov: 45, exposure: 1.85 },
       hero: { p: 1, pos: [3.0, 1.45, 0.78], look: [-0.95, 1.06, -0.42], fov: 45, exposure: ex, blur: 0.08 },

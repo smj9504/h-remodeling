@@ -2,10 +2,14 @@
  * "Try your finishes": every part of a room and every material a visitor can pick for it. This list is behind the swatches,
  * the shared link, the quote form and the pictures. The first material of a part is what the room opens with.
  *
- * To add a material: add it here, say what it looks like in 3D (PICKS in src/three/scenes/<room>.ts),
+ * To add a material: add it here, say what it looks like in 3D (PICKS in src/three/scenes/kitchen.ts, `picked` in src/three/scenes/bathroom.ts),
  * then run `node tools/stills.mjs finishes <room>` and `npm run manifest`. No prices here: those are in src/lib/pricing.ts.
  */
-export interface Material { id: string; name: string }
+export interface Material {
+  id: string; name: string
+  /** What the bare room shows by itself, so it has no layer (see STACKS) */
+  bare?: true
+}
 export interface Part {
   id: string; name: string
   /** Where in the picture the round sample is cut out: centre from the left and from the top, and width, as shares of the picture's width and height */
@@ -15,17 +19,44 @@ export interface Part {
   options: readonly [Material, ...Material[]]
 }
 
-/** Parts higher in the list lie over the ones below where they meet in the picture. */
+/** Parts higher in the list lie over the ones below where they meet in the picture (rooms without a stack of their own). */
 export const FINISHES = {
   kitchen: [
     { id: 'cabinets', name: 'Cabinets', sample: [0.186, 0.317, 0.045], light: [1.19, 1.19, 1.18], options: [{ id: 'white', name: 'White' }, { id: 'navy', name: 'Navy' }, { id: 'green', name: 'Deep green' }, { id: 'oak', name: 'Natural oak' }, { id: 'paleoak', name: 'Light oak' }] },
     { id: 'countertop', name: 'Countertop', sample: [0.76, 0.8, 0.07], light: [1.18, 1.15, 1.11], options: [{ id: 'veined', name: 'Veined quartz' }, { id: 'plain', name: 'White quartz' }, { id: 'dark', name: 'Dark stone look' }] },
-    { id: 'backsplash', name: 'Backsplash', sample: [0.955, 0.46, 0.07], light: [1.25, 1.27, 1.28], options: [{ id: 'zellige', name: 'Zellige' }, { id: 'subway', name: 'Subway' }, { id: 'stacked', name: 'Stacked' }] },
+    { id: 'backsplash', name: 'Backsplash', sample: [0.955, 0.46, 0.07], light: [1.25, 1.27, 1.28], options: [{ id: 'zellige', name: 'Zellige' }, { id: 'subway', name: 'Subway' }, { id: 'stacked', name: 'Stacked' }, { id: 'large', name: 'Large format' }] },
     { id: 'floor', name: 'Floor', sample: [0.08, 0.85, 0.09], light: [1.15, 1.15, 1.15], options: [{ id: 'oak', name: 'Light oak' }, { id: 'walnut', name: 'Walnut' }, { id: 'stone', name: 'Stone-look tile' }] },
   ],
+  bathroom: [
+    { id: 'walls', name: 'Wall tile', sample: [0.7, 0.29, 0.09], light: [1.1, 1.1, 1.1], options: [{ id: 'warm', name: 'Warm stone', bare: true }, { id: 'charcoal', name: 'Charcoal stone' }, { id: 'subway', name: 'White subway' }] },
+    { id: 'floor', name: 'Floor', sample: [0.45, 0.78, 0.1], light: [1, 1, 1], options: [{ id: 'warm', name: 'Warm stone', bare: true }, { id: 'charcoal', name: 'Charcoal stone' }, { id: 'hex', name: 'Marble hex' }] },
+    { id: 'tub', name: 'Bathtub', sample: [0.83, 0.79, 0.3], light: [1, 1, 1], options: [{ id: 'slipper', name: 'Slipper' }, { id: 'oval', name: 'Modern oval' }, { id: 'clawfoot', name: 'Clawfoot' }, { id: 'builtin', name: 'Built-in' }] },
+    { id: 'vanity', name: 'Vanity', sample: [0.13, 0.76, 0.26], light: [1, 1, 1], options: [{ id: 'standing', name: 'Standing' }, { id: 'floating', name: 'Floating' }] },
+    { id: 'wood', name: 'Vanity finish', sample: [0.16, 0.77, 0.07], light: [1.1, 1.1, 1.1], options: [{ id: 'oak', name: 'Oak' }, { id: 'white', name: 'White' }, { id: 'walnut', name: 'Walnut' }] },
+    { id: 'shower', name: 'Shower', sample: [0.62, 0.42, 0.32], light: [1, 1, 1], options: [{ id: 'panel', name: 'Walk-in glass' }, { id: 'booth', name: 'Glass booth' }, { id: 'open', name: 'No glass', bare: true }] },
+    { id: 'screen', name: 'Partition', sample: [0.37, 0.4, 0.16], light: [1, 1, 1], options: [{ id: 'slats', name: 'Wood slats' }, { id: 'tile', name: 'Tile', bare: true }] },
+    { id: 'trim', name: 'Trim', sample: [0.105, 0.56, 0.06], light: [1, 1, 1], options: [{ id: 'gold', name: 'Gold' }, { id: 'chrome', name: 'Chrome', bare: true }, { id: 'black', name: 'Black' }] },
+    { id: 'light', name: 'Lighting', sample: [0.08, 0.36, 0.2], light: [1, 1, 1], options: [{ id: 'led', name: 'LED accent' }, { id: 'ceiling', name: 'Ceiling only' }] },
+  ],
 } as const satisfies Record<string, readonly Part[]>
+
+export interface Stack {
+  /** From the bottom up. The picture of a layer depends on the materials of these parts; it is left out when the first of them is `bare`. */
+  layers: readonly { id: string; by: readonly string[] }[]
+  /** Every picture exists twice, for the two choices of this part: the second one ends in "-dim" */
+  dim: string
+}
+/**
+ * In the bathroom things change their shape, not only their color. So its pictures start from a bare room (`room`): no tub, vanity,
+ * glass or slats. Each of those is a layer of its own, with the shadow it casts. Without an entry here, every part of a room is one layer.
+ */
+export const STACKS: Partial<Record<RoomId, Stack>> = {
+  bathroom: { dim: 'light', layers: [{ id: 'floor', by: ['floor'] }, { id: 'walls', by: ['walls'] }, { id: 'trim', by: ['trim'] }, { id: 'screen', by: ['screen'] }, { id: 'shower', by: ['shower', 'trim'] }, { id: 'vanity', by: ['vanity', 'wood', 'trim'] }, { id: 'tub', by: ['tub', 'trim'] }] },
+}
 
 export type RoomId = keyof typeof FINISHES
 type PartOf<R extends RoomId> = (typeof FINISHES)[R][number]
 /** For the 3D scenes: one entry for every material of every part, so that none can be forgotten */
 export type PickTable<R extends RoomId, Look> = { [P in PartOf<R> as P['id']]: Record<P['options'][number]['id'], Partial<Look>> }
+/** The materials of one part of a room */
+export type PickOf<R extends RoomId, P extends PartOf<R>['id']> = Extract<PartOf<R>, { id: P }>['options'][number]['id']

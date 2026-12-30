@@ -48,12 +48,59 @@
       "backsplash": {
         "zellige": "Off-white hand-glazed square tile with slightly uneven surface and pale grout.",
         "subway": "Glossy white subway tile in a running bond with pale grey grout.",
-        "stacked": "Glossy white narrow tile, upright and stacked in straight columns, with pale grout."
+        "stacked": "Glossy white narrow tile, upright and stacked in straight columns, with pale grout.",
+        "large": "Wall covered in very large matte porcelain tiles, 48 inches wide and 24 inches high, soft warm off-white stone look with quiet veining, only a few very thin joints."
       },
       "floor": {
         "oak": "Matte light natural oak plank floor in a neutral beige tone, fine grain, small differences between planks.",
         "walnut": "Matte dark walnut plank floor, fine grain, small differences between planks.",
         "stone": "Large matte stone-look porcelain floor tiles in light warm grey with thin joints."
+      }
+    },
+    "bathroom": {
+      "room": "Primary bathroom with a walk-in shower, a vanity on the left and a bathtub under a window with white shutters on the right. Brushed metal faucets and shower heads. A lit niche in the shower wall, a mirror with a frosted light band, white ceiling with small round recessed lights and a skylight. Daylight from the window falls in soft patches on the floor.",
+      "walls": {
+        "warm": "Walls of large matte warm greige stone-look porcelain tile with soft clouds and very thin joints.",
+        "charcoal": "Walls of large matte charcoal stone-look porcelain tile with faint pale veins and very thin dark joints.",
+        "subway": "Walls of glossy white subway tile in a running bond with pale grout."
+      },
+      "floor": {
+        "warm": "Floor of large warm greige stone-look porcelain tile with a satin sheen.",
+        "charcoal": "Floor of large charcoal stone-look porcelain tile with a satin sheen.",
+        "hex": "Floor of small white marble hexagon mosaic with soft grey veins and pale grout."
+      },
+      "tub": {
+        "slipper": "Freestanding white slipper bathtub, higher at both ends.",
+        "oval": "Freestanding modern oval white bathtub with a thin straight rim.",
+        "clawfoot": "White roll-top bathtub on four metal claw feet.",
+        "builtin": "Rectangular white built-in bathtub with a flat deck and a plain panelled front, faucet on the deck."
+      },
+      "vanity": {
+        "standing": "Vanity standing on the floor, with drawers and doors with bar pulls and a thick white top.",
+        "floating": "Wall-hung vanity with flat drawers without pulls, open floor below it, and a thick white top."
+      },
+      "wood": {
+        "oak": "The vanity is light natural oak with fine grain.",
+        "white": "The vanity is painted satin white.",
+        "walnut": "The vanity is dark walnut with fine straight grain."
+      },
+      "shower": {
+        "panel": "One fixed pane of clear frameless glass at the shower.",
+        "booth": "The shower is closed off by clear glass with a glass door in a slim metal frame.",
+        "open": "The shower is open, without any glass."
+      },
+      "screen": {
+        "slats": "The partition is covered in upright oak slats on black felt.",
+        "tile": "The partition is covered in the same tile as the walls."
+      },
+      "trim": {
+        "gold": "All metal is brushed gold.",
+        "chrome": "All metal is polished chrome.",
+        "black": "All metal is matte black."
+      },
+      "light": {
+        "led": "Warm LED strips glow in the niches, along the partition, under the vanity and around the mirror.",
+        "ceiling": "Only the recessed ceiling lights are on, the LED strips are off."
       }
     }
   }

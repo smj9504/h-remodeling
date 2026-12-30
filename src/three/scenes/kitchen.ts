@@ -39,7 +39,7 @@ const JOISTS = Array.from({ length: 16 }, (_, i) => R[0] + 0.05 + i * 0.4064), C
 const UNDER = { open: F(56), sheet: [F(62), F(63)], scraped: F(78), felt: [F(79), F(80)], boards: [0.623, 0.662] } as const
 
 type Win = [number, number]
-interface Look { paint: string; /** base cabinets, wall cabinets (as `paint` when left out) and island: a paint colour, or oak */ low: 'oak' | string; high?: 'oak' | string; island: 'oak' | string; /** tint of oak cabinets, when it is not that of the other oak */ front?: string; metal: { color: string; rough: number }; tile: 'zellige' | 'subway' | 'stack'; tileColor: string; grout: string; vein: string; gold: string; vein2: number; /** body colour of the stone, and how much of the veins shows */ stone?: string; veins?: number; hood: 'plaster' | 'paint'; seat: 'leather' | string; wood: string; wall: string; floor?: 'oak' | 'walnut' | 'stone' }
+interface Look { paint: string; /** base cabinets, wall cabinets (as `paint` when left out) and island: a paint colour, or oak */ low: 'oak' | string; high?: 'oak' | string; island: 'oak' | string; /** tint of oak cabinets, when it is not that of the other oak */ front?: string; metal: { color: string; rough: number }; tile: 'zellige' | 'subway' | 'stack' | 'large'; tileColor: string; grout: string; vein: string; gold: string; vein2: number; /** body colour of the stone, and how much of the veins shows */ stone?: string; veins?: number; hood: 'plaster' | 'paint'; seat: 'leather' | string; wood: string; wall: string; floor?: 'oak' | 'walnut' | 'stone' }
 const BRASS = { color: '#d3a45c', rough: 0.95 }
 const LOOKS: Record<string, Look> = {
   warm: { paint: '#f2efe8', low: '#f2efe8', island: 'oak', metal: BRASS, tile: 'zellige', tileColor: '#ffffff', grout: '#c4b9a5', vein: '#857c71', gold: '#b48a55', vein2: 1, hood: 'plaster', seat: 'leather', wood: '#e9d3b6', wall: '#efece4' },
@@ -51,7 +51,7 @@ const all = (c: 'oak' | string): Partial<Look> => ({ low: c, high: c, island: c 
 const PICKS: PickTable<'kitchen', Look> = {
   cabinets: { white: all(LOOKS.warm.paint), navy: all(LOOKS.navy.low), green: all('#2f4438'), oak: { ...all('oak'), front: '#dcb98c' }, paleoak: { ...all('oak'), front: LOOKS.navy.wood } },
   countertop: { veined: {}, plain: { veins: 0 }, dark: { stone: '#2d2e2f', vein: '#8d8983', gold: '#8d8983', veins: 0.55, vein2: 0 } },
-  backsplash: { zellige: tiles(LOOKS.warm), subway: tiles(LOOKS.classic), stacked: tiles(LOOKS.navy) },
+  backsplash: { zellige: tiles(LOOKS.warm), subway: tiles(LOOKS.classic), stacked: tiles(LOOKS.navy), large: { tile: 'large', tileColor: '#ffffff', grout: '#8f8578' } },
   floor: { oak: { floor: 'oak' }, walnut: { floor: 'walnut' }, stone: { floor: 'stone' } },
 }
 const picked = (f: Record<string, string>): Look => Object.assign({}, LOOKS.warm, ...Object.entries(f).map(([part, id]) => (PICKS as Record<string, Record<string, Partial<Look>>>)[part][id]))
@@ -621,10 +621,16 @@ function stoneAndTile(k: Kit) {
 
   // backsplash, row by row from the counter up
   const gloss = { rough: look.tile === 'zellige' ? 1 : 0.8, clearcoat: 0.6, clearcoatRoughness: 0.05 }, mat = m.surface('zellige', { ...gloss, ...(look.tile === 'zellige' ? {} : { cA: '#f5f4f0', cB: '#efeeea', cC: '#e5e3dd', normal: 0.35 }), slot: 'backsplash' })
-  const [tw, th] = { zellige: [0.1, 0.1], subway: [0.152, 0.076], stack: [0.064, 0.2] }[look.tile], bond = look.tile === 'subway', r = rng(21)
+  const [tw, th] = { zellige: [0.1, 0.1], subway: [0.152, 0.076], stack: [0.064, 0.2], large: [1.2, 0.6] }[look.tile], bond = look.tile === 'subway', r = rng(21)
   const lay = (f: typeof n, x0: number, x1: number, top: number, skip: Opening[], win: Win) => {
     const items: FieldItem[] = [], cross: V2[] = [], rows = Math.ceil((top - TOP) / th), when = (x: number, y: number) => win[0] + (win[1] - win[0]) * Math.min(0.97, ((y - TOP) / th + (x - x0) / (x1 - x0)) / (rows + 1))
-    for (let j = 0; j < rows; j++) for (let x = x0 - (bond && j % 2 ? tw / 2 : 0); x < x1 - 0.004; x += tw) {
+    // Large tiles are cut around windows and cabinets in one piece, and one is centred on the range
+    if (look.tile === 'large') for (let j = 0; j < rows; j++) for (let x = f === w ? RANGE - tw / 2 - Math.ceil((RANGE - tw / 2 - x0) / tw) * tw : x0; x < x1 - 0.01; x += tw) {
+      const a = Math.max(x, x0) + 0.002, b = Math.min(x + tw, x1) - 0.002, y = TOP + j * th + 0.002, d = Math.min(y + th - 0.004, top), cuts = skip.map((q) => [Math.max(0, q[0] - a), Math.max(0, q[1] - y), Math.min(b - a, q[2] - a), Math.min(d - y, q[3] - y)] as Opening).filter((q) => q[2] - q[0] > 0.004 && q[3] - q[1] > 0.004)
+      if (b - a < 0.01 || cuts.some((q) => (q[2] - q[0]) * (q[3] - q[1]) > (b - a) * (d - y) - 1e-4)) continue
+      const tile = k.mesh(metricUV(panel(b - a, d - y, cuts, 0.013), 'x', [r() * 2.4, r() * 2.4]), m.surface('porcelain', { cA: '#e3dccf', cB: '#cbc1b1', cC: '#f8f4ec', k: [0.3, 1, 0, 0], slot: 'backsplash' }), [a, y, 0]); f.g.add(tile); stage.show(tile, when(Math.max(x, x0), y))
+    }
+    else for (let j = 0; j < rows; j++) for (let x = x0 - (bond && j % 2 ? tw / 2 : 0); x < x1 - 0.004; x += tw) {
       let a = Math.max(x, x0), b = Math.min(x + tw, x1), c = TOP + j * th, d = Math.min(c + th, top)
       for (const q of skip) if (b > q[0] && a < q[2] && d > q[1] && c < q[3]) { const cut = [q[0] - a, b - q[2], q[1] - c, d - q[3]], i = cut.indexOf(Math.max(...cut)); if (i === 0) b = q[0]; else if (i === 1) a = q[2]; else if (i === 2) d = q[1]; else c = q[3] }
       if (b - a < 0.008 || d - c < 0.008) continue
@@ -632,7 +638,7 @@ function stoneAndTile(k: Kit) {
       if (a === x && c > TOP + 0.01) cross.push([a, c])
       items.push({ p: [(a + b) / 2, (c + d) / 2, 0.0085], s: [(b - a - 0.003) / tw, (d - c - 0.003) / th, 1], r: [(r() - 0.5) * e, (r() - 0.5) * e, (r() - 0.5) * e * 0.6], in: stagger(Math.round((j + (x - x0) / (x1 - x0)) * 20), rows * 20 + 21, win[0], win[1], 0.12), color: new THREE.Color(look.tileColor).multiplyScalar(v), uv: [r(), r()] })
     }
-    stage.field(box(tw, th, 0.009, { bevel: 0.0016 }), mat, items, { from: [0, 0, 0.18], castShadow: false }, f.g)
+    if (items.length) stage.field(box(tw, th, 0.009, { bevel: 0.0016 }), mat, items, { from: [0, 0, 0.18], castShadow: false }, f.g)
     // mortar combed on a few rows at a time, crosses in the joints, grout when it has set
     const holes = (y0: number, y1: number) => skip.map((q) => [Math.max(0, q[0] - x0), Math.max(0, q[1] - y0), Math.min(x1 - x0, q[2] - x0), Math.min(y1 - y0, q[3] - y0)] as Opening).filter((q) => q[2] - q[0] > 0.01 && q[3] - q[1] > 0.01), step = Math.max(3, Math.round(0.4 / th)) * th, set = win[1] + 0.003
     for (let y = TOP; y < top - 0.01; y += step) { const y1 = Math.min(top, y + step), q = k.mesh(panel(x1 - x0, y1 - y, holes(y, y1), 0.003), m.surface('mortarComb'), [x0, y, 0]); q.castShadow = false; f.g.add(q); stage.show(q, when(x0, y) - 0.0025, set) }

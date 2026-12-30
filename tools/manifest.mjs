@@ -20,16 +20,16 @@ for (const f of (await ls('public/renders')).filter((q) => q.endsWith('.webp')))
   const p = `public/renders/${f}`, m = await sharp(p).metadata(), blur = await sharp(p).resize(16, 16, { fit: 'inside' }).webp({ quality: 40 }).toBuffer()
   images[f.slice(0, -5)] = { w: m.width, h: m.height, blur: `data:image/webp;base64,${blur.toString('base64')}` }; hash.update(await readFile(p))
 }
-// "Try your finishes" (tools/stills.mjs finishes): sizes of the base picture, and a small sample of every material cut out of its own layer. A version of its own, so new layers do not make visitors fetch the film again.
-const rooms = {}, { FINISHES } = await load('src/content/finishes.ts')
+// "Try your finishes" (tools/stills.mjs finishes): sizes of the base picture, and a small sample of every material cut out of the room with it. A version of its own, so new layers do not make visitors fetch the film again.
+const rooms = {}, { FINISHES } = await load('src/content/finishes.ts'), { picturesOf, stackOf, starting } = await load('src/lib/finishes.ts')
 for (const [room, parts] of Object.entries(FINISHES)) {
   const dir = `public/renders/finishes/${room}`, files = await ls(dir), widths = files.map((f) => +/^base-(\d+)\.webp$/.exec(f)?.[1]).filter(Boolean).sort((a, b) => a - b); if (!widths.length) continue
-  const lost = parts.flatMap((p) => p.options.flatMap((o) => widths.map((w) => `${p.id}-${o.id}-${w}.webp`))).filter((f) => !files.includes(f)); if (lost.length) { console.log(`skipped the finishes of the ${room}: no ${lost.join(', ')}`); continue }
+  const lost = picturesOf(room).flatMap((n) => widths.map((w) => `${n}-${w}.webp`)).filter((f) => !files.includes(f)); if (lost.length) { console.log(`skipped the finishes of the ${room}: no ${lost.join(', ')}`); continue }
   const big = `${dir}/base-${widths.at(-1)}.webp`, { width: w, height: h } = await sharp(big).metadata(), samples = {}, mark = createHash('sha1')
   for (const p of parts) for (const o of p.options) {
-    const [x, y, s] = p.sample, d = Math.round(s * w), spot = { left: Math.round(x * w - d / 2), top: Math.round(y * h - d / 2), width: d, height: d }, own = await sharp(`${dir}/${p.id}-${o.id}-${w}.webp`).extract(spot).png().toBuffer()
-    if ((await sharp(own).ensureAlpha().stats()).channels[3].mean < 250) console.log(`the sample of ${room} ${p.id} ${o.id} is not all ${p.id}: move "sample" in src/content/finishes.ts`)
-    const cut = await sharp(await sharp(big).extract(spot).composite([{ input: own }]).png().toBuffer()).removeAlpha().resize(96, 96).linear([...p.light], [0, 0, 0]).webp({ quality: 62, effort: 6 }).toBuffer()
+    const [x, y, s] = p.sample, d = Math.round(s * w), spot = { left: Math.round(x * w - d / 2), top: Math.round(y * h - d / 2), width: d, height: d }, [under, ...over] = stackOf(room, { ...starting(room), [p.id]: o.id }), part = (n) => sharp(`${dir}/${n}-${w}.webp`).extract(spot).png().toBuffer()
+    if (over.includes(`${p.id}-${o.id}`) && (await sharp(await part(`${p.id}-${o.id}`)).ensureAlpha().stats()).channels[3].mean < 250 && !['screen', 'trim'].includes(p.id)) console.log(`the sample of ${room} ${p.id} ${o.id} is not all ${p.id}: move "sample" in src/content/finishes.ts`)
+    const cut = await sharp(await sharp(await part(under)).composite(await Promise.all(over.map(async (n) => ({ input: await part(n) })))).png().toBuffer()).removeAlpha().resize(p.sample[2] > 0.12 ? 160 : 96).linear([...p.light], [0, 0, 0]).webp({ quality: 62, effort: 6 }).toBuffer()
     samples[`${p.id}-${o.id}`] = `data:image/webp;base64,${cut.toString('base64')}`
   }
   for (const f of files.sort()) mark.update(await readFile(`${dir}/${f}`))

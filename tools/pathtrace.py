@@ -9,7 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from film import
 ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out')
 for k, d in dict(w=1600, h=1200, spp=96, threads=0, exposure=1.0, lo=0.42, hi=0.6).items(): ap.add_argument('--' + k, type=type(d), default=d)
 ap.add_argument('--look', default=''); ap.add_argument('--assets', default='.assets'); ap.add_argument('--straight', action='store_true'); ap.add_argument('--fast', action='store_true', help='for moving pictures: fewer bounces, no rounded edges'); ap.add_argument('--film', action='store_true', help='src and out are folders: render every moment of a strip as it arrives')
-ap.add_argument('--layers', action='store_true', help='src and out are folders: render the same still with other materials as each file arrives, and measure where each part (slot) of the room shows. For tools/layers.py')
+ap.add_argument('--layers', action='store_true', help='src and out are folders: render the same still with other materials as each file arrives, and measure where each part (slot) of the room shows. For tools/layers.py and tools/shapes.py')
+ap.add_argument('--dim', default='', help='with --layers: names, separated by commas, that are rendered a second time without the LED strips')
 a = ap.parse_args()
 # Photographic look: scanned materials and a photographed sky (tools/look.json). Without it, only the scene's own surfaces are used.
 LOOK = json.load(open(a.look)) if a.look else {'materials': {}, 'skip': []}
@@ -247,7 +248,7 @@ def aim(view, proj, focus=0, blur=0):
     if blur > .02: cam.dof.focus_distance = focus; cam.dof.aperture_fstop = (cam.lens / 1000) / (.022 * blur)
 def cover():
     """How much of each pixel every slot fills, 0..1: the same camera and pixel filter, with all surfaces painted flat. Glass is looked through."""
-    slots = sorted({m['slot'] for m in H['materials'] if m.get('slot')}); was = [(ob, i, s.material) for ob in sc.objects if ob.type == 'MESH' for i, s in enumerate(ob.material_slots)]; out = {}
+    slots = sorted({m['slot'] for m in H['materials'] if m.get('slot')} - {'leds'}); was = [(ob, i, s.material) for ob in sc.objects if ob.type == 'MESH' for i, s in enumerate(ob.material_slots)]; out = {}
     def flat(m, rgb):
         mt = bpy.data.materials.new('flat'); mt.use_nodes = True; T = mt.node_tree; T.nodes.clear(); N = T.nodes.new; L = T.links.new; e = N('ShaderNodeEmission'); e.inputs[0].default_value = (*rgb, 1); clear = N('ShaderNodeBsdfTransparent'); res = e.outputs[0]
         def hide(fac): mx = N('ShaderNodeMixShader'); L(fac, mx.inputs[0]); L(res, mx.inputs[1]); L(clear.outputs[0], mx.inputs[2]); return mx.outputs[0]
@@ -259,7 +260,7 @@ def cover():
     of = {ob.name: H['materials'][g['material']] for g in H['groups'] if g['id'] in kept and g['material'] >= 0 for ob in kept[g['id']][:1]}
     keep = c.samples, c.use_adaptive_sampling, c.use_denoising, c.max_bounces
     for ob in sc.objects: ob.hide_render = ob.hide_render or ob.type == 'LIGHT'  # built anew for the next file
-    c.samples, c.use_adaptive_sampling, c.use_denoising, c.max_bounces = 128, False, False, 0; back = sc.world.node_tree.nodes['Background'].inputs[1]
+    c.samples, c.use_adaptive_sampling, c.use_denoising, c.max_bounces = 128 if a.spp >= 32 else 48, False, False, 0; back = sc.world.node_tree.nodes['Background'].inputs[1]
     for k in list(back.links): sc.world.node_tree.links.remove(k)
     back.default_value = 0
     for l in list(sc.world.node_tree.nodes['Background'].inputs[0].links): sc.world.node_tree.links.remove(l)
@@ -273,6 +274,15 @@ def cover():
         for ob, i, m in was: ob.material_slots[i].material = m
         for m in made.values(): bpy.data.materials.remove(m)
     c.samples, c.use_adaptive_sampling, c.use_denoising, c.max_bounces = keep; return out
+def strips_off():
+    """No light from LED strips, and what stands for them (slot `leds`) no longer glows"""
+    of = {ob.name: H['materials'][g['material']] for g in H['groups'] if g['id'] in kept and g['material'] >= 0 for ob in kept[g['id']][:1]}
+    for ob in sc.objects:
+        if ob.type == 'LIGHT' and ob.name.startswith('led'): ob.hide_render = True
+        if ob.type == 'MESH' and (of.get(ob.name) or {}).get('slot') == 'leds':
+            for s in ob.material_slots:
+                for n in s.material.node_tree.nodes:
+                    if n.type == 'BSDF_PRINCIPLED': n.inputs['Emission Strength'].default_value = 0
 if a.layers:
     # tools/stills.mjs writes <src>/<name>.bin; light as it falls and the share of every slot go to <out>/<name>.npz. All pictures use the same noise, so they differ only where the materials do.
     import time; os.makedirs(a.out, exist_ok=True); wait = time.time()
@@ -281,8 +291,9 @@ if a.layers:
         if not F:
             if os.path.exists(a.src + '/end') or time.time() - wait > 900: break
             time.sleep(.3); continue
-        f = f'{a.src}/{F[0]}'; t = time.time(); load(f); os.remove(f); build(); q = f'{a.out}/{F[0][:-4]}'; t1 = time.time(); x = np.minimum(raw(q), 6e4).astype(np.float16); t2 = time.time()
-        np.savez(q + '.part.npz', light=x, exposure=C['exposure'] * a.exposure, **cover()); os.replace(q + '.part.npz', q + '.npz'); wait = time.time(); print(f'layer {F[0][:-4]} {t1 - t:.1f}s + {t2 - t1:.1f}s + {wait - t2:.1f}s', flush=True)
+        f = f'{a.src}/{F[0]}'; t = time.time(); load(f); os.remove(f); build(); q = f'{a.out}/{F[0][:-4]}'; t1 = time.time(); x = np.minimum(raw(q), 6e4).astype(np.float16); more = {}
+        if F[0][:-4] in a.dim.split(','): strips_off(); more['dim'] = np.minimum(raw(q), 6e4).astype(np.float16)
+        t2 = time.time(); np.savez(q + '.part.npz', light=x, **more, exposure=C['exposure'] * a.exposure, **cover()); os.replace(q + '.part.npz', q + '.npz'); wait = time.time(); print(f'layer {F[0][:-4]} {t1 - t:.1f}s + {t2 - t1:.1f}s + {wait - t2:.1f}s', flush=True)
     sys.exit()
 if a.film:
     # A strip arrives moment by moment (tools/film.mjs writes <src>/NNN.bin); raw light goes to <out>/NNN.npy, to be developed by tools/film.py
