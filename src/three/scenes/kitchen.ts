@@ -51,7 +51,7 @@ const LOOKS: Record<string, Look> = {
 const all = (c: 'oak' | string): Partial<Look> => ({ low: c, high: c, island: c }), tiles = ({ tile, tileColor, grout }: Look): Partial<Look> => ({ tile, tileColor, grout })
 /** "Try your finishes": what each material changes about the warm look. The island goes with the cabinets; shelves, stools and the band of the hood stay oak. */
 const PICKS: PickTable<'kitchen', Look> = {
-  cabinets: { white: all(LOOKS.warm.paint), navy: all(LOOKS.navy.low), green: all('#2f4438'), oak: { ...all('oak'), front: '#dcb98c' }, paleoak: { ...all('oak'), front: LOOKS.navy.wood } },
+  cabinets: { white: all(LOOKS.warm.paint), navy: all('#354254'), green: all('#38473f'), oak: { ...all('oak'), front: '#dcb98c' }, paleoak: { ...all('oak'), front: LOOKS.navy.wood } },
   countertop: { veined: {}, plain: { veins: 0 }, dark: { stone: '#2d2e2f', vein: '#8d8983', gold: '#8d8983', veins: 0.55, vein2: 0 } },
   backsplash: { zellige: tiles(LOOKS.warm), subway: tiles(LOOKS.classic), stacked: tiles(LOOKS.navy), large: { tile: 'large', tileColor: '#ffffff', grout: '#8f8578' } },
   floor: { oak: { floor: 'oak' }, walnut: { floor: 'walnut' }, stone: { floor: 'stone' } },
@@ -179,7 +179,7 @@ function envelope(k: Kit) {
     items.push({ p: [(a + b) / 2, -0.0095, R[2] + (j + 0.5) * bw], s: [(b - a - 0.0012) / 2, 1, 1], uv: [r() * 2.4, 0.1 + 0.2 * Math.floor(r() * 10)], in: [t, t + 0.012], color: ['#ffffff', '#f3e9da', '#eadcc6', '#fbf5ec', '#efe2cf'][Math.floor(r() * 5)] })
   }
   if (k.look.floor === 'stone') stoneFloor(k, all)
-  else stage.field(box(2, 0.019, bw - 0.001, { bevel: 0.0011, grain: 'x' }), k.look.floor === 'walnut' ? m.surface('walnut', { rough: 0.95, slot: 'floor' }) : m.surface('oakPlank', { rough: 0.82, slot: 'floor' }), items, { from: [0, 0.35, 0.5] })
+  else stage.field(box(2, 0.019, bw - 0.001, { bevel: 0.0011, grain: 'x' }), k.look.floor === 'walnut' ? app.alias(stage, m.surface('walnut', { cA: '#7f6652', cB: '#66503f', cC: '#403025', rough: 0.95, slot: 'floor' }), 'walnutPlank') : m.surface('oakPlank', { rough: 0.82, slot: 'floor' }), items, { from: [0, 0.35, 0.5] })
 
   // South wall with the cased opening, dining room, and the plain east wall behind the camera
   const d = { n: wallFrame(stage, DIN, 'n'), s: wallFrame(stage, DIN, 's'), w: wallFrame(stage, DIN, 'w'), e: wallFrame(stage, DIN, 'e') }, e = wallFrame(stage, R, 'e'), repaint: LitMaterial[] = []

@@ -44,7 +44,6 @@ def widen(net):
         if isinstance(m, torch.nn.Linear): m.forward = fast(m)
         elif next(m.children(), None) is None:
             for q in m.parameters(recurse=False): q.data = q.data.float()
-slow = not torch.cuda.is_available() and not any(k in open('/proc/cpuinfo').read() for k in ('avx512_bf16', 'amx_bf16'))
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('dir'); ap.add_argument('names', nargs='*'); ap.add_argument('--model', default=os.environ.get('KLEIN', 'black-forest-labs/FLUX.2-klein-4B')); ap.add_argument('--w', type=int, default=0, help='width the model works at; 0 = as rendered'); ap.add_argument('--seed', type=int, default=3); ap.add_argument('--look', default=f'{HERE}/look.json')
     a = ap.parse_args(); C = json.load(open(f'{HERE}/finishes.json')); P = json.load(open(f'{a.dir}/plan.json')); R = C['rooms'][P['room']]; LIGHT = settings(json.load(open(a.look)), [[P['room'], 1]]) | {'grain': 0}; t0 = time.time(); say = lambda m: print(f'{time.time() - t0:7.0f}s {m}', flush=True)
