@@ -530,12 +530,14 @@ function trowel(stage: Env['ctx']['stage'], m: MaterialSet) {
 function finish(env: Env) {
   const { ctx: { mats: m, stage, density }, L, W, put, gold, brass, white, porcelain } = env
   const P = L.picks, subway = P ? P.walls === 'subway' : !!L.classic, hex = P ? P.floor === 'hex' : !!L.classic, slats = P ? P.screen === 'slats' : !L.classic, niche = P?.niche !== 'none', wallSlot = P ? { slot: 'walls' } : {}, floorSlot = P ? { slot: 'floor' } : {}
-  const stone = m.surface('porcelain', { ...L.stone, ...wallSlot }), groutOf = (dark: boolean) => (dark ? '#3a3836' : '#8c8074'), groutC = groutOf(!!L.stone.cA), tint = ['#ffffff', '#f3f0ec', '#fbf9f6', '#ebe8e4', '#f6f2ed'], P2 = Math.PI / 2
+  // `matte` joins the list in content/finishes.ts together with its pictures
+  // Big tile: polished stone look lying in a running bond, or plain matt slabs standing upright, joint on joint
+  const matt = (P?.walls as string) === 'matte', mattFloor = (P?.floor as string) === 'matte', groutOf = (dark: boolean, plain: boolean) => (dark ? '#3a3836' : plain ? '#9a8f7e' : '#8c8074'), groutC = groutOf(!!L.stone.cA, matt), tile = (o: SurfaceOptions): LitMaterial => (matt ? m.surface('limestone', o) : m.surface('porcelain', { ...L.stone, ...o })), stone = tile(wallSlot), tint = ['#ffffff', '#f3f0ec', '#fbf9f6', '#ebe8e4', '#f6f2ed'], P2 = Math.PI / 2
   // Row by row, each tile into a bed combed just before: `t` runs from the first picture with a tile to the first one with all of them
   const seq = (a: number, b: number, w: number, h: number) => (x: number, y: number): [number, number] => { const k = F(a + (b - a) * Math.min(1, Math.max(0, (Math.floor(y / 0.6) + x / w) / Math.ceil(h / 0.6)))); return [k, k] }
-  const big = { tw: 1.2, th: 0.6, gap: 0.003, shift: 0.5, lift: 0.0065, tint, face: [3, 2] as [number, number] }, beds: FieldItem[] = [], lay = (a: bath.TileArea) => { beds.push(...bath.layTiles({ ...a, lift: 0.0025, gap: 0.014, in: (x, y) => { const k = a.in!(x, y)[0] - 0.95 / 126; return [k, k] }, out: () => [T.done, T.done] }).items.map((i) => ({ ...i, color: undefined }))); return bath.layTiles(a) }
+  const sizes = (up: boolean) => ({ ...(up ? { tw: 0.6, th: 1.2, gap: 0.002, shift: 0 } : { tw: 1.2, th: 0.6, gap: 0.003, shift: 0.5 }), lift: 0.0065, tint: up ? ['#ffffff', '#fbf9f7', '#f7f5f2'] : tint, face: [3, 2] as [number, number] }), big = sizes(matt), deckTile = sizes(mattFloor), beds: FieldItem[] = [], lay = (a: bath.TileArea) => { beds.push(...bath.layTiles({ ...a, lift: 0.0025, gap: 0.014, in: (x, y) => { const k = a.in!(x, y)[0] - 0.95 / 126; return [k, k] }, out: () => [T.done, T.done] }).items.map((i) => ({ ...i, color: undefined }))); return bath.layTiles(a) }
   const wall = (o: V3, ry: number, w: number, h: number, t: [number, number], more: Partial<bath.TileArea> = {}) => lay({ ...big, o, r: [0, ry, 0], w, h, in: seq(t[0], t[1], w, h), ...more })
-  const flat = (x0: number, z1: number, w: number, d: number, t: [number, number], more: Partial<bath.TileArea> = {}) => lay({ ...big, o: [x0, 0, z1], r: [-P2, 0, 0], w, h: d, in: seq(t[0], t[1], w, d), ...more })
+  const flat = (x0: number, z1: number, w: number, d: number, t: [number, number], more: Partial<bath.TileArea> = {}) => lay({ ...deckTile, o: [x0, 0, z1], r: [-P2, 0, 0], w, h: d, in: seq(t[0], t[1], w, d), ...more })
   const WHEN = { w: [80, 85], n: [83, 88.4], s: [87, 91.6], part: [85, 88], floor: [89.5, 93.4] } as const, win = (k: keyof typeof WHEN) => [...WHEN[k]] as [number, number]
   const sets = subway ? [] : [
     wall([X0, 0, Z1], P2, Z1 - Z0, H, win('w'), { holes: [niche ? NICHE : PLUG], x0: 0.42, seed: 11 }),
@@ -559,12 +561,12 @@ function finish(env: Env) {
   if (!niche) {
     const own = { slot: 'niche' }, fill = (z: number) => metricUV(plane(PLUG[2] - PLUG[0], PLUG[3] - PLUG[1]).translate((PLUG[0] + PLUG[2]) / 2, (PLUG[1] + PLUG[3]) / 2, z), 'x')
     if (subway) W.w.g.add(skin(stage, fill(FACE), m.surface('subway', own)))
-    else { bath.metricInstances(stage.field(bath.tileGeo(), m.surface('porcelain', { ...L.stone, ...own }), wall([X0, 0, Z1], P2, Z1 - Z0, H, win('w'), { holes: AROUND, x0: 0.42, seed: 11 }).items)); W.w.g.add(skin(stage, fill(FACE - 0.0014), m.surface('drywall', { color: groutC, ...own }))) }
+    else { bath.metricInstances(stage.field(bath.tileGeo(), tile(own), wall([X0, 0, Z1], P2, Z1 - Z0, H, win('w'), { holes: AROUND, x0: 0.42, seed: 11 }).items)); W.w.g.add(skin(stage, fill(FACE - 0.0014), m.surface('drywall', { color: groutC, ...own }))) }
   }
   // Floors
   const showerFloor = flat(X0, S.z, S.x0 - X0, S.z - S.bench, [88, 89.5], { tw: 0.575, th: 1.2, shift: 0, holes: [[0.24, 0.57, 0.31, 1.57]], seed: 25 })
   const mainFloor = flat(X0, Z1, X1 - X0, Z1 - Z0, win('floor'), { holes: [[0, Z1 - S.zb, S.x1 - X0, 9], [S.x0 - X0, Z1 - S.screen, S.x1 - X0, Z1 - S.zb]], x0: 0.33, y0: 0.2, seed: 27 })
-  const floorMat = hex ? m.surface('hexMarble', floorSlot) : P ? m.surface('porcelain', { ...(P.floor === 'charcoal' ? CHARCOAL : {}), ...floorSlot }) : m.copy(stone)
+  const floorMat = hex ? m.surface('hexMarble', floorSlot) : mattFloor ? m.surface('limestone', floorSlot) : P ? m.surface('porcelain', { ...(P.floor === 'charcoal' ? CHARCOAL : WARM), ...floorSlot }) : m.copy(stone)
   let floorMesh: THREE.Mesh
   if (hex) { floorMesh = put(skin(stage, deck(X0, Z0, X1, Z1), floorMat, [0, FACE, 0])) } else floorMesh = bath.metricInstances(stage.field(bath.tileGeo(), floorMat, [...showerFloor.items, ...mainFloor.items]))
   if (!hex) bath.metricInstances(stage.field(patch(), m.surface('mortarComb', { color: '#e3dfd5' }), beds, { castShadow: false }))
@@ -578,7 +580,7 @@ function finish(env: Env) {
   const clipItems = [...(['w', 'n', 's', 'part'] as const).map((k, i) => ({ s: sets[i], t: win(k), w: [3.6, 4.2, 4.2, 1.27][i], h: H })), { s: mainFloor, t: win('floor'), w: 4.2, h: 3.6 }].filter((q) => q.s).flatMap(({ s, t, w, h }) => s.clips.map((c, i): FieldItem => { const a = seq(t[0], t[1], w, h)(c.cx, c.cy)[1], k = F(94.4 + ((i * 0.618) % 1) * 1.4); return { p: c.p, r: c.r, in: [a, a], out: [k, k] } }))
   if (clipItems.length) { stage.field(bath.clipWedge(), m.plain({ color: '#b4231c', rough: 0.42 }), clipItems, { castShadow: false }); stage.field(bath.clipStrap(), m.plain({ color: '#e9e7e1', rough: 0.5 }), clipItems, { castShadow: false }) }
   // Grout, just below the tile face
-  if (!hex) stage.wipe(skin(stage, deck(X0, Z0, X1, Z1, [[S.x0, S.zb, S.x1, S.screen], [-1.861, -1.15, -1.789, -0.15]]), m.surface('drywall', { color: P ? groutOf(P.floor === 'charcoal') : groutC, ...floorSlot }), [0, FACE - 0.0014, 0]), { dir: [1, 0, 0], range: [X0, X1], in: T.grout, rough: 0.1 })
+  if (!hex) stage.wipe(skin(stage, deck(X0, Z0, X1, Z1, [[S.x0, S.zb, S.x1, S.screen], [-1.861, -1.15, -1.789, -0.15]]), m.surface('drywall', { color: P ? groutOf(P.floor === 'charcoal', mattFloor) : groutC, ...floorSlot }), [0, FACE - 0.0014, 0]), { dir: [1, 0, 0], range: [X0, X1], in: T.grout, rough: 0.1 })
   if (!subway) {
     const grout = m.surface('drywall', { color: groutC, ...wallSlot }), gz = FACE - 0.0014, g = (f: Env['W']['n'], o: Opening[], dir: V3, range: [number, number]) => stage.wipe(skin(stage, panel(f.w, H, o, gz), grout), { dir, range, in: T.grout, rough: 0.1 }, f.g)
     g(W.w, [niche ? NICHE : PLUG], [0, 1, 0], [0, H]); g(W.n, [WIN, GOLD], [1, 0, 0], [X0, X1]); g(W.s, [SHELF], [-1, 0, 0], [-X1, -X0])

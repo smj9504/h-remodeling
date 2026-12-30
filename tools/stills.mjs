@@ -32,7 +32,7 @@ export const ROOMS = {
   } },
   // `bare`: the room without the things that have a layer of their own
   bathroom: { still: 'finishes', w: 1600, h: 1200, widths: [1600, 960], bare: { walls: 'warm', floor: 'warm', tub: 'none', vanity: 'none', wood: 'oak', shower: 'open', niche: 'with', screen: 'tile' }, checks: {
-    dark: { walls: 'charcoal', floor: 'charcoal', tub: 'oval', vanity: 'floating', wood: 'walnut', shower: 'booth', niche: 'with', screen: 'slats', trim: 'black', light: 'led' }, light: { walls: 'subway', floor: 'hex', tub: 'oval', vanity: 'standing', wood: 'white', shower: 'panel', niche: 'none', screen: 'tile', trim: 'chrome', light: 'ceiling' }, mixed: { walls: 'subway', floor: 'charcoal', tub: 'builtin', vanity: 'floating', wood: 'oak', shower: 'booth', niche: 'with', screen: 'slats', trim: 'gold', light: 'led' },
+    dark: { walls: 'charcoal', floor: 'charcoal', tub: 'oval', vanity: 'floating', wood: 'walnut', shower: 'booth', niche: 'with', screen: 'slats', trim: 'black', light: 'led' }, light: { walls: 'subway', floor: 'hex', tub: 'oval', vanity: 'standing', wood: 'white', shower: 'panel', niche: 'none', screen: 'tile', trim: 'chrome', light: 'ceiling' }, mixed: { walls: 'matte', floor: 'charcoal', tub: 'builtin', vanity: 'floating', wood: 'oak', shower: 'booth', niche: 'with', screen: 'slats', trim: 'gold', light: 'led' },
   } },
 }
 /** What to render for a room with a stack, and which rendering each of its layers is cut from. Metal is rendered once, in chrome. */
