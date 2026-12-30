@@ -16,6 +16,8 @@ export interface Part {
   sample: readonly [number, number, number]
   /** Those spots lie in the shade. This takes the shade and its tint out (red, green, blue), so that white looks white. The same for all materials of the part. */
   light: readonly [number, number, number]
+  /** Other picks that give the sample a clear view: no slats in front of the tile, for one */
+  sampleWith?: Readonly<Record<string, string>>
   options: readonly [Material, ...Material[]]
 }
 
@@ -28,15 +30,15 @@ export const FINISHES = {
     { id: 'floor', name: 'Floor', sample: [0.08, 0.85, 0.09], light: [1.15, 1.15, 1.15], options: [{ id: 'oak', name: 'Light oak' }, { id: 'walnut', name: 'Walnut' }, { id: 'stone', name: 'Stone-look tile' }] },
   ],
   bathroom: [
-    { id: 'walls', name: 'Wall tile', sample: [0.7, 0.29, 0.09], light: [1.1, 1.1, 1.1], options: [{ id: 'warm', name: 'Warm stone', bare: true }, { id: 'charcoal', name: 'Charcoal stone' }, { id: 'subway', name: 'White subway' }] },
-    { id: 'floor', name: 'Floor', sample: [0.45, 0.78, 0.1], light: [1, 1, 1], options: [{ id: 'warm', name: 'Warm stone', bare: true }, { id: 'charcoal', name: 'Charcoal stone' }, { id: 'hex', name: 'Marble hex' }] },
-    { id: 'tub', name: 'Bathtub', sample: [0.83, 0.79, 0.3], light: [1, 1, 1], options: [{ id: 'slipper', name: 'Slipper' }, { id: 'oval', name: 'Modern oval' }, { id: 'clawfoot', name: 'Clawfoot' }, { id: 'builtin', name: 'Built-in' }] },
-    { id: 'vanity', name: 'Vanity', sample: [0.13, 0.76, 0.26], light: [1, 1, 1], options: [{ id: 'standing', name: 'Standing' }, { id: 'floating', name: 'Floating' }] },
-    { id: 'wood', name: 'Vanity finish', sample: [0.16, 0.77, 0.07], light: [1.1, 1.1, 1.1], options: [{ id: 'oak', name: 'Oak' }, { id: 'white', name: 'White' }, { id: 'walnut', name: 'Walnut' }] },
-    { id: 'shower', name: 'Shower', sample: [0.62, 0.42, 0.32], light: [1, 1, 1], options: [{ id: 'panel', name: 'Walk-in glass' }, { id: 'booth', name: 'Glass booth' }, { id: 'open', name: 'No glass', bare: true }] },
+    { id: 'walls', name: 'Wall tile', sample: [0.385, 0.4, 0.1], light: [1.15, 1.15, 1.15], sampleWith: { screen: 'tile' }, options: [{ id: 'warm', name: 'Warm stone', bare: true }, { id: 'charcoal', name: 'Charcoal stone' }, { id: 'subway', name: 'White subway' }] },
+    { id: 'floor', name: 'Floor', sample: [0.42, 0.79, 0.1], light: [1.1, 1.1, 1.1], sampleWith: { screen: 'tile' }, options: [{ id: 'warm', name: 'Warm stone', bare: true }, { id: 'charcoal', name: 'Charcoal stone' }, { id: 'hex', name: 'Marble hex' }] },
+    { id: 'tub', name: 'Bathtub', sample: [0.83, 0.79, 0.3], light: [1.15, 1.15, 1.15], options: [{ id: 'slipper', name: 'Slipper' }, { id: 'oval', name: 'Modern oval' }, { id: 'clawfoot', name: 'Clawfoot' }, { id: 'builtin', name: 'Built-in' }] },
+    { id: 'vanity', name: 'Vanity', sample: [0.14, 0.75, 0.26], light: [1.1, 1.1, 1.1], options: [{ id: 'standing', name: 'Standing' }, { id: 'floating', name: 'Floating' }] },
+    { id: 'wood', name: 'Vanity finish', sample: [0.15, 0.7, 0.045], light: [1.15, 1.15, 1.15], sampleWith: { vanity: 'floating' }, options: [{ id: 'oak', name: 'Oak' }, { id: 'white', name: 'White' }, { id: 'walnut', name: 'Walnut' }] },
+    { id: 'shower', name: 'Shower', sample: [0.63, 0.42, 0.34], light: [1.25, 1.25, 1.25], options: [{ id: 'panel', name: 'Walk-in glass' }, { id: 'booth', name: 'Glass booth' }, { id: 'open', name: 'No glass', bare: true }] },
     { id: 'screen', name: 'Partition', sample: [0.37, 0.4, 0.16], light: [1, 1, 1], options: [{ id: 'slats', name: 'Wood slats' }, { id: 'tile', name: 'Tile', bare: true }] },
-    { id: 'trim', name: 'Trim', sample: [0.105, 0.56, 0.06], light: [1, 1, 1], options: [{ id: 'gold', name: 'Gold' }, { id: 'chrome', name: 'Chrome', bare: true }, { id: 'black', name: 'Black' }] },
-    { id: 'light', name: 'Lighting', sample: [0.08, 0.36, 0.2], light: [1, 1, 1], options: [{ id: 'led', name: 'LED accent' }, { id: 'ceiling', name: 'Ceiling only' }] },
+    { id: 'trim', name: 'Trim', sample: [0.115, 0.555, 0.058], light: [1.12, 1.12, 1.12], options: [{ id: 'gold', name: 'Gold' }, { id: 'chrome', name: 'Chrome', bare: true }, { id: 'black', name: 'Black' }] },
+    { id: 'light', name: 'Lighting', sample: [0.11, 0.36, 0.2], light: [1, 1, 1], options: [{ id: 'led', name: 'LED accent' }, { id: 'ceiling', name: 'Ceiling only' }] },
   ],
 } as const satisfies Record<string, readonly Part[]>
 

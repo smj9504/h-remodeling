@@ -45,7 +45,7 @@ function shapes(parts, S, R, stackOf, starting, room) {
       if (raw in jobs) continue
       jobs[raw] = { ...R.bare, ...Object.fromEntries(mine.map((b) => [b, q[b]])) }
       // Other colours of the same shape take the light without strips from the first one
-      if (l.id === 'walls' || l.id === 'floor') like[raw] = 'room'; else if (mine.length > 1 && mine.slice(1).some((b) => q[b] !== first(b))) like[raw] = [l.id, q[mine[0]], ...mine.slice(1).map(first)].join('-'); else dim.push(raw)
+      if (mine.length > 1 && mine.slice(1).some((b) => q[b] !== first(b))) like[raw] = [l.id, q[mine[0]], ...mine.slice(1).map(first)].join('-'); else dim.push(raw)
     }
   }
   const checks = {}; if (a.check) for (const [k, v] of Object.entries(R.checks)) { jobs['check-' + k] = v; const off = v[S.dim] !== first(S.dim); if (off) dim.push('check-' + k); checks[k] = { stack: stackOf(room, v), metal: v.trim, dim: off } }

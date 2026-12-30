@@ -27,8 +27,9 @@ for (const [room, parts] of Object.entries(FINISHES)) {
   const lost = picturesOf(room).flatMap((n) => widths.map((w) => `${n}-${w}.webp`)).filter((f) => !files.includes(f)); if (lost.length) { console.log(`skipped the finishes of the ${room}: no ${lost.join(', ')}`); continue }
   const big = `${dir}/base-${widths.at(-1)}.webp`, { width: w, height: h } = await sharp(big).metadata(), samples = {}, mark = createHash('sha1')
   for (const p of parts) for (const o of p.options) {
-    const [x, y, s] = p.sample, d = Math.round(s * w), spot = { left: Math.round(x * w - d / 2), top: Math.round(y * h - d / 2), width: d, height: d }, [under, ...over] = stackOf(room, { ...starting(room), [p.id]: o.id }), part = (n) => sharp(`${dir}/${n}-${w}.webp`).extract(spot).png().toBuffer()
-    if (over.includes(`${p.id}-${o.id}`) && (await sharp(await part(`${p.id}-${o.id}`)).ensureAlpha().stats()).channels[3].mean < 250 && !['screen', 'trim'].includes(p.id)) console.log(`the sample of ${room} ${p.id} ${o.id} is not all ${p.id}: move "sample" in src/content/finishes.ts`)
+    const [x, y, s] = p.sample, d = Math.round(s * w), spot = { left: Math.round(x * w - d / 2), top: Math.round(y * h - d / 2), width: d, height: d }, [under, ...over] = stackOf(room, { ...starting(room), ...p.sampleWith, [p.id]: o.id }), part = (n) => sharp(`${dir}/${n}-${w}.webp`).extract(spot).png().toBuffer()
+    // Rooms without a stack: the sample must be all this part
+    if (under === 'base' && (await sharp(await part(`${p.id}-${o.id}`)).ensureAlpha().stats()).channels[3].mean < 250) console.log(`the sample of ${room} ${p.id} ${o.id} is not all ${p.id}: move "sample" in src/content/finishes.ts`)
     const cut = await sharp(await sharp(await part(under)).composite(await Promise.all(over.map(async (n) => ({ input: await part(n) })))).png().toBuffer()).removeAlpha().resize(p.sample[2] > 0.12 ? 160 : 96).linear([...p.light], [0, 0, 0]).webp({ quality: 62, effort: 6 }).toBuffer()
     samples[`${p.id}-${o.id}`] = `data:image/webp;base64,${cut.toString('base64')}`
   }

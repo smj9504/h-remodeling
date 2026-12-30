@@ -5,7 +5,7 @@ The raw folder holds, from tools/pathtrace.py --layers, `room` (no tub, vanity, 
  - a thing covers its own pixels. Around it the layer holds only what the thing changes there: its shadow, its reflection in floor and mirror, the tint of
    glass. That is worked out as the least cover that turns the bare room into the picture, so it looks right on another floor too.
  - metal is rendered as chrome only; gold and black are the same light on another metal
- - with --dim in the tracer there is a second light for every picture, without the LED strips. Surfaces take the change from the bare room."""
+ - with --dim in the tracer there is a second light for every picture, without the LED strips. Another colour of the same thing takes the change from the first colour."""
 import argparse, json, os
 import numpy as np
 from PIL import Image
@@ -27,7 +27,7 @@ def light(n, dim):
     if not dim: return q['light']
     if 'dim' in q: return q['dim']
     # the same shapes in the same light, only another colour: what the strips add is the same share of it
-    r = raw(P['like'][n]); return q['light'] * np.clip(nd.gaussian_filter(r['dim'], (1, 1, 0)) / np.maximum(nd.gaussian_filter(r['light'], (1, 1, 0)), 1e-4), 0, 1.02)
+    r = raw(P['like'][n]); return q['light'] * np.clip(r['dim'] / np.maximum(r['light'], 1e-4), 0, 1.02)
 seen = {}
 def picture(n, metal, dim):
     k = (n, metal, dim)
@@ -47,14 +47,20 @@ def change(T, B):
     sg = W / 500; n = nd.gaussian_filter(al, sg); soft = np.stack([nd.gaussian_filter(C[..., i] * al, sg) for i in range(3)], -1) / np.maximum(n, 1e-4)[..., None]; k = ramp(al, .12, .35); return soft * (1 - k[..., None]) + C * k[..., None], n * (1 - k) + al * k
 def surface(n, slot, other, dim):
     T, B = picture(n, 'chrome', dim), picture('room', 'chrome', dim); c, o, t = cov(n, slot), cov(n, other), cov(n, 'trim'); C, al = change(T, B)
+    if slot == 'walls': c, t = np.clip(c + t, 0, 1), 0  # chrome on the wall mirrors the tile next to it; other metal comes on top
     on = c > .03; al = np.where(on, np.where(o > .03, c / np.maximum(c + o, 1e-3), 1), al * (1 - np.clip(o + t, 0, 1))); return np.where((on & (o > .03))[..., None], fill(T, c >= .97), np.where(on[..., None], T, C)), al
 def fixtures(metal, dim):
     T = picture('room', metal, dim); c = cov('room', 'trim'); full = c >= .9; near = nd.distance_transform_edt(~full) < 3 if full.any() else full; return np.where((near & (c < .9))[..., None], fill(T, full), T), np.where(c > .04, c, 0)
 def thing(n, slot, metal, dim):
     T, B = picture(n, metal, dim), picture('room', metal, dim); t0, t1 = cov('room', 'trim'), cov(n, 'trim'); more = t1 - t0; own = np.clip(cov(n, slot) + np.where(more > .06, more, 0), 0, 1); own = np.where(own < .03, 0, np.where(own > .97, 1, own))
-    # Its own colour where it fills only a part of a pixel: the pixel less the share of the bare room behind it
-    k = own[..., None]; mine = np.where(k > .35, np.clip((T - (1 - k) * B) / np.maximum(k, .35), 0, 1), fill(T, own >= .97)); mine = np.where(k >= .97, T, mine)
-    C, al = change(T, B); al *= 1 - np.clip(np.minimum(t0, t1) * 1.5, 0, 1); C, al = fill(np.where((own < .03)[..., None], C, 0), own < .03), np.where(own < .03, al, 0); rim = (own >= .03) & (nd.distance_transform_edt(own >= .03) < 2.5)
+    if slot == 'screen': own = np.where((T.min(-1) > .7) & ((T - B).max(-1) > .15) & (nd.distance_transform_edt(own < .5) <= W / 200), 1, own)  # the strips along it, thinner than a pixel in places
+    # Its own colour where it fills only a part of a pixel: the pixel less the share of what is seen behind it, and never far from the full pixels next to it
+    k = own[..., None]; full = own >= .97; behind = fill(T, own < .03); mine = np.clip((T - (1 - k) * behind) / np.maximum(k, .35), 0, 1); mine = np.where(k > .35, mine, fill(np.where(k > .35, mine, T), own > .35))
+    if full.any(): near = (nd.distance_transform_edt(~full) < 3)[..., None]; pure = fill(T, full); mine = np.where(near, np.clip(mine, pure - .08, pure + .08), mine)
+    mine = np.where(full[..., None], T, mine)
+    # Metal of the bare room stays as it is, except right next to the thing, where it stands in its light
+    beside = nd.distance_transform_edt(own < .5) <= W / 200 if slot == 'screen' else False
+    C, al = change(T, B); al *= 1 - np.where(beside, 0, np.clip(np.minimum(t0, t1) * 1.5, 0, 1)); C, al = fill(np.where((own < .03)[..., None], C, 0), own < .03), np.where(own < .03, al, 0); rim = (own >= .03) & (nd.distance_transform_edt(own >= .03) < 2.5)
     if rim.any(): at = nd.distance_transform_edt(own >= .03, return_distances=False, return_indices=True); al = np.where(rim, al[at[0], at[1]], al)
     out = own + (1 - own) * al; return np.where((out > 0)[..., None], (mine * k + C * (al * (1 - own))[..., None]) / np.maximum(out, 1e-4)[..., None], 0), out
 
