@@ -98,16 +98,30 @@ def material(m, i, tinted):
         # Light of a hidden strip on the surface behind it: added to what is there, seen by the camera only
         va = N('ShaderNodeVertexColor'); va.layer_name = 'col'; q = N('ShaderNodeMix'); q.data_type = 'RGBA'; q.blend_type = 'MULTIPLY'; q.clamp_result = False; q.inputs[0].default_value = 1; q.inputs[7].default_value = (*m['color'], 1); L(va.outputs[0], q.inputs[6])
         e = N('ShaderNodeEmission'); L(q.outputs[2], e.inputs[0]); L(lp.outputs['Is Camera Ray'], e.inputs[1]); ad = N('ShaderNodeAddShader'); L(e.outputs[0], ad.inputs[0]); L(clear.outputs[0], ad.inputs[1]); L(ad.outputs[0], out.inputs[0]); return mt
+    if m['name'] == 'flame':
+        # A sheet of fire adds its light to what is behind it. Mirrors nearby show it too, a little weaker; what it throws on the room comes from a lamp in the same place
+        va = N('ShaderNodeVertexColor'); va.layer_name = 'col'; q = N('ShaderNodeMix'); q.data_type = 'RGBA'; q.blend_type = 'MULTIPLY'; q.clamp_result = False; q.inputs[0].default_value = 1; q.inputs[7].default_value = (*m['color'], 1); L(va.outputs[0], q.inputs[6])
+        see = N('ShaderNodeMath'); see.operation = 'MULTIPLY_ADD'; see.inputs[1].default_value = .7; L(lp.outputs['Is Glossy Ray'], see.inputs[0]); L(lp.outputs['Is Camera Ray'], see.inputs[2])
+        e = N('ShaderNodeEmission'); L(q.outputs[2], e.inputs[0]); L(see.outputs[0], e.inputs[1]); ad = N('ShaderNodeAddShader'); L(e.outputs[0], ad.inputs[0]); L(clear.outputs[0], ad.inputs[1]); L(ad.outputs[0], out.inputs[0]); return mt
     if m['glass']:
-        # Thin pane: tinted see-through plus a mirror film that strengthens at grazing angles
-        k = 1 - m['opacity'] * 0.5; clear.inputs[0].default_value = (*[1 - (1 - v) * m['opacity'] * 1.5 for v in m['color']], 1); clear.inputs[0].default_value = tuple(v * (k if j < 3 else 1) for j, v in enumerate(clear.inputs[0].default_value))
-        g = N('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = m['rough']; f = N('ShaderNodeFresnel'); f.inputs[0].default_value = 1.5; inv = N('ShaderNodeMath'); inv.operation = 'MULTIPLY'; isc = N('ShaderNodeMath'); isc.operation = 'SUBTRACT'; isc.inputs[0].default_value = 1; L(lp.outputs['Is Shadow Ray'], isc.inputs[1]); 
+        # Thin clear wall, seen the same from both sides: nearly the colour of what is behind it, a mirror film that strengthens at grazing angles, and a darker line where one looks along it
+        def mt_(op, x, y=None, z=None, clamp=False):
+            q = N('ShaderNodeMath'); q.operation = op; q.use_clamp = clamp
+            for i, v in enumerate((x, y, z)):
+                if v is None: continue
+                if isinstance(v, (int, float)): q.inputs[i].default_value = v
+                else: L(v, q.inputs[i])
+            return q.outputs[0]
+        g = N('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = m['rough']; isc = mt_('SUBTRACT', 1, lp.outputs['Is Shadow Ray'])
         if m['name'] == 'paneGlass' and a.look:
             clear.inputs[0].default_value = (.72, .77, .75, 1)  # live it only adds a mirror picture; here one looks through it at the curtains
-            tw = N('ShaderNodeMath'); tw.operation = 'MULTIPLY_ADD'; tw.use_clamp = True; tw.inputs[1].default_value = 1.7; tw.inputs[2].default_value = .06; L(f.outputs[0], tw.inputs[0]); f = tw
+            f = N('ShaderNodeFresnel'); f.inputs[0].default_value = 1.5; f = mt_('MULTIPLY_ADD', f.outputs[0], 1.7, .06, True)
             t = N('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = 1.6; t.inputs['Detail'].default_value = 1; L(N('ShaderNodeNewGeometry').outputs['Position'], t.inputs['Vector']); bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = .25; bp.inputs['Distance'].default_value = .012; L(t.outputs[0], bp.inputs['Height']); L(bp.outputs[0], g.inputs['Normal'])
-        L(f.outputs[0], inv.inputs[0]); L(isc.outputs[0], inv.inputs[1])
-        mx = N('ShaderNodeMixShader'); L(inv.outputs[0], mx.inputs[0]); L(clear.outputs[0], mx.inputs[1]); L(g.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0]); q = N('ShaderNodeOutputAOV'); q.aov_name = 'pane'; q.inputs['Value'].default_value = 1; return mt
+        else:
+            d = N('ShaderNodeVectorMath'); d.operation = 'DOT_PRODUCT'; L(geo.outputs['Normal'], d.inputs[0]); L(geo.outputs['Incoming'], d.inputs[1]); side = mt_('SUBTRACT', 1, mt_('ABSOLUTE', d.outputs['Value']), clamp=True)
+            f = mt_('MINIMUM', mt_('MULTIPLY_ADD', mt_('POWER', side, 5), 1.5, .07), .82)
+            k = 1 - m['opacity'] * .12; body = [(1 - (1 - v) * min(1, m['opacity'] * 1.5)) * k for v in m['color']]; q = N('ShaderNodeMix'); q.data_type = 'RGBA'; q.inputs[6].default_value = (*body, 1); q.inputs[7].default_value = (*[v * .3 for v in body], 1); L(mt_('MULTIPLY', mt_('POWER', side, 4), isc), q.inputs[0]); L(q.outputs[2], clear.inputs[0])
+        mx = N('ShaderNodeMixShader'); L(mt_('MULTIPLY', f, isc), mx.inputs[0]); L(clear.outputs[0], mx.inputs[1]); L(g.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0]); q = N('ShaderNodeOutputAOV'); q.aov_name = 'pane'; q.inputs['Value'].default_value = 1; return mt
     b = N('ShaderNodeBsdfPrincipled'); uv = N('ShaderNodeUVMap')
     def tex(k):
         if m[k] < 0: return None

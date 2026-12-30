@@ -78,9 +78,9 @@ const api = {
     return { places, live, notes: f.notes, texts: f.texts, overlay: api.overlay(o.w, o.h), exposure: engine.shot!.exposure, focus: engine.shot!.focus, blur: engine.shot!.blur }
   },
   /** How the moment `p` relates to pairs of other moments of the strip (see motion.ts): one table per pair, in one file. `live` adds a quick picture of the moment. Returns the cameras. */
-  motion(o: { strip: string; p: number; pairs: [number, number][]; order: string[]; w: number; h: number; skip: string[]; live?: boolean }) {
+  motion(o: { strip: string; p: number; pairs: [number, number][]; order: string[]; w: number; h: number; skip: string[]; live?: boolean; glass?: boolean }) {
     const go = (p: number) => { showStrip(engine, o.strip, p, o.order); engine.rooms.forEach((r) => { r.stage.exporting = !o.live; r.stage.update(r.p) }); return { view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray() } }
-    const at = new Map([...new Set(o.pairs.flat())].map((p) => { const cam = go(p); return [p, { cam, shot: snapshot(engine) }] })), now = go(o.p), out = o.pairs.map(([a, b]) => motion(engine, at.get(a)!.shot, at.get(b)!.shot, o.w, o.h, o.skip))
+    const at = new Map([...new Set(o.pairs.flat())].map((p) => { const cam = go(p); return [p, { cam, shot: snapshot(engine) }] })), now = go(o.p), out = o.pairs.map(([a, b]) => motion(engine, at.get(a)!.shot, at.get(b)!.shot, o.w, o.h, o.skip, o.glass))
     if (o.live) {
       const hid: THREE.Object3D[] = []; engine.scene.traverseVisible((q) => { if (q.userData.overlay) hid.push(q) }); hid.forEach((q) => (q.visible = false)); engine.render(0.016); hid.forEach((q) => (q.visible = true))
       const c = new OffscreenCanvas(o.w, o.h), x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(canvas, 0, 0, o.w, o.h); out.push(new Blob([x.getImageData(0, 0, o.w, o.h).data]))

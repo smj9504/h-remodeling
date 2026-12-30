@@ -40,7 +40,9 @@ def crisp(x, P, seed=0):
     """What a phone does last: a little sharpening, and the fine grain of its sensor, stronger in the shade"""
     k = np.array([.24, .52, .24]); b = x
     for ax in (0, 1): p = np.pad(b, [(1, 1) if q == ax else (0, 0) for q in range(3)], mode='edge'); n = b.shape[ax]; b = sum(k[i] * np.take(p, range(i, i + n), ax) for i in range(3))
-    x = x + np.clip((x - b) * P['crisp'] * 2, -.05, .05); g = np.random.default_rng(seed).normal(size=x.shape[:2]); g = g * .7 + .3 * np.roll(g, 1, 1); l = x @ (.2126, .7152, .0722)
+    # never past what the neighbours already show, or slanted edges turn into a row of dark and white dots
+    p = np.pad(x, ((1, 1), (1, 1), (0, 0)), mode='edge'); near = [p[i:i + x.shape[0], j:j + x.shape[1]] for i in range(3) for j in range(3)]; lo, hi = np.minimum.reduce(near), np.maximum.reduce(near)
+    x = np.clip(x + np.clip((x - b) * P['crisp'] * 2, -.05, .05), lo, hi); g = np.random.default_rng(seed).normal(size=x.shape[:2]); g = g * .7 + .3 * np.roll(g, 1, 1); l = x @ (.2126, .7152, .0722)
     return np.clip(x + (g * P['grain'] * (1.35 - .9 * np.clip(l, 0, 1)))[..., None], 0, 1)
 
 def shrink(x):

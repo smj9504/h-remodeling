@@ -12,7 +12,7 @@ from scipy import ndimage
 def tables(path, w, h, n):
     """The file holds n tables: where each pixel was (picture 0 xy, picture 1 xy), how far away (0, 1, now), whether it is a leaf. A quick picture may follow."""
     d = np.fromfile(path, np.uint8); N = w * h; T = []
-    for k in range(n): q = d[k * N * 21:]; T.append((q[:N * 8].view('<u2').reshape(h, w, 4).astype(np.float32) / 65535 * 1.5 - .25, q[N * 8:N * 20].copy().view('<f4').reshape(h, w, 3), q[N * 20:N * 21].reshape(h, w).astype(bool)))
+    for k in range(n): q = d[k * N * 21:]; T.append((q[:N * 8].view('<u2').reshape(h, w, 4).astype(np.float32) / 65535 * 1.5 - .25, q[N * 8:N * 20].copy().view('<f4').reshape(h, w, 3), (q[N * 20:N * 21].reshape(h, w) & 1).astype(bool)))
     rest = d[n * N * 21:]; return T, rest.reshape(h, w, 4)[..., :3].astype(np.float32) / 255 if len(rest) else None
 def inbox(src):
     wait = time.time()
