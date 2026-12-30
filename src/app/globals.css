@@ -44,7 +44,9 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
 [data-motion=on] .tour { height: calc((var(--len) + 1) * (100svh - var(--bar))) }
 [data-motion=on] .tour-stage { position: sticky; top: var(--bar); height: calc(100svh - var(--bar)); padding: 0; overflow: clip }
 [data-motion=on] .tour-picture { position: absolute; inset: 0; aspect-ratio: auto }
-[data-motion=on] .tour-picture::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .42) 26%, transparent 54%); pointer-events: none }
+[data-motion=on] .tour-picture::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .42) 26%, transparent 54%); pointer-events: none; transition: opacity .3s }
+/* The shade is there for the text: between the rooms, with no text on the picture, most of it goes */
+[data-motion=on] .tour-stage:not(:has([data-copy][data-on])) .tour-picture::after { opacity: .3 }
 [data-motion=on] .tour-picture canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .35s }
 [data-cut] .tour-picture picture { visibility: hidden } [data-ready=on] .frames { opacity: 1 !important } [data-live=on] .gl { opacity: 1 !important }
 [data-motion=on] .anchor { top: calc(var(--at) * (100svh - var(--bar))) }
@@ -86,7 +88,7 @@ button, input, textarea { font: inherit; color: inherit } button { cursor: point
   [data-motion=on] .tour-picture::after { background: linear-gradient(to top, rgb(12 19 16 / .82), rgb(12 19 16 / .62) 55%, transparent 95%) }
 }
 /* A phone held sideways: only the name of the job fits, at the top left, so the links and the label go right */
-@media (max-height: 560px) and (min-aspect-ratio: 1/1) { [data-motion=on] .story > header { top: .9rem; bottom: auto } [data-motion=on] .story > header::before { display: none } [data-motion=on] .story > header :is(h1, h2) { font-size: 0 } [data-motion=on] .story > header small { margin: 0; font-size: 1.5rem; font-weight: 640; opacity: 1 } }
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) { [data-motion=on] .story > header { top: .9rem; bottom: auto } [data-motion=on] .story > header::before { display: none } [data-motion=on] .story > header :is(h1, h2) { font-size: 0 } [data-motion=on] .story > header small { margin: 0; padding: .1rem .7rem .2rem; background: rgb(12 19 16 / .6); font-size: 1.5rem; font-weight: 640; opacity: 1 } }
 @media (max-width: 1040px) and (max-height: 560px) and (min-aspect-ratio: 1/1) { .rail-rooms { left: auto; right: 0 } [data-motion=on] .tour-label { left: auto; right: var(--pad) } }
 @media (max-width: 1040px) and (max-height: 380px) { .rail-rooms { display: none } [data-motion=on] :has(.rail-rooms) > .tour-label { top: .9rem } }
 
