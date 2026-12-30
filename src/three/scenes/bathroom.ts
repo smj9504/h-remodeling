@@ -530,9 +530,8 @@ function trowel(stage: Env['ctx']['stage'], m: MaterialSet) {
 function finish(env: Env) {
   const { ctx: { mats: m, stage, density }, L, W, put, gold, brass, white, porcelain } = env
   const P = L.picks, subway = P ? P.walls === 'subway' : !!L.classic, hex = P ? P.floor === 'hex' : !!L.classic, slats = P ? P.screen === 'slats' : !L.classic, niche = P?.niche !== 'none', wallSlot = P ? { slot: 'walls' } : {}, floorSlot = P ? { slot: 'floor' } : {}
-  // `matte`, and `tiled` for the tub, join the list in content/finishes.ts together with their pictures
   // Big tile: polished stone look lying in a running bond, or plain matt slabs standing upright, joint on joint
-  const matt = (P?.walls as string) === 'matte', mattFloor = (P?.floor as string) === 'matte', groutOf = (dark: boolean, plain: boolean) => (dark ? '#3a3836' : plain ? '#9a8f7e' : '#8c8074'), groutC = groutOf(!!L.stone.cA, matt), tile = (o: SurfaceOptions): LitMaterial => (matt ? m.surface('limestone', o) : m.surface('porcelain', { ...L.stone, ...o })), stone = tile(wallSlot), tint = ['#ffffff', '#f3f0ec', '#fbf9f6', '#ebe8e4', '#f6f2ed'], P2 = Math.PI / 2
+  const matt = P?.walls === 'matte', mattFloor = P?.floor === 'matte', groutOf = (dark: boolean, plain: boolean) => (dark ? '#3a3836' : plain ? '#9a8f7e' : '#8c8074'), groutC = groutOf(!!L.stone.cA, matt), tile = (o: SurfaceOptions): LitMaterial => (matt ? m.surface('limestone', o) : m.surface('porcelain', { ...L.stone, ...o })), stone = tile(wallSlot), tint = ['#ffffff', '#f3f0ec', '#fbf9f6', '#ebe8e4', '#f6f2ed'], P2 = Math.PI / 2
   // Row by row, each tile into a bed combed just before: `t` runs from the first picture with a tile to the first one with all of them
   const seq = (a: number, b: number, w: number, h: number) => (x: number, y: number): [number, number] => { const k = F(a + (b - a) * Math.min(1, Math.max(0, (Math.floor(y / 0.6) + x / w) / Math.ceil(h / 0.6)))); return [k, k] }
   const sizes = (up: boolean) => ({ ...(up ? { tw: 0.6, th: 1.2, gap: 0.002, shift: 0 } : { tw: 1.2, th: 0.6, gap: 0.003, shift: 0.5 }), lift: 0.0065, tint: up ? ['#ffffff', '#fbf9f7', '#f7f5f2'] : tint, face: [3, 2] as [number, number] }), big = sizes(matt), deckTile = sizes(mattFloor), beds: FieldItem[] = [], lay = (a: bath.TileArea) => { beds.push(...bath.layTiles({ ...a, lift: 0.0025, gap: 0.014, in: (x, y) => { const k = a.in!(x, y)[0] - 0.95 / 126; return [k, k] }, out: () => [T.done, T.done] }).items.map((i) => ({ ...i, color: undefined }))); return bath.layTiles(a) }
@@ -654,8 +653,8 @@ function finish(env: Env) {
   }
   // Tub under the window: goes in before the vanity takes up the room, rim covered until the end
   if (P?.tub !== 'none') {
-    const kind = P?.tub ?? 'slipper', tiled = (kind as string) === 'tiled', flush = tiled || kind === 'builtin'
-    if (tiled) tiledTub()
+    const kind = P?.tub ?? 'slipper', flush = kind === 'builtin' || kind === 'tiled'
+    if (kind === 'tiled') tiledTub()
     else { const tub = { slipper: bath.slipperTub, oval: bath.ovalTub, builtin: bath.builtinTub }[kind](stage, porcelain, gold); if (flush) tub.position.set(TUB[0] - 0.89, FACE, Z0 + FACE); else tub.position.set(TUB[0], FACE, TUB[1]); put(tub, on(98)); if (P) mark(m, tub, 'tub'); else covered(env) }
     if (!flush) { const fill = bath.tubFiller(stage, gold); fill.position.set(0.02, FACE, -0.745); fill.rotation.y = Math.PI; put(fill, on(105)) }
   }
