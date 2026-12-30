@@ -573,8 +573,27 @@ function ceilings(k: Kit) {
   g.push(at(wash(D2, 0.95, c, up1), x0 + 0.02, H, cz, Math.PI / 2, 0, -Math.PI / 2), at(wash(D2, 0.95, c, up1), x1 - 0.02, H, cz, Math.PI / 2, 0, Math.PI / 2), at(wash(W2, 0.95, c, up1), 0, H, z0 + 0.02, Math.PI / 2), at(wash(W2, 0.95, c, up1), 0, H, z1 - 0.02, Math.PI / 2, 0, Math.PI))
   g.push(at(wash(D2, 0.2, c, up2), x0 + 0.004, LOW + 0.03, cz, 0, Math.PI / 2), at(wash(W2, 0.2, c, up2), 0, LOW + 0.03, z0 + 0.004), at(wash(W2, 0.2, c, up2), 0, LOW + 0.03, z1 - 0.004, 0, Math.PI))
   stage.group.add(glowLayer(stage, g, lit))
+  cutCeiling(k)
 }
 const T0 = 0.013
+
+/** The dropped ceiling where the gable opens: board, framing with batts, the end of the beam in its oak box. Only a camera on its way out of the house sees it. */
+function cutCeiling({ m, stage, M }: Kit) {
+  const c = new Parts(), a = R[3], b = a + 0.168, end = m.surface('endGrain'), pink = m.surface('fiberglass', { scale: 0.6, cA: '#f3cdcb', cB: '#dfa9a8' }), ink = m.plain({ color: '#0c0d0e', rough: 0.9, envMapIntensity: 0.3 })
+  const bar = (mat: LitMaterial, y0: number, y1: number, z0: number, z1: number, x1 = b, x0 = a) => c.add(mat, at(box(x1 - x0, y1 - y0, z1 - z0, { bevel: 0, grain: 'z' }), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+  const lo = LOW + 0.0127, w = 0.038, steel = [BEAM - 0.1, BEAM + 0.1]
+  bar(M.ceiling, LOW - 0.0024, lo, R[2], R[5]); bar(ink, LOW - 0.0084, LOW - 0.0024, R[2], BEAM - 0.13, b, b - 0.02); bar(ink, LOW - 0.0084, LOW - 0.0024, BEAM + 0.13, R[5], b, b - 0.02)
+  for (const [z0, z1] of [[R[2], steel[0]], [steel[1], R[5]]]) {
+    bar(M.pine, lo, lo + w, z0, z1); bar(M.pine, HIGH - w, HIGH - 0.001, z0, z1)
+    const n = Math.max(2, Math.ceil((z1 - z0) / 0.4064)), step = (z1 - z0 - w) / n
+    for (let i = 0; i <= n; i++) { const z = z0 + i * step; bar(M.pine, lo + w, HIGH - w, z, z + w); if (i < n) bar(pink, lo + w, HIGH - w, z + w, z + step, b - 0.03) }
+  }
+  // the steel runs through its gap; blocking fills the oak box under it
+  const I = extrude([[-0.065, 0], [0.065, 0], [0.065, 0.013], [0.005, 0.013], [0.005, 0.159], [-0.005, 0.159], [-0.005, 0.013], [-0.065, 0.013]], 0.066); I.rotateY(Math.PI / 2)
+  c.add(m.plain({ color: '#5b5f60', rough: 0.55, metal: 0.25 }), at(metricUV(I, 'x'), a + 0.1 + 0.033, JOIST - 0.2, BEAM)); bar(ink, lo, HIGH - 0.001, steel[0], steel[1], a + 0.06)
+  bar(M.oak, LOW - 0.121, LOW - 0.099, BEAM - 0.13, BEAM + 0.13); for (const s of [-1, 1]) bar(M.oak, LOW - 0.099, LOW - 0.0024, BEAM + s * 0.12 - 0.01, BEAM + s * 0.12 + 0.01); bar(end, LOW - 0.099, LOW - 0.0024, BEAM - 0.11, BEAM + 0.11, b - 0.015)
+  stage.add(c.group(stage), on(100))
+}
 
 /** Finished stairs: oak treads, painted risers and stringer, square metal balusters, oak rail. */
 function stairs({ m, stage, M, frames }: Kit) {
