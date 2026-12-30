@@ -1,0 +1,174 @@
+{
+ "first": "Turn this image into a real photograph taken with a phone. Same room, same camera angle, same framing, same colours and brightness, every object unchanged and in the same place. Do not add any object, do not remove any object. Only make the surfaces and light look like a real photo: ….",
+ "next": "This is a real photograph taken with a phone. Keep everything exactly as it is: same camera angle, same colours and brightness, every object, stain, crack and wrinkle in the same place. Do not add any object, do not remove any object. Only where a surface still looks smooth or computer made, make it look like a real photo: ….",
+ "strips": {
+  "basement": [
+   [
+    0,
+    37,
+    "an old unfinished basement with rough sawn floor joists with nail marks, dull galvanized duct, worn cardboard boxes, wrinkled white vinyl insulation, painted concrete block, and a swept bare concrete floor with a few faint old stains and no debris"
+   ],
+   [
+    38,
+    44,
+    "an old basement being cleared out before the work, with rough sawn floor joists with nail marks, dull galvanized duct, bare concrete block with old stains and dust, and a dusty bare concrete floor"
+   ],
+   [
+    45,
+    57,
+    "a basement floor being broken up for new drains, with a worn dusty concrete slab, rough broken concrete edges, moist brown soil, gravel, scuffed tools and painted concrete block"
+   ],
+   [
+    58,
+    75,
+    "a basement being framed, with rough construction lumber with knots and stamps, foam board, a dusty concrete floor and scuffed tools"
+   ],
+   [
+    76,
+    91,
+    "a basement with new drywall, joint compound and primer slightly uneven under the light, and a dusty concrete floor"
+   ],
+   [
+    92,
+    111,
+    "a basement near the end of the work, with matte painted drywall, natural oak with real grain, paper and tape on the floor and scuffed tools"
+   ],
+   [
+    112,
+    126,
+    "a finished basement living room with woven fabrics with soft seams and creases, natural oak with fine grain, honed stone, matte painted walls and clean smooth floor boards"
+   ]
+  ],
+  "kitchen": [
+   [
+    0,
+    38,
+    "a dated 1980s American kitchen with worn oak cabinets with open grain, scuffed vinyl floor, dull laminate and slightly yellowed walls"
+   ],
+   [
+    39,
+    43,
+    "a dated kitchen being emptied, with worn oak, scuffed vinyl floor, dust and slightly yellowed walls"
+   ],
+   [
+    44,
+    56,
+    "a kitchen being torn out, with broken gypsum drywall with torn paper edges and crumbled white cores, splintered wood, old studs with nails, fibreglass insulation and grey dust on everything"
+   ],
+   [
+    57,
+    68,
+    "a kitchen stripped to the studs, with rough construction lumber with knots and stamps, worn plywood subfloor with dust and stains and scuffed tools"
+   ],
+   [
+    69,
+    81,
+    "a kitchen with new drywall, joint compound and primer slightly uneven under the light, and a dusty plywood floor"
+   ],
+   [
+    82,
+    105,
+    "a kitchen being fitted, with natural oak floor boards with fine grain, plywood cabinet boxes, paper and tape on the floor and matte painted walls"
+   ],
+   [
+    106,
+    126,
+    "a finished white shaker kitchen with satin painted wood, natural oak with fine grain, polished quartz with soft veins, brushed gold and clean smooth floor boards"
+   ]
+  ],
+  "bathroom": [
+   [
+    0,
+    38,
+    "a dated 1980s American bathroom with small ceramic tile with slightly grey grout, worn brass, cultured marble and slightly yellowed walls"
+   ],
+   [
+    39,
+    43,
+    "a dated bathroom being emptied, with small ceramic tile with grey grout, worn brass and dust"
+   ],
+   [
+    44,
+    56,
+    "a bathroom being torn out, with broken gypsum drywall with torn paper edges and crumbled white cores, broken tile, old water stained studs and joists with nails, and grey dust on everything"
+   ],
+   [
+    57,
+    69,
+    "a bathroom stripped to the studs, with rough construction lumber with knots and stamps, new pipes with printed lettering, dust and scuffed tools"
+   ],
+   [
+    70,
+    87,
+    "a shower being built, with cement board, brushed waterproofing membrane with visible brush marks, thinset and dust"
+   ],
+   [
+    88,
+    105,
+    "a bathroom being tiled, with natural stone look porcelain tile, grey thinset smears, dust and scuffed tools"
+   ],
+   [
+    106,
+    126,
+    "a finished bathroom with honed marble look porcelain tile with natural veins, natural oak slats with fine grain, brushed gold with soft reflections, clear glass and a glossy white tub"
+   ]
+  ],
+  "decking": [
+   [
+    0,
+    38,
+    "the back of a white American colonial house, with real grass, leafy trees, slightly weathered vinyl siding and natural daylight, and an old grey deck with weathered cracked boards and peeling stain"
+   ],
+   [
+    39,
+    55,
+    "the back of a white American colonial house, with real grass, leafy trees, slightly weathered vinyl siding and natural daylight, and an old deck being torn down, with weathered splintered boards, rusty nails, trampled grass and bare soil"
+   ],
+   [
+    56,
+    105,
+    "the back of a white American colonial house, with real grass, leafy trees, slightly weathered vinyl siding and natural daylight, and a new deck being built, with green tinted pressure treated lumber with knots and stamps, trampled soil and scuffed tools"
+   ],
+   [
+    106,
+    126,
+    "the back of a white American colonial house, with real grass, leafy trees, slightly weathered vinyl siding and natural daylight, and a finished deck with matte composite boards with fine embossed grain, white railing and woven outdoor fabrics"
+   ]
+  ],
+  "exterior": [
+   [
+    0,
+    62,
+    "a white American colonial house in Virginia, with real grass with uneven blades, leafy trees, slightly weathered siding, asphalt shingles and natural daylight"
+   ]
+  ],
+  "exterior-basement": [
+   [
+    0,
+    30,
+    "an American colonial house and its old unfinished basement, with real materials, slight wear and natural light"
+   ]
+  ],
+  "basement-kitchen": [
+   [
+    0,
+    30,
+    "the inside of an American house, with matte painted walls, natural oak with fine grain, woven fabrics and natural light"
+   ]
+  ],
+  "kitchen-bathroom": [
+   [
+    0,
+    30,
+    "the inside of an American house, with matte painted walls, natural oak with fine grain, ceramic tile and natural light"
+   ]
+  ],
+  "bathroom-decking": [
+   [
+    0,
+    30,
+    "the inside of an American house and its back yard, with matte painted walls, natural oak with fine grain, real grass and natural light"
+   ]
+  ]
+ }
+}

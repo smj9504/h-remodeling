@@ -59,7 +59,7 @@ def expose(x, ex, lo, hi, P):
     return c
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--exposure', type=float, default=1.88); ap.add_argument('--smooth', type=float, default=1.5, help='how many frames the exposure takes to adapt, as an eye does when a lamp goes off'); ap.add_argument('--floor', type=float, default=.37, help='never darker than this on average, also when the power is off'); ap.add_argument('--quality', type=int, default=80)
+    ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--exposure', type=float, default=1.88); ap.add_argument('--smooth', type=float, default=1.5, help='how many frames the exposure takes to adapt, as an eye does when a lamp goes off'); ap.add_argument('--floor', type=float, default=.37, help='never darker than this on average, also when the power is off'); ap.add_argument('--quality', type=int, default=80); ap.add_argument('--plain', action='store_true', help='lossless, without grain and labels: what tools/polish.py starts from'); ap.add_argument('--worn', help='folder with the pictures tools/polish.py made of the plain ones, to be finished in place of the renders')
     a = ap.parse_args(); from PIL import Image; look = json.load(open(a.look)); F = sorted(glob.glob(a.src + '/[0-9][0-9][0-9].npy')); os.makedirs(a.out, exist_ok=True)
     I = [json.load(open(f[:-4] + '.json')) if os.path.exists(f[:-4] + '.json') else {} for f in F]
     # Moments of a move close to a room: part of the light comes from a second picture, with the room by itself (tools/film.mjs)
@@ -73,7 +73,9 @@ if __name__ == '__main__':
     k = np.exp(-np.arange(-9, 10) ** 2 / (2 * a.smooth ** 2)); k /= k.sum(); pad = np.pad(e, 9, mode='reflect', reflect_type='odd') if len(e) > 9 else np.pad(e, 9, mode='edge'); e = np.exp(np.convolve(pad, k, 'valid')) if len(e) > 9 else np.exp(e)
     print('exposure', e.round(2), flush=True)
     for f, x, q, g, p in zip(F, e, I, own, S):
-        o = crisp(grade(load(f, g), x, p), p) * 255
+        n = os.path.basename(f)[:-4]
+        if a.plain: Image.fromarray((np.clip(crisp(grade(load(f, g), x, p), {**p, 'grain': 0}), 0, 1) * 255 + .5).astype(np.uint8)).save(f'{a.out}/{n}.png', compress_level=1); continue
+        o = (crisp(np.asarray(Image.open(f'{a.worn}/{n}.png').convert('RGB')) / 255., {**p, 'crisp': 0}) if a.worn else crisp(grade(load(f, g), x, p), p)) * 255
         if os.path.exists(f[:-4] + '-over.png'): v = np.asarray(Image.open(f[:-4] + '-over.png').convert('RGBA')).astype(np.float32); al = v[..., 3:] / 255; o = o * (1 - al) + v[..., :3] * al  # labels and flames
-        n = os.path.basename(f)[:-4]; Image.fromarray((np.clip(o, 0, 255) + .5).astype(np.uint8)).save(f'{a.out}/{n}.webp', quality=a.quality, method=5)
+        Image.fromarray((np.clip(o, 0, 255) + .5).astype(np.uint8)).save(f'{a.out}/{n}.webp', quality=a.quality, method=5)
         if q.get('texts'): json.dump(dict(texts=q['texts'], notes=q['notes']), open(f'{a.out}/{n}.json', 'w'))
