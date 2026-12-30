@@ -6,13 +6,27 @@ import type { Stage } from '../engine/stage'
 const M = (s: Stage) => s.mats
 
 export function ladder(s: Stage, h = 1.8): THREE.Group {
-  const g = new THREE.Group(), fg = M(s).plain({ color: '#b94b1c', rough: 0.62 }), al = M(s).surface('brushed', { color: '#c9ccce', rough: 1.4 }), n = Math.round(h / 0.3), a = 0.22
-  const rail = (side: number, z: number, rot: number, w0: number) => at(box(0.07, h, 0.028, { bevel: 0.003 }), side * w0, h / 2, z, rot, 0, side * 0.045)
-  g.add(s.mesh(merge([rail(1, 0.22, -a * 0.55, 0.24), rail(-1, 0.22, -a * 0.55, 0.24), rail(1, -0.24, a * 0.6, 0.23), rail(-1, -0.24, a * 0.6, 0.23)]), fg))
+  const g = new THREE.Group(), fg = M(s).plain({ color: '#b9582c', rough: 0.5 }), al = M(s).surface('brushed', { color: '#b9bcbd', rough: 1.3 }), n = Math.round(h / 0.3)
+  // rails are channels: a web with two lips turned inwards
+  const channel = () => merge([box(0.006, h, 0.076, { bevel: 0.001 }), at(box(0.026, h, 0.005, { bevel: 0.001 }), 0, 0, 0.0355), at(box(0.026, h, 0.005, { bevel: 0.001 }), 0, 0, -0.0355)])
+  // where the outside of a rail stands at a height: front legs carry the steps, back legs the braces; all four end inside the cap
+  const X0 = 0.285, X1 = 0.168, F = (y: number) => 0.4 - (0.355 * y) / h, K = (y: number) => -0.42 + (0.365 * y) / h, W = (y: number) => X0 + ((X1 - X0) * y) / h, leanX = Math.atan2(X0 - X1, h), leanF = Math.atan2(0.355, h), leanK = Math.atan2(0.365, h)
+  const rail = (side: number, back: boolean) => at(at(channel(), side < 0 ? 0.003 : -0.003, 0, 0), side * W(h / 2), h / 2, (back ? K : F)(h / 2), back ? leanK : -leanF, 0, side * leanX)
+  g.add(s.mesh(merge([rail(1, false), rail(-1, false), rail(1, true), rail(-1, true)]), fg))
   const st: THREE.BufferGeometry[] = []
-  for (let i = 1; i < n; i++) { const y = i * 0.3, k = y / h; st.push(at(box(0.5 - 0.17 * k, 0.022, 0.085, { bevel: 0.002 }), 0, y, 0.42 - 0.4 * k)) }
-  for (let i = 1; i < 4; i++) { const y = (i * h) / 4, k = y / h; st.push(at(box(0.47 - 0.17 * k, 0.02, 0.02, { bevel: 0.002 }), 0, y, -0.46 + 0.44 * k)) }
-  g.add(s.mesh(merge(st), al), s.mesh(box(0.36, 0.05, 0.17, { bevel: 0.01 }), M(s).plain({ color: '#22252a', rough: 0.6 }), [0, h, 0]))
+  for (let i = 1; i < n; i++) { // treads: a folded tray with ribs along it, riveted to the rails through a bracket, a brace under the lowest
+    const y = i * (h / n), w = 2 * W(y) - 0.014, z = F(y); st.push(at(box(w, 0.0025, 0.083, { bevel: 0 }), 0, y, z), at(box(w, 0.03, 0.0025, { bevel: 0 }), 0, y - 0.015, z + 0.041), at(box(w, 0.03, 0.0025, { bevel: 0 }), 0, y - 0.015, z - 0.041), ...Array.from({ length: 9 }, (_, j) => at(box(w - 0.006, 0.0028, 0.0042, { bevel: 0 }), 0, y + 0.0024, z - 0.034 + j * 0.0085)))
+    for (const q of [1, -1]) { st.push(at(box(0.003, 0.055, 0.07, { bevel: 0 }), q * (w / 2 - 0.002), y - 0.026, z)); for (const [dy, dz] of [[-0.012, 0.022], [-0.012, -0.022], [-0.042, 0]]) st.push(at(cyl(0.0052, 0.0044, 0.003, 12, 'x'), q * (W(y) + 0.0035), y + dy, z + dz)) }
+    if (i === 1) for (const q of [1, -1]) st.push(pipe([[q * (w / 2 - 0.01), y - 0.13, F(y - 0.13)], [q * 0.09, y - 0.018, z]], 0.006, 0.001))
+  }
+  for (let i = 1; i < 4; i++) { const y = (i * h) / 4; st.push(at(box(2 * W(y) - 0.012, 0.022, 0.018, { bevel: 0.002 }), 0, y, K(y))) }
+  // spreaders, folded open halfway up
+  for (const q of [1, -1]) { const y = h * 0.46; st.push(at(box(0.004, 0.019, F(y) - K(y), { bevel: 0 }), q * (W(y) - 0.014), y + 0.012, (F(y) + K(y)) / 2)); st.push(at(cyl(0.009, 0.009, 0.012, 14, 'x'), q * (W(y) - 0.014), y + 0.012, (F(y) + K(y)) / 2)) }
+  // warning labels and load rating, half worn off; rubber feet
+  const tag = (y: number, l: number, side: number) => at(box(0.0008, l, 0.058, { bevel: 0 }), side * (W(y) + 0.0006), y, F(y), -leanF, 0, side * leanX)
+  g.add(s.mesh(merge([tag(1.32 * (h / 1.8), 0.16, 1), tag(0.96 * (h / 1.8), 0.1, -1)]), M(s).plain({ color: '#d9d6cb', rough: 0.6 })), s.mesh(merge([tag(1.12 * (h / 1.8), 0.09, 1), tag(1.36 * (h / 1.8), 0.07, -1)]), M(s).plain({ color: '#c9a227', rough: 0.6 })))
+  g.add(s.mesh(merge([1, -1].flatMap((q) => [at(box(0.036, 0.055, 0.088, { bevel: 0.004 }), q * (W(0.025) - 0.012), 0.0275, F(0.025)), at(box(0.036, 0.055, 0.088, { bevel: 0.004 }), q * (W(0.025) - 0.012), 0.0275, K(0.025))])), M(s).plain({ color: '#232323', rough: 0.85 })))
+  g.add(s.mesh(merge(st), al), s.mesh(merge([at(box(0.385, 0.052, 0.205, { bevel: 0.009 }), 0, h - 0.004, -0.004), at(box(0.3, 0.012, 0.03, { bevel: 0.004 }), 0, h + 0.026, 0.07), at(box(0.3, 0.012, 0.03, { bevel: 0.004 }), 0, h + 0.026, -0.078), ...[-0.12, 0, 0.12].map((q) => at(cyl(0.021, 0.021, 0.004, 20), q, h + 0.0235, -0.004))]), M(s).plain({ color: '#26282b', rough: 0.62 })))
   return g
 }
 export function bucket(s: Stage, color = '#e8e6df', o: { lid?: boolean; mud?: string } = {}): THREE.Group {

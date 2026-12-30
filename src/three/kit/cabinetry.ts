@@ -102,23 +102,25 @@ export function barPull(len = 0.16, r = 0.0055): Geo {
 
 /** Horizontal slab from an outline in plan (x, z), top surface at y=0. */
 export function slab(outline: V2[], t: number, holes: V2[][] = [], uv: V2 = [0, 0]): Geo {
-  const g = extrude(outline, t, { bevel: 0.0025, holes }); g.rotateX(Math.PI / 2); g.translate(0, -t / 2, 0)
+  const g = extrude(outline, t, { bevel: 0.0035, holes }); g.rotateX(Math.PI / 2); g.translate(0, -t / 2, 0)
   return metricUV(g, 'x', uv)
 }
 export const rect = (x0: number, z0: number, x1: number, z1: number): V2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
 
 /** Island stone: top plus waterfall legs with the pattern folded over the mitre. Centred in x/z, floor at y=0. */
 export function waterfall(L: number, D: number, H: number, t: number, uv: V2 = [0, 0]): Geo {
-  const parts: [Geo, number][] = [[at(box(L, t, D, { bevel: 0.002 }), 0, H - t / 2, 0), 0], [at(box(t, H - t, D, { bevel: 0.002 }), L / 2 - t / 2, (H - t) / 2, 0), 1], [at(box(t, H - t, D, { bevel: 0.002 }), -L / 2 + t / 2, (H - t) / 2, 0), -1]]
-  return merge(parts.map(([g, side]) => {
-    const p = g.attributes.position, n = g.attributes.normal, q = g.attributes.uv as THREE.BufferAttribute
-    for (let i = 0; i < p.count; i++) {
-      const drop = H - p.getY(i), nz = Math.abs(n.getZ(i)) > 0.7
-      const u = side ? p.getX(i) + side * drop * (nz ? 0 : 1) : p.getX(i), v = nz ? Math.sign(n.getZ(i)) * D / 2 + (side ? drop * 0.6 : Math.sign(n.getZ(i)) * drop) : p.getZ(i)
-      q.setXY(i, u + uv[0], v + uv[1])
+  // one piece in section, so the faces meet in a true mitre; the outer corners are eased like all other edges
+  const e = 0.003, h = L / 2, i0 = h - t, g = extrude([[-h, 0], [-i0, 0], [-i0, H - t], [i0, H - t], [i0, 0], [h, 0], [h, H - e], [h - e, H], [-h + e, H], [-h, H - e]], D, { bevel: 0.003 })
+  const p = g.attributes.position, n = g.attributes.normal, q = g.attributes.uv as THREE.BufferAttribute
+  for (let i = 0; i < p.count; i += 3) {
+    // the whole triangle goes to one face of the slab: top, legs, or the narrow front and back
+    const mx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, my = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, nz = Math.abs(n.getZ(i)) > 0.7, leg = nz ? my < H - Math.min(t, h - Math.abs(mx) + 0.002) : Math.abs(n.getX(i)) > 0.71, side = Math.sign(mx), sz = Math.sign(n.getZ(i))
+    for (let j = i; j < i + 3; j++) {
+      const drop = H - p.getY(j), x = p.getX(j)
+      q.setXY(j, (leg ? side * (h + drop) : x) + uv[0], (nz ? sz * (D / 2 + (leg ? h - Math.abs(x) : drop)) : p.getZ(j)) + uv[1])
     }
-    return g
-  }))
+  }
+  return g
 }
 
 // ---- hood -------------------------------------------------------------------------------------------

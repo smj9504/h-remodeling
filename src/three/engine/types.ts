@@ -31,6 +31,8 @@ export interface Lamp {
   distance?: number
   /** Only the first few shadowed lamps of a room get a shadow map */
   shadow?: boolean
+  /** Stands in for a group of recessed lights in the live view. The path tracer lights each of them by itself (userData.can on their lenses) and leaves this one out. */
+  stand?: boolean
 }
 
 export interface SunState {

@@ -1,0 +1,58 @@
+{
+  "about": "Wording for tools/detail.py: what the surfaces of \"Try your finishes\" are, one entry for every material in src/content/finishes.ts. A material without an entry is left out.",
+  "first": "Turn this image into a real photograph taken with a phone. Same room, same camera angle, same framing, same colours and brightness, every object unchanged and in the same place. Do not add any object, do not remove any object. Only make the surfaces and light look like a real photo: ….",
+  "rooms": {
+    "kitchen": {
+      "room": "a finished shaker kitchen with …, soft satin brass, brushed stainless steel, tan leather stools with oak legs",
+      "cabinets": {
+        "white": "satin painted white wood",
+        "navy": "satin painted navy blue wood",
+        "green": "satin painted deep green wood",
+        "oak": "honey brown natural oak cabinets with fine grain",
+        "paleoak": "light natural oak cabinets with fine straight grain"
+      },
+      "countertop": {
+        "veined": "polished white quartz with soft grey veins",
+        "plain": "polished plain white quartz",
+        "dark": "honed near-black stone with a few thin pale veins"
+      },
+      "backsplash": {
+        "zellige": "off-white hand-glazed tile with a slightly uneven surface",
+        "subway": "glossy white subway tile",
+        "stacked": "glossy white stacked tile",
+        "large": "large matte off-white porcelain tile"
+      },
+      "floor": {
+        "oak": "clean smooth light oak floor boards",
+        "walnut": "clean smooth dark walnut floor boards",
+        "stone": "honed light grey stone-look floor tile"
+      }
+    },
+    "bathroom": {
+      "room": "a finished bathroom with …, polished chrome with soft reflections, clear glass",
+      "walls": {
+        "warm": "honed warm marble look porcelain wall tile with natural veins",
+        "charcoal": "honed charcoal marble look porcelain wall tile with quiet pale veins",
+        "subway": "glossy white subway wall tile"
+      },
+      "floor": {
+        "warm": "honed warm marble look floor tile",
+        "charcoal": "honed charcoal marble look floor tile",
+        "hex": "small white marble hexagon floor tile"
+      },
+      "tub": {
+        "slipper": "a glossy white tub",
+        "oval": "a glossy white tub",
+        "builtin": "a glossy white built-in tub"
+      },
+      "wood": {
+        "oak": "a natural oak vanity with fine grain",
+        "white": "a satin painted white vanity",
+        "walnut": "a walnut vanity with fine grain"
+      },
+      "screen": {
+        "slats": "natural oak slats with fine grain"
+      }
+    }
+  }
+}

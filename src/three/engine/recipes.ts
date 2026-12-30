@@ -24,6 +24,7 @@ float flakePaint=ss(.5,.56,fbm(uv,ivec2(14,8),6,S+81)); col=mix(col,vec3(.13,.02
 col=mix(col,vec3(.055,.07,.03),moss*.42); col=mix(col,vec3(.018,.014,.01),crack*.8); h=h-.7*crack+flakePaint*.2; rough=.86+.1*fib;` },
   composite: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0008, cA: '#8a7360', cB: '#6d5847', cC: '#4b3b2f', k: [7, 0.05, 0.6, 0.8], seed: 39, glsl: WOOD + /* glsl */ `
 float st=fbm(vec2(uv.x,uv.y),ivec2(1,24),3,S+66); col=mix(cA,cB,sat(st*1.3-.15)); col=mix(col,cC,sat(pore*.3+ss(.6,1.,ring)*.28)); h=.6-.6*pore-.25*ss(.6,1.,ring); rough=.62+.12*fib;` },
+  lvpOak: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0004, glsl: WOOD, cA: '#c9a679', cB: '#b08a5b', cC: '#7d5c38', k: [7, 0.05, 0.55, 0.8], seed: 46 },
   lvpGreige: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0004, glsl: WOOD, cA: '#a8977f', cB: '#8b7862', cC: '#5e4f40', k: [8, 0.06, 0.7, 1], seed: 45 },
   marbleGreige: { size: [2.4, 2.4], res: [2048, 2048], relief: 0.0001, cA: '#d3cabd', cB: '#bcb0a0', cC: '#f3eee6', seed: 51, glsl: /* glsl */ `
 vec2 r=vec2(uv.x+uv.y,uv.y*2.-uv.x); vec2 p=warp(uv,ivec2(3,3),.12,S); float cloud=fbm(p,ivec2(4,5),6,S+2); float fine=fbm(warp(uv,ivec2(9,9),.05,S+6),ivec2(26,30),4,S+8);
@@ -43,10 +44,10 @@ float c=fbm(warp(uv,ivec2(3,3),.1,S),ivec2(3,3),6,S+1); float f=fbm(uv,ivec2(60,
 vec3 cw=worley(warp(uv,ivec2(7,7),.09,S+44),ivec2(2,2),S+45); float cr=(1.-ss(.0,.0055,cw.y-cw.x))*ss(.46,.6,fbm(uv,ivec2(2,2),3,S+46)); float pit=ss(.8,.9,fbm(uv,ivec2(190,190),2,S+23));
 float trowel=fbm(warp(uv,ivec2(2,2),.4,S+80),ivec2(5,28),3,S+81);
 col=mix(cB,cA,ss(.25,.75,c)); col*=.9+.2*f; col=mix(col,cC,st*k.x); col=mix(col,cC*.4,cr*.75*k.y); col*=1.-.25*pit; h=.55+.18*(f-.5)-.3*pit-.55*cr*k.y+.12*trowel; rough=.8+.12*f-.2*st*k.x+.05*trowel; metal=0.;`, k: [0.7, 1, 0, 0] },
-  cmu: { size: [1.6256, 1.6256], res: [2048, 2048], relief: 0.007, cA: '#9a958c', cB: '#7f7a72', cC: '#a9a49b', seed: 75, glsl: /* glsl */ `
+  cmu: { size: [1.6256, 1.6256], res: [2048, 2048], relief: 0.007, cA: '#99958d', cB: '#87837b', cC: '#918d85', seed: 75, glsl: /* glsl */ `
 vec2 g=vec2(4.,8.); vec2 p=uv*g; float row=floor(p.y); p.x+=.5*mod(row,2.); vec2 c=floor(p); vec2 f=fract(p); vec3 r=h3(pmod(ivec2(c),ivec2(g)),S);
 vec2 e=min(f,1.-f)*vec2(.4064,.2032); float m=ss(.0035,.0085,min(e.x,e.y)); float f1=fbm(uv,ivec2(120,120),4,S+3); float big=fbm(uv,ivec2(5,5),4,S+6); float pit=ss(.62,.8,fbm(uv,ivec2(230,230),2,S+9));
-col=mix(cC*.82,mix(cA,cB,r.x*.8+.3*big),m); col*=.84+.34*f1; col*=1.-.35*pit*m; float eff=ss(.6,.78,fbm(uv+.3,ivec2(3,2),5,S+19)); col=mix(col,vec3(.62,.6,.57),eff*.28); h=mix(.2,.72,m)+.2*(f1-.5)-.22*pit*m; rough=.93; metal=0.;` },
+col=mix(cC*.86,mix(cA,cB,r.x*.75+.3*big),m); col*=.84+.34*f1; col*=1.-.35*pit*m; float eff=ss(.62,.8,fbm(uv+.3,ivec2(3,2),5,S+19)); col=mix(col,vec3(.52,.50,.47),eff*.12); h=mix(.2,.72,m)+.2*(f1-.5)-.22*pit*m; rough=.93; metal=0.;` },
   drywall: { size: [1.2, 1.2], res: [512, 512], relief: 0.0006, cA: '#ffffff', seed: 81, glsl: /* glsl */ `
 float a=fbm(uv,ivec2(70,70),4,S); float b=fbm(uv,ivec2(6,6),4,S+3); col=cA*(.975+.03*b); h=a; rough=.88+.06*a; metal=0.;` },
   drywallRaw: { size: [2.44, 2.44], res: [1024, 1024], relief: 0.0006, cA: '#c9c6bd', cB: '#ece9e2', seed: 82, glsl: /* glsl */ `
@@ -56,7 +57,7 @@ float mud=max(max(seam,sv),scr); float fine=fbm(uv,ivec2(160,160),3,S+5); col=mi
   /** Framing that has been in a wall for forty years: darker, water-marked, dusty */
   /** Clear birch plywood: the inside of a cabinet box. Pale, even, no knots */
   birch: { size: [2.4, 1.2], res: [1024, 1024], relief: 0.0002, glsl: WOOD, cA: '#e9d6b2', cB: '#dfc79c', cC: '#cbad7e', k: [3, 0.04, 0.35, 0.8], seed: 33 },
-  pineOld: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0007, cA: '#b08d60', cB: '#94703f', cC: '#6b4a2a', k: [6, 0.06, 0.7, 1], seed: 23, glsl: WOOD + /* glsl */ `
+  pineOld: { size: [2.4, 0.6], res: [2048, 1024], relief: 0.0007, cA: '#c2a37c', cB: '#aa895f', cC: '#7c5c3b', k: [6, 0.06, 0.7, 1], seed: 23, glsl: WOOD + /* glsl */ `
 float d=fbm(uv,ivec2(6,2),5,S+50); col*=mix(vec3(1.),vec3(.56,.5,.43),ss(.42,.7,d)); col=mix(col,vec3(.09,.06,.04),ss(.64,.76,fbm(uv,ivec2(3,8),5,S+51))*.5);
 col=mix(col,vec3(.56,.53,.48),ss(.5,.82,fbm(uv,ivec2(36,9),5,S+52))*.4); h-=.25*ss(.6,.75,fbm(uv,ivec2(5,60),3,S+53)); rough=.88;` },
   /** Plywood subfloor after the old finish is scraped off: seams, glue swirls, water stains, trodden plaster dust */
@@ -95,8 +96,9 @@ col=mix(cA,cB,r.x); col=mix(col,cC,step(.72,r.z)*.6); col*=.6+.8*gr; col*=.85+.3
 float a=fbm(warp(uv,ivec2(4,4),.15,S),ivec2(6,9),6,S+2); float f=fbm(uv,ivec2(110,110),3,S+5); col=cA*(.95+.08*a); h=.7*a+.3*f; rough=.86; metal=0.;` },
   brushed: { size: [0.6, 0.6], res: [1024, 1024], relief: 0.00004, cA: '#ffffff', seed: 111, glsl: /* glsl */ `
 float s=fbm(uv,ivec2(3,420),3,S); float s2=fbm(uv,ivec2(9,900),2,S+3); float sm=fbm(uv,ivec2(5,5),4,S+7); col=cA*(.94+.08*s); h=.5*s+.5*s2; rough=k.x+.16*(s-.5)+.08*(sm-.5); metal=1.;`, k: [0.3, 0, 0, 0] },
-  galvanized: { size: [0.8, 0.8], res: [512, 512], relief: 0.0001, cA: '#b9bdc0', cB: '#90959a', seed: 113, glsl: /* glsl */ `
-vec3 w=worley(warp(uv,ivec2(6,6),.05,S),ivec2(26,26),S); col=mix(cA,cB,w.z); h=.5+.1*w.z; rough=.34+.2*w.z; metal=1.;` },
+  // hot-dipped sheet: small crystals a few per cent apart, a dull bloom over them
+  galvanized: { size: [0.8, 0.8], res: [1024, 1024], relief: 0.00002, cA: '#c6c9ca', cB: '#a9adaf', seed: 113, glsl: /* glsl */ `
+vec3 w=worley(warp(uv,ivec2(12,12),.02,S),ivec2(58,58),S),v=worley(uv+.37,ivec2(37,37),S+5); float z=w.z*.6+v.z*.4-.5,n=fbm(uv,ivec2(3,3),4,S+8)-.5; col=mix(cA,cB,sat(.42+.34*z+.5*n)); h=.5+.1*z; rough=.40+.07*z+.10*n; metal=.8;` },
   linen: { size: [0.25, 0.25], res: [1024, 1024], relief: 0.0008, cA: '#ffffff', seed: 117, glsl: /* glsl */ `
 vec2 p=uv*vec2(96.); vec2 j=vec2(gnoise(uv*vec2(12,96),ivec2(12,96),S),gnoise(uv*vec2(96,12),ivec2(96,12),S+3)); float ox=mod(floor(p.x)+floor(p.y),2.); vec2 f=fract(p)-.5;
 float wa=cos(f.x*3.1416)*(.7+.6*j.x),we=cos(f.y*3.1416)*(.7+.6*j.y); float t=mix(wa,we,ox); float mel=fbm(uv,ivec2(6,6),4,S+9); float th=mix(j.y,j.x,ox); col=cA*(.62+.36*t)*(.86+.28*th)*(.94+.12*mel); h=t; rough=.95; metal=0.;` },

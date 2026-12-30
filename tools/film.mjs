@@ -1,22 +1,23 @@
 /**
  * Render a scroll strip the slow, real way: moments of the 3D scene go to a path tracer, so light, glass and shadows behave as in a photograph.
- *   node tools/film.mjs kitchen [--set wide|tall] [--n 127] [--spp 5] [--quality 80] [--work .assets/film] [--out public/frames]
+ *   node tools/film.mjs kitchen [--set wide|tall] [--n 127] [--spp 8] [--quality 80] [--work .assets/film] [--out public/frames]
  *   strips: exterior | basement | kitchen | bathroom | decking | exterior-basement | basement-kitchen | ...
+ *   --polish         have an open image model retouch key moments as photographs (tools/polish.py; needs KLEIN, the folder with FLUX.2 klein 4B) and carry what it adds to the rest
  *   --only 0,20,63   just look at these moments (they land in <work>, nothing is planned or filled)
  * 1. plan: quick live pictures tell which moments have to be rendered, and which can be laid out exactly from their neighbours
  * 2. render those   3. fill in the rest   4. develop
- * Needs BPY_PYTHON (Python with bpy) and PHOTO_PYTHON (numpy, scipy, opencv, Pillow). Finished moments are kept: a stopped run can simply be started again. Then run tools/manifest.mjs.
+ * Needs BPY_PYTHON (Python with bpy and OpenEXR) and PHOTO_PYTHON (numpy, scipy, opencv, Pillow). Finished moments are kept: a stopped run can simply be started again. Then run tools/manifest.mjs.
  */
 import { existsSync } from 'node:fs'
 import { link, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { args, openStudio } from './lib.mjs'
 
 const a = args(), strip = a._[0], set = a.set ?? 'wide', move = strip.includes('-'), ORDER = ['exterior', 'basement', 'kitchen', 'bathroom', 'decking'], skip = JSON.parse(await readFile('tools/look.json', 'utf8')).skip ?? []
 const n = +(a.n ?? (move ? 31 : strip === 'exterior' ? 63 : 127)), [w, h] = set === 'tall' ? [720, 1280] : [1440, 810], only = String(a.only ?? '').split(',').filter(Boolean).map(Number)
 const dir = `${a.work ?? '.assets/film'}/${set}/${strip}`, inbox = dir + '/in', raw = dir + '/raw', all = dir + '/all', id = (i) => String(i).padStart(3, '0'), t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${strip} ${set}: ${m}`)
 const bpy = process.env.BPY_PYTHON ?? 'python3', py = process.env.PHOTO_PYTHON ?? 'python3'
-const run = (cmd, argv) => { const s = { dead: null }; s.done = new Promise((ok, no) => { const c = spawn(cmd, argv.map(String), { stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; const see = (d) => { for (const l of String(d).split('\n')) if (/^frame|^plan|Error|error/.test(l)) log(l) }; c.stdout.on('data', see); c.stderr.on('data', (d) => { err = (err + d).slice(-1500) }); c.on('close', (k) => (k ? no(new Error(`${argv[0]} stopped (${k}): ${err}`)) : ok())) }); s.done.catch((e) => { s.dead = e }); return s }
+const run = (cmd, argv) => { const s = { dead: null }; s.done = new Promise((ok, no) => { const c = spawn(cmd, argv.map(String), { stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; const see = (d) => { for (const l of String(d).split('\n')) if (/^frame|^plan|s key |Error|error/.test(l)) log(l) }; c.stdout.on('data', see); c.stderr.on('data', (d) => { err = (err + d).slice(-1500) }); c.on('close', (k) => (k ? no(new Error(`${argv[0]} stopped (${k}): ${err}`)) : ok())) }); s.done.catch((e) => { s.dead = e }); return s }
 
 let studio = null
 const page = async () => {
@@ -41,6 +42,31 @@ const fresh = async () => { await rm(inbox, { recursive: true, force: true }); a
 const FADE = 7, alone = (i) => { const e = Math.min(i, n - 1 - i), end = i < n / 2 ? 'a' : 'b', t = e / FADE; return move && e && t < 1 && !['exterior', 'decking'].includes(strip.split('-')[end === 'a' ? 0 : 1]) ? { end, k: 1 - t * t * (3 - 2 * t) } : null }
 const info = async (i, to, r) => { const { overlay, ...rest } = r; if (overlay) await writeFile(`${to}/${i}-over.png`, Buffer.from(overlay.split(',')[1], 'base64')); else await rm(`${to}/${i}-over.png`, { force: true }); await writeFile(`${to}/${i}.json`, JSON.stringify(rest)) }
 
+/** The retouch: plain pictures; key moments as far apart as the one before still shows nearly all there is to see; those through the model; what it added laid on all of them */
+async function polish(from) {
+  const plain = dir + '/plain', tab = dir + '/tab', layers = dir + '/layers', worn = dir + '/worn', K = [0]
+  await run(py, ['tools/film.py', from, plain, '--plain']).done; await mkdir(tab, { recursive: true }); await mkdir(layers, { recursive: true })
+  const table = async (i, pair) => {
+    const to = `${tab}/${id(i)}`; if (existsSync(to + '.json') && JSON.parse(await readFile(to + '.json', 'utf8')).pair.join() === pair.join()) return
+    const p = await page(), [file, r] = await Promise.all([p.waitForEvent('download'), p.evaluate((o) => window.studio.motion(o), { strip, order: ORDER, p: P(i), pairs: [pair.map(P)], w, h, skip, glass: true })])
+    await file.saveAs(to + '.bin'); await writeFile(to + '.json', JSON.stringify({ i, pair, w, h, ...r }))
+  }
+  await table(0, [0, 1])
+  while (K.at(-1) < n - 1) {
+    const a0 = K.at(-1), work = !move && strip !== 'exterior' && P(a0) > 0.28 && P(a0) < 0.86; let b = a0 + 1
+    for (const step of work ? [8, 6, 4, 3, 2] : [16, 12, 9, 6, 4, 2]) {
+      const t = Math.min(a0 + step, n - 1); if (t <= a0 + 1) break
+      await table(t, [a0, t]); const seen = await new Promise((ok, no) => execFile(py, ['tools/polish.py', 'cover', plain, tab, '-', '--only', String(t)], (e, out) => (e ? no(e) : ok(+out.trim().split(' ').pop())))); if (seen > +(a.seen ?? 0.86)) { b = t; break }
+    }
+    await table(b, [a0, b]); K.push(b); for (let i = a0 + 1; i < b; i++) await table(i, [a0, b])
+  }
+  // A move starts and ends on the very pictures of the two chapters: it wears what they wear
+  if (move) for (const [q, i, k] of [[0, 0, 126], [1, n - 1, 0]]) { const f = `${a.work ?? '.assets/film'}/${set}/${strip.split('-')[q]}/layers/${id(strip.startsWith('exterior') && !q ? 62 : k)}.npy`, to = `${layers}/${id(i)}.npy`; if (existsSync(f)) { await rm(to, { force: true }); await link(f, to) } }
+  await writeFile(dir + '/keys.json', JSON.stringify(K)); await studio?.close(); studio = null; log(`${K.length} moments to retouch: ${K.join()}`)  // the model needs the memory
+  await run(py, ['tools/polish.py', 'keys', plain, tab, layers, '--keys', K.join(), '--strip', strip]).done; log('retouched')
+  await run(py, ['tools/polish.py', 'apply', plain, tab, layers, worn, '--only', Array.from({ length: n }, (_, i) => i).join()]).done; await rm(tab, { recursive: true, force: true }); return worn
+}
+
 async function main() {
   await mkdir(raw, { recursive: true })
   let real = only
@@ -59,7 +85,7 @@ async function main() {
   const todo = real.flatMap((i) => [{ i, name: id(i) }, ...(alone(i) ? [{ i, name: id(i) + '-alone', alone: alone(i).end }] : [])]).filter((q) => a.force || !existsSync(`${raw}/${q.name}.npy`))
   if (todo.length) {
     log(`${todo.length} moments to render`); await fresh()
-    await feed(run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--w', w, '--h', h, '--spp', a.spp ?? 5, '--look', 'tools/look.json']), '.bin', 2, async (send) => { for (const q of todo) await info(q.name, raw, await send('exportStrip', { p: P(q.i), w, h, alone: q.alone }, q.name)) })
+    await feed(run(bpy, ['tools/pathtrace.py', inbox, raw, '--film', '--fast', '--layers', '--w', w, '--h', h, '--spp', a.spp ?? 8, '--look', 'tools/look.json']), '.bin', 2, async (send) => { for (const q of todo) await info(q.name, raw, await send('exportStrip', { p: P(q.i), w, h, alone: q.alone }, q.name)) })
   }
   const from = only.length ? raw : all
   if (!only.length) {
@@ -77,7 +103,8 @@ async function main() {
   }
   await writeFile(from + '/fade.json', JSON.stringify(Object.fromEntries(real.filter(alone).map((i) => [id(i), alone(i).k]))))
   // Leaves and grass make big files and hide what compression does to them
-  await run(py, ['tools/film.py', from, `${a.out ?? 'public/frames'}/${set}/${strip}`, '--quality', a.quality ?? (move || ['exterior', 'decking'].includes(strip) ? 64 : 80)]).done
+  const worn = a.polish && !only.length ? await polish(from) : null
+  await run(py, ['tools/film.py', from, `${a.out ?? 'public/frames'}/${set}/${strip}`, ...(worn ? ['--worn', worn] : []), '--quality', a.quality ?? (move || ['exterior', 'decking'].includes(strip) ? 64 : 80)]).done
   if (!only.length) { await rm(all, { recursive: true, force: true }); await run(py, ['tools/moves.py', `${a.out ?? 'public/frames'}/${set}/${strip}`]).done }
   log('done')
 }

@@ -1,6 +1,6 @@
 """Cut the pictures of a room in which things change their shape (STACKS in src/content/finishes.ts) into layers.
-  python tools/shapes.py plan.json <raw folder> <out folder> [--check folder]
-The raw folder holds, from tools/pathtrace.py --layers, `room` (no tub, vanity, glass or slats) and the same room with one thing more or one surface changed.
+  python tools/shapes.py plan.json <raw folder> <out folder> [--detail folder] [--check folder]
+The raw folder holds, from tools/pathtrace.py --picks, `room` (no tub, vanity, glass or slats) and the same room with one thing more or one surface changed.
  - a surface (walls, floor) covers all of its pixels
  - a thing covers its own pixels. Around it the layer holds only what the thing changes there: its shadow, its reflection in floor and mirror, the tint of
    glass. That is worked out as the least cover that turns the bare room into the picture, so it looks right on another floor too.
@@ -13,27 +13,32 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from concurrent.futures import ThreadPoolExecutor
-from film import expose, grade
+from detail import Detail
+from film import crisp, expose, grade, settings
 
-ap = argparse.ArgumentParser(); ap.add_argument('plan'); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--check', default=''); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--quality', type=int, default=88)
-a = ap.parse_args(); P = json.load(open(a.plan)); white = json.load(open(a.look)).get('white', (.955, 1, 1.085)); options = {p['id']: p['options'] for p in P['parts']}; bare = {p['id']: p['bare'] for p in P['parts']}
-METAL = {'chrome': '#c9cbcc', 'gold': '#cfae6c', 'black': '#26241f'}; tone = lambda h: np.array([((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5)], np.float32); ratio = {k: np.maximum(tone(v) / tone(METAL['chrome']), .035) for k, v in METAL.items()}
+ap = argparse.ArgumentParser(); ap.add_argument('plan'); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--check', default=''); ap.add_argument('--detail', default='', help='folder written by tools/detail.py'); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--quality', type=int, default=88)
+a = ap.parse_args(); P = json.load(open(a.plan)); LIGHT = settings(json.load(open(a.look)), [[P['room'], 1]]) | {'grain': 0}; options = {p['id']: p['options'] for p in P['parts']}; bare = {p['id']: p['bare'] for p in P['parts']}
+METAL = {'chrome': '#c9cbcc', 'gold': '#cbb079', 'black': '#26241f'}; tone = lambda h: np.array([((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5)], np.float32); ratio = {k: np.maximum(tone(v) / tone(METAL['chrome']), .035) for k, v in METAL.items()}
 files = {}
 def raw(n):
     if n not in files: files[n] = {k: v.astype(np.float32) for k, v in np.load(f'{a.raw}/{n}.npz').items()}
     return files[n]
 R = raw('room'); H, W = R['light'].shape[:2]; zero = np.zeros((H, W), np.float32); cov = lambda n, s: raw(n).get(s, zero)
-ex = expose(R['light'], float(R['exposure']), .42, .6, white); print('exposure', round(ex, 3), flush=True)
+ex = expose(R['light'], float(R['exposure']), LIGHT['mean'], LIGHT['mean'], LIGHT); print('exposure', round(ex, 3), flush=True)
 def light(n, dim):
     q = raw(n)
     if not dim: return q['light']
     if 'dim' in q: return q['dim']
     # the same shapes in the same light, only another colour: what the strips add is the same share of it
     r = raw(P['like'][n]); return q['light'] * np.clip(r['dim'] / np.maximum(r['light'], 1e-4), 0, 1.02)
-seen = {}
+more = Detail(a.detail, 'room'); seen = {}
+def worn(n):
+    """Whose detail is where in a picture. Metal gets none: it is recoloured, and mirrors other things"""
+    if n in P['picks']: p, s = P['picks'][n], P['slots'].get(n); return [(f'{k}-{p[k]}', cov(n, k)) for k in ('walls', 'floor')] + ([(n, cov(n, s))] if s else [])
+    return [(P['layers'][k]['raw'], cov(n, P['layers'][k]['id'])) for k in P['checks'][n[6:]]['stack'] if k in P['layers'] and P['layers'][k]['id'] != 'trim']
 def picture(n, metal, dim):
     k = (n, metal, dim)
-    if k not in seen: c = cov(n, 'trim')[..., None]; seen[k] = grade(light(n, dim) * (1 - c + c * ratio[metal]), ex, white).astype(np.float32)
+    if k not in seen: c = cov(n, 'trim')[..., None]; seen[k] = more.on(crisp(grade(light(n, dim) * (1 - c + c * ratio[metal]), ex, LIGHT), LIGHT), worn(n), c[..., 0]).astype(np.float32)
     return seen[k]
 ramp = lambda x, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((x - lo) / (hi - lo), 0, 1))
 def fill(img, full):

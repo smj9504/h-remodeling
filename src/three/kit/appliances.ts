@@ -11,7 +11,13 @@ import type { LitMaterial } from '../engine/materials'
 type Geo = THREE.BufferGeometry
 /** One mesh, one material group per finish. */
 export const assemble = (s: Stage, parts: [LitMaterial, Geo[]][]): THREE.Mesh => s.mesh(groups(parts.map(([, l]) => merge(l))), parts.map(([m]) => m))
-export const steel = (s: Stage) => s.mats.surface('brushed', { color: '#cfd0cf', rough: 1.05 })
+const named = new WeakMap<LitMaterial, Map<string, LitMaterial>>()
+/** The same surface under a name of its own: the photo renderer goes by names (tools/look.json, tools/pathtrace.py) */
+export function alias(s: Stage, m: LitMaterial, name: string): LitMaterial {
+  const l = named.get(m) ?? new Map<string, LitMaterial>(); named.set(m, l); let c = l.get(name); if (!c) { c = s.mats.copy(m); c.name = name; l.set(name, c) } return c
+}
+/** Stainless with a fine horizontal grain: what it mirrors is drawn out up and down */
+export const steel = (s: Stage) => alias(s, s.mats.surface('brushed', { color: '#cdcfd0', rough: 0.85 }), 'steel')
 const black = (s: Stage) => s.mats.plain({ color: '#121314', rough: 0.42 })
 const glassBlack = (s: Stage) => s.mats.plain({ color: '#070809', rough: 0.06, clearcoat: 1 })
 const chrome = (s: Stage) => s.mats.plain({ color: '#d5d8da', rough: 0.12, metal: 1 })
@@ -43,18 +49,19 @@ export function proRange(s: Stage, accent: LitMaterial, w = 0.912): THREE.Mesh {
   return assemble(s, [[steel(s), st], [black(s), bk], [glassBlack(s), gl], [accent, ac]])
 }
 
-/** Counter-depth French-door refrigerator with bottom freezer. */
-export function fridge(s: Stage, w = 0.905, h = 1.79, d = 0.66): THREE.Mesh {
-  const st: Geo[] = [], bk: Geo[] = [], t = 0.06, split = 0.72, dw = w / 2 - 0.003
-  bk.push(at(box(w - 0.01, h - 0.02, d - 0.03, { bevel: 0.002 }), 0, h / 2, (d - 0.03) / 2), at(box(w - 0.04, 0.05, 0.02), 0, 0.045, d - 0.02))
-  for (const k of [-1, 1]) { st.push(at(softBox(dw - 0.002, h - split - 0.004, t, 0.008, 3, 'y'), k * (dw / 2 + 0.0025), (h + split) / 2, d)); st.push(at(cyl(0.011, 0.011, 0.72, 18, 'y', 0.002), k * 0.042, 1.17, d + 0.082), ...[0.85, 1.49].map((y) => at(cyl(0.008, 0.008, 0.05, 12, 'z'), k * 0.042, y, d + 0.055))) }
-  for (const [a, b] of [[0.075, 0.385], [0.391, split - 0.004]]) { st.push(at(softBox(w - 0.004, b - a, t, 0.008, 3), 0, (a + b) / 2, d), ...rail(0.72, 0.011, b - 0.055, d + 0.03, 0.05)) }
-  return assemble(s, [[steel(s), st], [black(s), bk]])
+/** Counter-depth French-door refrigerator with bottom freezer. Fills an opening 10 mm wider and 20 mm higher than itself. */
+export function fridge(s: Stage, w = 0.94, h = 1.81, d = 0.66): THREE.Mesh {
+  const st: Geo[] = [], bk: Geo[] = [], t = 0.06, split = 0.72, dw = w / 2 - 0.0015
+  // dark grey body, hinge covers on top of the doors, louvred grille in front of the condenser
+  bk.push(at(box(w - 0.004, h - 0.03, d - 0.034, { bevel: 0.002 }), 0, (h - 0.03) / 2 + 0.03, (d - 0.034) / 2), ...[-1, 1].map((q) => at(box(0.075, 0.014, 0.12, { bevel: 0.004 }), q * (w / 2 - 0.045), h + 0.007, d - 0.03)), ...[0, 1, 2, 3].map((i) => at(box(w - 0.012, 0.0075, 0.02, { bevel: 0.002 }), 0, 0.0175 + i * 0.0145, d - 0.006, 0.35)), ...[-1, 1].map((q) => at(box(0.02, 0.062, 0.03, { bevel: 0.002 }), q * (w / 2 - 0.012), 0.04, d - 0.008)))
+  for (const k of [-1, 1]) { st.push(at(softBox(dw - 0.002, h - split - 0.002, t, 0.006, 3, 'y'), k * (dw / 2 + 0.0015), (h + split) / 2, d)); st.push(at(cyl(0.011, 0.011, 0.72, 18, 'y', 0.002), k * 0.042, 1.17, d + 0.082), ...[0.85, 1.49].map((y) => at(cyl(0.008, 0.008, 0.05, 12, 'z'), k * 0.042, y, d + 0.055))) }
+  for (const [a, b] of [[0.075, 0.385], [0.391, split - 0.004]]) { st.push(at(softBox(w - 0.001, b - a, t, 0.006, 3), 0, (a + b) / 2, d), ...rail(0.76, 0.011, b - 0.055, d + 0.03, 0.05)) }
+  return assemble(s, [[steel(s), st], [s.mats.plain({ color: '#3a3835', rough: 0.55 }), bk]])
 }
 
 export function dishwasher(s: Stage, w = 0.594): THREE.Mesh {
   const d = 0.6
-  return assemble(s, [[steel(s), [at(softBox(w, 0.755, 0.035, 0.006, 3), 0, 0.492, d + 0.006), ...rail(w - 0.1, 0.01, 0.8, d + 0.022, 0.042)]], [black(s), [at(box(w - 0.01, 0.76, d - 0.02, { bevel: 0 }), 0, 0.49, d / 2 - 0.01), at(box(w, 0.09, 0.02, { bevel: 0 }), 0, 0.05, d - 0.075)]]])
+  return assemble(s, [[steel(s), [at(softBox(w, 0.755, 0.035, 0.006, 3), 0, 0.492, d + 0.006), ...rail(w - 0.1, 0.01, 0.8, d + 0.022, 0.042)]], [s.mats.plain({ color: '#3a3835', rough: 0.55 }), [at(box(w - 0.01, 0.76, d - 0.02, { bevel: 0 }), 0, 0.49, d / 2 - 0.01), at(box(w, 0.09, 0.02, { bevel: 0 }), 0, 0.05, d - 0.075)]]])
 }
 
 /** White fireclay apron-front sink; rim at y=0, apron face at z=0, bowl running back toward -z. */
@@ -133,4 +140,20 @@ export function fluorescentBox(s: Stage, wood: LitMaterial, w = 1.28, d = 0.68):
   const g = assemble(s, [[wood, [at(box(w, h, t, { bevel: 0.006, grain: 'x' }), 0, -h / 2, d / 2 - t / 2), at(box(w, h, t, { bevel: 0.006, grain: 'x' }), 0, -h / 2, -d / 2 + t / 2), at(box(t, h, d - 2 * t, { bevel: 0.006, grain: 'z' }), w / 2 - t / 2, -h / 2, 0), at(box(t, h, d - 2 * t, { bevel: 0.006, grain: 'z' }), -w / 2 + t / 2, -h / 2, 0)]]])
   const p = plane(w - 2 * t, d - 2 * t, 'y'); p.rotateX(Math.PI); const l = s.mesh(p, lens, [0, -h + 0.022, 0]); l.castShadow = false; g.add(l)
   return { group: g, lens: lens as THREE.MeshStandardMaterial }
+}
+
+// ---- plates ------------------------------------------------------------------------------------------
+
+/** Wall plate with rocker switches or tamper-proof ground-fault outlets, one gang per entry. Back at z=0. */
+export function plateSet(s: Stage, gangs: ('outlet' | 'switch')[], color = '#f3f1ec'): THREE.Mesh {
+  const a: Geo[] = [], b: Geo[] = [], p = 0.046, w = 0.07 + p * (gangs.length - 1), out = (y: number) => [[-0.0063, 0.0085], [0.0063, 0.007]].map(([x, h]) => at(box(0.0022, h, 0.0008, { bevel: 0 }), x, y + 0.004, 0.0084))
+  a.push(at(box(w, 0.115, 0.0055, { bevel: 0.0025 }), 0, 0, 0.00275))
+  gangs.forEach((g, i) => {
+    const x = (i - (gangs.length - 1) / 2) * p, at1 = (l: Geo[]) => l.map((q) => at(q, x))
+    b.push(at(box(0.0345, 0.0685, 0.0004, { bevel: 0 }), x, 0, 0.0056))
+    if (g === 'switch') { a.push(...at1([at(box(0.0325, 0.0345, 0.004, { bevel: 0.001 }), 0, 0.0163, 0.0068, 0.075), at(box(0.0325, 0.0345, 0.004, { bevel: 0.001 }), 0, -0.0163, 0.0068, -0.03)])); return }
+    a.push(...at1([at(box(0.0325, 0.0665, 0.003, { bevel: 0.0008 }), 0, 0, 0.0066), at(box(0.013, 0.0052, 0.0012, { bevel: 0.0004 }), 0, 0.0035, 0.0086), at(box(0.013, 0.0052, 0.0012, { bevel: 0.0004 }), 0, -0.0035, 0.0086)]))
+    b.push(...at1([...out(0.0175), ...out(-0.0215), ...[0.0135, -0.0255].map((y) => at(cyl(0.0024, 0.0024, 0.0008, 8, 'z'), 0, y, 0.0084)), at(box(0.0145, 0.0148, 0.0003, { bevel: 0 }), 0, 0, 0.0081)]))
+  })
+  return assemble(s, [[s.mats.plain({ color, rough: 0.32 }), a], [s.mats.plain({ color: '#2b2927', rough: 0.7 }), b]])
 }

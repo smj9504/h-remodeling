@@ -142,6 +142,8 @@ export interface TileArea {
   /** Arrival and departure of a tile whose centre is (cx,cy), as window */
   in?: (cx: number, cy: number) => [number, number]; out?: (cx: number, cy: number) => [number, number]
   from?: V3; to?: V3; toSpin?: number; lift?: number; seed?: number; tint?: string[]
+  /** Metres covered by the picture of the stone: every tile is then cut from a different place inside it, never across its edge */
+  face?: [number, number]
   /** Continue the pattern of the texture across tiles instead of giving every tile its own print */
   continuous?: boolean
 }
@@ -155,7 +157,7 @@ export function layTiles(a: TileArea): TileSet {
   const from = dir(a.from), to = dir(a.to), lift = a.lift ?? 0
   for (let row = 0, y = -(a.y0 ?? 0); y < a.h - 1e-3; row++, y += a.th) {
     for (let x = -(a.x0 ?? 0) - (row % 2 ? (a.shift ?? 0) * a.tw : 0); x < a.w - 1e-3; x += a.tw) {
-      const cx = x + a.tw / 2, cy = y + a.th / 2, uv0: [number, number] = a.continuous ? [0, 0] : [rnd() * 7, rnd() * 5], color = a.tint?.[Math.floor(rnd() * a.tint.length)]
+      const cx = x + a.tw / 2, cy = y + a.th / 2, uv0 = (a.continuous ? [0, 0] : a.face ? a.face.map((f, i) => { const q = rnd() * 2, t = i ? a.th : a.tw; return Math.floor(q) * f + (t < f ? t / 2 + (q % 1) * (f - t) : f / 2) }) : [rnd() * 7, rnd() * 5]) as [number, number], color = a.tint?.[Math.floor(rnd() * a.tint.length)]
       let rects: Opening[] = [[Math.max(0, x), Math.max(0, y), Math.min(a.w, x + a.tw), Math.min(a.h, y + a.th)]]
       for (const h of a.holes ?? []) rects = rects.flatMap((r) => {
         if (h[0] >= r[2] - 1e-4 || h[2] <= r[0] + 1e-4 || h[1] >= r[3] - 1e-4 || h[3] <= r[1] + 1e-4) return [r]
@@ -351,11 +353,12 @@ export function globeBar(s: Stage, chrome: Mat, bulb: Mat, n = 4, pitch = 0.155)
 const outline = (w: number, h: number, t: number, d: number, bevel = 0.0008) => merge([at(box(w, t, d, { bevel }), 0, (h - t) / 2, 0), at(box(w, t, d, { bevel }), 0, -(h - t) / 2, 0), at(box(t, h - 2 * t, d, { bevel }), (w - t) / 2, 0, 0), at(box(t, h - 2 * t, d, { bevel }), -(w - t) / 2, 0, 0)])
 export { outline as frame }
 
-/** Square rain head on a wall arm; origin at the wall */
+/** Square rain head on a wall arm; origin at the middle of the arm's flange */
 export function rainHead(p: Parts, metal: Mat, dark: Mat, x: number, y: number, z: number, arm = 0.4, size = 0.3) {
-  p.put(metal, box(0.06, 0.06, 0.008), x, y, z + 0.004).put(metal, box(0.022, 0.03, arm, { bevel: 0.002 }), x, y, z + arm / 2).put(metal, cyl(0.012, 0.012, 0.05, 16), x, y - 0.03, z + arm - 0.02)
-  p.put(metal, box(size, 0.008, size, { bevel: 0.002 }), x, y - 0.057, z + arm - 0.02).put(metal, box(0.07, 0.012, 0.07, { bevel: 0.002 }), x, y - 0.048, z + arm - 0.02)
-  const dots: G[] = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) dots.push(at(cyl(0.0045, 0.0035, 0.003, 6), x + (i - 4) * size * 0.105, y - 0.0625, z + arm - 0.02 + (j - 4) * size * 0.105)); p.put(dark, merge(dots))
+  // flange on the tile, arm rising 3 in. and bent down into the swivel joint on the plate, which hangs 4 in. below the flange
+  p.put(metal, box(0.066, 0.066, 0.009, { bevel: 0.002 }), x, y, z + 0.0045).put(metal, cyl(0.0165, 0.0175, 0.014, 20, 'z'), x, y, z + 0.015).put(metal, pipe([[x, y, z + 0.004], [x, y, z + 0.09], [x, y + 0.076, z + 0.2], [x, y + 0.076, z + arm], [x, y - 0.075, z + arm]], 0.011, 0.05, 16))
+  p.put(metal, cyl(0.0165, 0.0165, 0.02, 20, 'y'), x, y - 0.071, z + arm).put(metal, lathe([[0.0002, 0.028], [0.011, 0.026], [0.0145, 0.018], [0.024, 0.009], [0.033, 0.005], [0.034, 0.002], [0.0002, 0.002]], 28), x, y - 0.105, z + arm).put(metal, box(size, 0.009, size, { bevel: 0.003 }), x, y - 0.1065, z + arm)
+  const dots: G[] = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) dots.push(at(cyl(0.0045, 0.0035, 0.003, 6), x + (i - 4) * size * 0.105, y - 0.112, z + arm + (j - 4) * size * 0.105)); p.put(dark, merge(dots))
 }
 export function valveTrim(p: Parts, metal: Mat, x: number, y: number, z: number) {
   p.put(metal, box(0.12, 0.165, 0.006, { bevel: 0.0015 }), x, y, z + 0.003).put(metal, box(0.046, 0.046, 0.034, { bevel: 0.002 }), x, y - 0.022, z + 0.02).put(metal, box(0.026, 0.092, 0.016, { bevel: 0.002 }), x, y - 0.052, z + 0.045, 0.14).put(metal, box(0.03, 0.03, 0.026, { bevel: 0.002 }), x, y + 0.045, z + 0.018)
@@ -464,25 +467,39 @@ export function framedStall(s: Stage, pan: Mat, chrome: Mat, glass: Mat, dark: M
 // ---- styling ---------------------------------------------------------------------------------------
 
 /** Neatly folded towels: each is three soft layers with a rolled front fold */
+/** Cloth of some thickness. Every ring runs along one face and back along the other; the two ends are closed edge to edge. */
+function cloth(rings: Ring[]): G {
+  const n = rings[0].length, ends = [rings[0], rings[rings.length - 1]].map((r, e) => {
+    const P: number[] = [], g = new THREE.BufferGeometry(); for (let i = 0; i < n / 2 - 1; i++) { const a = r[i], b = r[i + 1], c = r[n - 1 - i], d = r[n - 2 - i]; for (const v of e ? [a, d, b, a, c, d] : [a, b, d, a, d, c]) P.push(...v) }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return metricUV(g, 'x')
+  })
+  return merge([loft(rings), ...ends])
+}
+/** Offsets a line (z, y) to both faces of a cloth of thickness t */
+const faces = (path: [number, number][], t: number): [number, number][] => { const side = (k: number) => path.map(([z, y], i): [number, number] => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [z + ((b[1] - a[1]) / l) * k * t / 2, y - ((b[0] - a[0]) / l) * k * t / 2] }); return [...side(1), ...side(-1).reverse()] }
+/** Stack of towels, each folded in three: one fat fold to the front, the loose edge tucked inside, the layers to be seen at the sides */
 export function foldedTowels(p: Parts, mats: Mat[], w = 0.34, d = 0.24, x = 0, y = 0, z = 0, ry = 0, seed = 2) {
   const r = rng(seed), g = new THREE.Matrix4().makeRotationY(ry); let h = 0
   mats.forEach((m) => {
-    const t = 0.017 + r() * 0.003, a = (r() - 0.5) * 0.06, ox = (r() - 0.5) * 0.012, oz = (r() - 0.5) * 0.01, l: G[] = []
-    for (let k = 0; k < 3; k++) l.push(at(softBox(w - r() * 0.006, t, d - 0.012 - r() * 0.008, t * 0.48, 3), ox, h + t * (k + 0.5), oz - 0.004))
-    l.push(at(cyl(t * 1.5, t * 1.5, w - 0.004, 18, 'x', 0.006), ox, h + t * 1.5, oz + d / 2 - t * 1.6))
-    p.put(m, at(merge(l).applyMatrix4(new THREE.Matrix4().makeRotationY(a)).applyMatrix4(g), x, y, z)); h += t * 3
+    const t = 0.0165 + r() * 0.003, a = (r() - 0.5) * 0.07, ox = (r() - 0.5) * 0.014, oz = (r() - 0.5) * 0.01, s = r() * 9, zf = d / 2 - 1.5 * t, zb = -d / 2 + t, L: [number, number][] = [], run = (z0: number, z1: number, yy: number, n = 9) => { for (let i = 0; i <= n; i++) L.push([mix(z0, z1, i / n), yy]) }, turn = (cz: number, cy: number, q: number, b0: number, n: number) => { for (let i = 1; i < n; i++) { const b = b0 + (i / n) * Math.PI; L.push([cz + Math.cos(b) * q, cy + Math.sin(b) * q]) } }
+    run(-d / 2, zf, 0.5 * t); turn(zf, 1.5 * t, t, -Math.PI / 2, 9); run(zf, zb, 2.5 * t); turn(zb, 2 * t, t * 0.5, Math.PI / 2, 6); run(zb, zf - 0.45 * t, 1.5 * t)
+    const N = 18, rings: Ring[] = Array.from({ length: N + 1 }, (_, i) => {
+      const u = i / N, xx = (u - 0.5) * w, e = Math.abs(2 * u - 1), k = i === 0 || i === N ? 0.62 : 0.93
+      return faces(L, t * k).map(([zz, yy]): V3 => { const q = yy / (3 * t), f = Math.min(1, Math.max(0, (d / 2 - Math.abs(zz)) / 0.05)); return [ox + xx * (1 + 0.012 * Math.sin(zz * 30 + s + q * 5)), h + yy * (1 - 0.13 * e ** 5) + q * (0.0022 * Math.sin(xx * 26 + s) + 0.0016 * Math.sin(zz * 38 + xx * 15 + s * 2)) * (0.4 + 0.6 * f), oz + zz + (zz > 0 ? 0.0045 * Math.sin(xx * 19 + s * 1.7) + 0.002 * Math.sin(xx * 47 + s + q * 2) : 0) * (0.3 + 0.7 * q)] })
+    })
+    p.put(m, at(cloth(rings).applyMatrix4(new THREE.Matrix4().makeRotationY(a)).applyMatrix4(g), x, y, z)); h += t * 3 - 0.0005
   })
 }
-/** Towel hanging over a bar at (0,0,0) running along x; front and back drops in metres */
+/** Towel hanging over a bar at (0,0,0) running along x; front and back drops in metres. Its weight pulls it into long soft folds that open toward the hem. */
 export function drapedTowel(w: number, front: number, back: number, t = 0.011, bar = 0.012, seed = 1): G {
-  const path: [number, number][] = [], n = 14, R = bar + t / 2
+  const path: [number, number][] = [], n = 18, R = bar + t / 2, S = 34
   for (let i = 0; i <= n; i++) path.push([R, -front * (1 - i / n)])
   for (let i = 1; i < 8; i++) { const a = (i / 8) * Math.PI; path.push([Math.cos(a) * R, Math.sin(a) * R]) }
   for (let i = 0; i <= n; i++) path.push([-R, (-back * i) / n])
-  const side = (k: number, x: number): V3[] => path.map(([z, y], i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nz = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, sag = Math.min(1, Math.max(0, -y / 0.25)); return [x * (1 - 0.05 * sag), y + ny * (k * t) / 2, z + nz * (k * t) / 2 + sag * 0.0055 * Math.sin(x * 23 + seed + y * 3) * (z > 0 ? 1 : -0.4)] })
-  const S = 22, rings: Ring[] = []
-  for (let i = 0; i <= S; i++) { const x = (i / S - 0.5) * w; rings.push([...side(1, x), ...side(-1, x).reverse()]) }
-  return loft(rings, { cap0: true, cap1: true })
+  return cloth(Array.from({ length: S + 1 }, (_, i): Ring => {
+    const u = i / S - 0.5, x = u * w
+    return faces(path, t * (i === 0 || i === S ? 0.6 : 1)).map(([z, y]): V3 => { const sag = Math.min(1, Math.max(0, -y / 0.3)) ** 0.8, f = 0.011 * (1 + Math.sin(u * 15 + seed + y * 2.2)) + 0.004 * (1 + Math.sin(u * 34 + seed * 3 - y * 4)); return [x * (1 - 0.09 * sag) + 0.006 * sag * Math.sin(seed + y * 7), y + 0.008 * sag * Math.sin(u * 5 + seed) * (z > 0 ? 1 : 0), z + sag * f * (z > 0 ? 1 : -0.45)] })
+  }))
 }
 /** Pump bottle; returns [body, pump] */
 export function pumpBottle(h = 0.16, r = 0.032): [G, G] {
