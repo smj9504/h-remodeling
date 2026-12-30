@@ -20,6 +20,10 @@ def added(photo, design, light=.9, colour=.95, wide=28, hue=8, most=22):
     """What the model added, without the broad changes of colour and brightness it made as well"""
     A = lab(design); D = lab(cv2.resize(photo, design.shape[1::-1], interpolation=cv2.INTER_CUBIC)) - A; s = design.shape[1] / 1024
     D[..., 0] -= light * G(D[..., 0], wide * s); D[..., 1:] -= colour * G(D[..., 1:], hue * s); D[..., 0] = np.clip(D[..., 0], -most, most); return D * quiet(A, max(1, round(2 * s)))[..., None]
+def moved(photo, design):
+    """How many pixels of the design the model shifted the whole picture. Its lines are what counts, not its brightness"""
+    line = lambda x: (lambda L: np.log1p(np.hypot(cv2.Sobel(L, cv2.CV_64F, 1, 0), cv2.Sobel(L, cv2.CV_64F, 0, 1))))(G(lab(x)[..., 0], 1)); H, W = design.shape[:2]
+    return float(np.hypot(*cv2.phaseCorrelate(line(design), line(cv2.resize(photo, (W, H), interpolation=cv2.INTER_CUBIC)), cv2.createHanningWindow((W, H), cv2.CV_64F))[0]))
 class Detail:
     """Detail for the pictures of a room. What a picture shares with the first one has the same detail in both, only the parts that are new have their own: so a layer differs from the room by its material and nothing else"""
     def __init__(self, folder, first): self.folder, self.first, self.got = folder, first, {}
@@ -53,7 +57,11 @@ def main():
         """Where the part that is new in this picture stands, with some of the room around it. The rest need not be done again"""
         H, W = q['light'].shape[:2]; s = P['slots'].get(n)
         if not s or s not in q: return 0, H, 0, W
-        on = q[s] > .03; y, x = np.flatnonzero(on.any(1)), np.flatnonzero(on.any(0)); m = W // 16; lo = lambda v: max(0, int(v[0]) - m) if len(v) else 0; hi = lambda v, most: min(most, int(v[-1]) + m) if len(v) else most; return lo(y), hi(y, H), lo(x), hi(x, W)
+        # A small piece tells the model too little about the room, and a long narrow one comes back shifted by some pixels
+        def reach(v, least, most):
+            if not len(v): return 0, most
+            m = W // 16; lo, hi = max(0, int(v[0]) - m), min(most, int(v[-1]) + m); more = max(0, min(most, round(least)) - (hi - lo)); lo = max(0, min(lo - more // 2, most - (hi - lo) - more)); return lo, max(hi, min(most, lo + round(least)))
+        on = q[s] > .03; x0, x1 = reach(np.flatnonzero(on.any(0)), W * .48, W); return *reach(np.flatnonzero(on.any(1)), (x1 - x0) * .6, H), x0, x1
     names = [n for n in picks if (not a.names or n in a.names) and not done(n)]; q = np.load(f'{a.dir}/raw/{first}.npz'); full = q['light'].shape[1]; ex = expose(q['light'].astype(np.float32), float(q['exposure']), LIGHT['mean'], LIGHT['mean'], LIGHT)
     if not names: return say('nothing to do')
     import torch; from diffusers import Flux2KleinPipeline; slow = not torch.cuda.is_available() and not any(k in open('/proc/cpuinfo').read() for k in ('avx512_bf16', 'amx_bf16'))
@@ -72,7 +80,13 @@ def main():
         if slow: p.vae.float(); widen(p.transformer)
         say(f'{len(names)} pictures to do')
         for n in names:
-            q = np.load(f'{a.dir}/raw/{n}.npz'); y0, y1, x0, x1 = spot(q, n); d = np.clip(crisp(grade(q['light'].astype(np.float32), ex, LIGHT), LIGHT), 0, 1)[y0:y1, x0:x1]; x = photograph(p, d, torch.load(key(n))); Image.fromarray((x * 255 + .5).astype(np.uint8)).save(f'{out}/{n}-model.jpg', quality=92)
+            q = np.load(f'{a.dir}/raw/{n}.npz'); whole = np.clip(crisp(grade(q['light'].astype(np.float32), ex, LIGHT), LIGHT), 0, 1)
+            for y0, y1, x0, x1 in (spot(q, n), (0, whole.shape[0], 0, whole.shape[1])):
+                d = whole[y0:y1, x0:x1]; x = photograph(p, d, torch.load(key(n))); off = moved(x, d)
+                if off < 1 + full / 1000: break
+                say(f'{n}: shifted by {off:.1f} pixels')
+            else: x = cv2.resize(d, x.shape[1::-1], interpolation=cv2.INTER_AREA)  # better plain than doubled outlines
+            Image.fromarray((x * 255 + .5).astype(np.uint8)).save(f'{out}/{n}-model.jpg', quality=92)
             D = np.zeros((*q['light'].shape[:2], 3), np.float16); D[y0:y1, x0:x1] = added(x, d); np.save(f'{out}/{n}.part.npy', D); os.replace(f'{out}/{n}.part.npy', f'{out}/{n}.npy'); [os.remove(f'{out}/{f}') for f in os.listdir(out) if f.startswith(n + '.') and f != n + '.npy']; open(f'{out}/{n}.{tag(n)}', 'w').close(); say(n)
 
 if __name__ == '__main__': main()

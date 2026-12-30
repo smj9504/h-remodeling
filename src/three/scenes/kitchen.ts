@@ -51,7 +51,7 @@ const LOOKS: Record<string, Look> = {
 const all = (c: 'oak' | string): Partial<Look> => ({ low: c, high: c, island: c }), tiles = ({ tile, tileColor, grout }: Look): Partial<Look> => ({ tile, tileColor, grout })
 /** "Try your finishes": what each material changes about the warm look. The island goes with the cabinets; shelves, stools and the band of the hood stay oak. */
 const PICKS: PickTable<'kitchen', Look> = {
-  cabinets: { white: all(LOOKS.warm.paint), navy: all('#354254'), green: all('#38473f'), oak: { ...all('oak'), front: '#dcb98c' }, paleoak: { ...all('oak'), front: LOOKS.navy.wood } },
+  cabinets: { white: all(LOOKS.warm.paint), navy: all('#354254'), green: all('#38473f'), oak: { ...all('oak'), front: '#e2c8a4' }, paleoak: { ...all('oak'), front: LOOKS.navy.wood } },
   countertop: { veined: {}, plain: { veins: 0 }, dark: { stone: '#2d2e2f', vein: '#8d8983', gold: '#8d8983', veins: 0.55, vein2: 0 } },
   backsplash: { zellige: tiles(LOOKS.warm), subway: tiles(LOOKS.classic), stacked: tiles(LOOKS.navy), large: { tile: 'large', tileColor: '#ffffff', grout: '#8f8578' } },
   floor: { oak: { floor: 'oak' }, walnut: { floor: 'walnut' }, stone: { floor: 'stone' } },
@@ -613,7 +613,9 @@ function cabinets(k: Kit) {
   const st: DoorStyle = wood ? SLAB : SHAKER, cw = iw / 3
   pulls.set(gI, []); for (let i = 0; i < 3; i++) cab({ g: gI }, i * cw, { w: cw, y0: 0, y1, d: dep - 0.02, toe: 0.1, rows: i === 1 ? three : two, style: st, seed: 40 + i }, isl, 0.7295 + 0.0028 * i, 0.812 + 0.0009 * i)
   const ns = Math.floor(iw / 0.042)
-  if (wood) stage.field(box(0.03, y1 - 0.004, 0.016, { bevel: 0.0035, grain: 'y' }), isl, Array.from({ length: ns }, (_, i) => ({ p: [((i + 0.5) * iw) / ns, y1 / 2, -0.009] as V3, in: stagger(i, ns, 0.744, 0.758), uv: [i * 0.37 % 2.4, (i * 0.13) % 1] as V2 })), { from: [0, 0, -0.4] }, gI)
+  // In "Try your finishes" the slats stand in the shade of the top, where oak turns red and dark: a paler oak looks there like that of the cabinets
+  const slats = look.front ? m.surface('oakVeneer', { cA: '#ead9bd', cB: '#d6bf9b', cC: '#a68a66', color: look.front, slot: 'cabinets' }) : isl
+  if (wood) stage.field(box(0.03, y1 - 0.004, 0.016, { bevel: 0.0035, grain: 'y' }), slats, Array.from({ length: ns }, (_, i) => ({ p: [((i + 0.5) * iw) / ns, y1 / 2, -0.009] as V3, in: stagger(i, ns, 0.744, 0.758), uv: [i * 0.37 % 2.4, (i * 0.13) % 1] as V2 })), { from: [0, 0, -0.4] }, gI)
   else k.put(k.mesh(at(merge([0, 1, 2].map((i) => at(SHAKER.door(cw - 0.003, y1 - 0.004, [0, 0]), (i + 0.5) * cw, y1 / 2, 0))), 0, 0, 0, 0, Math.PI, 0).translate(iw, 0, 0), isl), { in: [0.744, 0.756], from: [0, 0, -0.4] }, gI)
 
   // light rail under the wall cabinets, mitred round the corner, with a return where a run ends: it hides the LED strips
