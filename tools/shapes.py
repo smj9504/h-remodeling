@@ -7,6 +7,8 @@ The raw folder holds, from tools/pathtrace.py --picks, `room` (no tub, vanity, g
  - the wall that closes the shower niche is a thing too, one for every wall tile: it lies on the wall of its own colour (`under` in the plan). The layers above it
    hold nothing of the niche, so they fit both
  - metal is rendered as chrome only; gold and black are the same light on another metal
+ - white things (WHITE) take the colour of the floor and walls next to them. They are rendered once, in the bare room, so most of its colour is taken out of
+   them again: a white tub must not look beige on a white floor. What has a colour of its own (bottles, plants) keeps it
  - with --dim in the tracer there is a second light for every picture, without the LED strips. Another colour of the same thing takes the change from the first colour."""
 import argparse, json, os
 import numpy as np
@@ -19,6 +21,10 @@ from film import crisp, expose, grade, settings
 ap = argparse.ArgumentParser(); ap.add_argument('plan'); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--check', default=''); ap.add_argument('--detail', default='', help='folder written by tools/detail.py'); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--quality', type=int, default=88)
 a = ap.parse_args(); P = json.load(open(a.plan)); LIGHT = settings(json.load(open(a.look)), [[P['room'], 1]]) | {'grain': 0}; options = {p['id']: p['options'] for p in P['parts']}; bare = {p['id']: p['bare'] for p in P['parts']}
 METAL = {'chrome': '#c9cbcc', 'gold': '#cbb079', 'black': '#26241f'}; tone = lambda h: np.array([((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5)], np.float32); ratio = {k: np.maximum(tone(v) / tone(METAL['chrome']), .035) for k, v in METAL.items()}
+WHITE = ('tub-slipper', 'tub-oval', 'tub-builtin', 'vanity-standing-white', 'vanity-floating-white'); KEEP = .3  # how much of the colour of the room stays in them
+def plain(x, n):
+    if n not in WHITE: return x
+    y = (x @ np.array([.2126, .7152, .0722], np.float32))[..., None]; sat = 1 - x.min(-1) / np.maximum(x.max(-1), 1e-3); k = (cov(n, P['slots'][n]) * (1 - KEEP) * (1 - ramp(sat, .28, .42)))[..., None]; return x + (y - x) * k
 files = {}
 def raw(n):
     if n not in files: files[n] = {k: v.astype(np.float32) for k, v in np.load(f'{a.raw}/{n}.npz').items()}
@@ -38,7 +44,7 @@ def worn(n):
     return [(P['layers'][k]['raw'], cov(n, P['layers'][k]['id'])) for k in P['checks'][n[6:]]['stack'] if k in P['layers'] and P['layers'][k]['id'] != 'trim']
 def picture(n, metal, dim):
     k = (n, metal, dim)
-    if k not in seen: c = cov(n, 'trim')[..., None]; seen[k] = more.on(crisp(grade(light(n, dim) * (1 - c + c * ratio[metal]), ex, LIGHT), LIGHT), worn(n), c[..., 0]).astype(np.float32)
+    if k not in seen: c = cov(n, 'trim')[..., None]; seen[k] = more.on(crisp(grade(light(n, dim) * (1 - c + c * ratio[metal]), ex, LIGHT), LIGHT), worn(n), c[..., 0]).astype(np.float32); seen[k] = plain(seen[k], n)
     return seen[k]
 ramp = lambda x, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((x - lo) / (hi - lo), 0, 1))
 def fill(img, full):
