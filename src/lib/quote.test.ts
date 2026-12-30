@@ -18,3 +18,12 @@ test('the price range is worked out again on the server, not taken from the brow
   assert.match(m.text, /Range shown: \$5,250 - \$8,600/); assert.match(m.text, /Metallic/)
   assert.doesNotMatch(quoteEmail(QuoteSchema.parse({ ...ok, selection: { service: 'constructor' } })).text, /price tool/)
 })
+test('picked finishes are in the mail, with or without a price, and only those on the list', () => {
+  const finishes = { cabinets: 'green', floor: 'walnut', countertop: '<script>' }, mail = (v: object) => quoteEmail(QuoteSchema.parse({ ...ok, ...v }))
+  const alone = mail({ finishes: { kitchen: finishes, garage: { floor: 'gold' } } }); assert.match(alone.text, /--- Finishes picked: kitchen ---\nCabinets: Deep green\nFloor: Walnut$/); assert.equal(alone.subject, 'Quote request (kitchen) from Dana Lee')
+  const priced = mail({ selection: { service: 'kitchen', tier: 'better', size: 120, finishes } }); assert.match(priced.text, /Finishes picked:\n- Cabinets: Deep green\n- Floor: Walnut/)
+  // The same room is not told twice
+  assert.equal(mail({ selection: { service: 'kitchen', tier: 'better', size: 120, finishes }, finishes: { kitchen: finishes } }).text.match(/Deep green/g)!.length, 1)
+  const other = mail({ selection: { service: 'epoxy', tier: 'better', size: 450 }, finishes: { kitchen: finishes } }); assert.match(other.text, /price tool: epoxy/); assert.match(other.text, /Finishes picked: kitchen/)
+  for (const none of [{}, { finishes: null }, { finishes: 'kitchen' }, { finishes: { kitchen: { cabinets: 'pink' } } }, { finishes: { __proto__: { cabinets: 'navy' } } }]) assert.doesNotMatch(mail(none).text, /Finishes/)
+})

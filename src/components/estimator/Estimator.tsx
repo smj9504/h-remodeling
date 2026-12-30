@@ -7,9 +7,10 @@ import { image } from '@/content/renders'
 import { ADDONS, SERVICE_NAMES as NAMES } from '@/content/site'
 import { opening, pickStyle, readSaved, resume, selected, stylesOf, type Choice, type Saved } from '@/lib/choice'
 import { available, estimate, fromQuery, toQuery, usd, type Selection } from '@/lib/estimate'
+import { isRoom, withoutPicks, withPicks } from '@/lib/finishes'
 import { PRICING, type ServiceId } from '@/lib/pricing'
 import { Plan, planNote } from './Plan'
-import { publishSelection } from './selection'
+import { publishSelection, readFinishes } from './selection'
 
 const ORDER = Object.keys(NAMES) as ServiceId[]
 const sceneOf = (id: ServiceId) => ADDONS.find((a) => a.service === id)?.scene
@@ -24,7 +25,7 @@ const saved = {
 }
 /** Shared links and the "See a price range" buttons carry a selection in the address. */
 function FromAddress({ only, open }: { only?: ServiceId; open: Dispatch<SetStateAction<Choice>> }) {
-  const query = useSearchParams().toString()
+  const query = withoutPicks(useSearchParams().toString()) // Trying another finish changes the address too, but not the price
   useEffect(() => { const v = fromQuery(new URLSearchParams(query)), was = saved.read(only ?? 'home'); open((now) => resume(query, v && (!only || v.service === only) ? v : null, now, was)) }, [query, only, open])
   return null
 }
@@ -33,17 +34,17 @@ export function Estimator({ only, initial }: { only?: ServiceId; initial?: Servi
   const [c, setC] = useState(() => opening(only ?? initial ?? 'basement')), [copied, setCopied] = useState(false), s = useMemo(() => selected(c), [c]), page = only ?? 'home', held = useRef({ c, text: null as string | null })
   // Until the visitor has chosen something there is nothing to send with the quote form
   useEffect(() => publishSelection(c.untouched ? null : s), [c, s])
-  useEffect(() => { if (!c.untouched) saved.write(page, { query: new URLSearchParams(location.search).toString(), now: c.service, all: { ...saved.read(page)?.all, [c.service]: c } }) }, [c, page])
+  useEffect(() => { if (!c.untouched) saved.write(page, { query: withoutPicks(location.search), now: c.service, all: { ...saved.read(page)?.all, [c.service]: c } }) }, [c, page])
   useEffect(() => () => publishSelection(null), [])
 
   const change = (p: Partial<Omit<Choice, 'own'>> & { own?: Choice['own'] }) => { setCopied(false); setC((q) => ({ ...q, ...p, own: { ...q.own, ...p.own }, untouched: false })) }
   // The address follows the button, so a price link further up the page opens its service again when it is used twice
-  const service = (id: ServiceId) => { setCopied(false); setC(saved.read('home')?.all[id] ?? opening(id)); history.replaceState(null, '', `?service=${id}#estimate`) }
+  const service = (id: ServiceId) => { setCopied(false); setC(saved.read('home')?.all[id] ?? opening(id)); history.replaceState(null, '', `?${withPicks(`service=${id}`, readFinishes())}#estimate`) }
   const m = PRICING[s.service], e = useMemo(() => estimate(s), [s]), styles = stylesOf(s.service), pic = picture(s)
   const mark = m.size.marks.reduce((a, b) => (Math.abs(b.size - s.size) < Math.abs(a.size - s.size) ? b : a)), style = styles.find((q) => q.id === s.style)
   const rough = (v: number) => { const by = Math.max(5, m.round / 10); return Math.round(v / by) * by }
   let n = 0; const step = (text: string) => <legend><b>{++n}</b>{text}</legend>
-  const share = async () => { const url = `${location.origin}${location.pathname}?${toQuery(s)}#estimate`; try { await navigator.clipboard.writeText(url); setCopied(true) } catch { prompt('Copy this link', url) } }
+  const share = async () => { const url = `${location.origin}${location.pathname}?${toQuery({ ...s, finishes: isRoom(s.service) ? readFinishes()[s.service] : undefined })}#estimate`; try { await navigator.clipboard.writeText(url); setCopied(true) } catch { prompt('Copy this link', url) } }
 
   return (
     <div className="est">

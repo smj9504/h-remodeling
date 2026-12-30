@@ -92,3 +92,11 @@ test('the quote mail names the picture as the site does, and drops made-up ones'
   assert.match(describe({ ...pick('decking', 'good', 320, 'raised'), style: 'classic' }).join('\n'), /Picture: Pressure-treated/)
   assert.doesNotMatch(describe({ ...pick('decking', 'good', 320, 'raised'), style: 'nosuch' }).join('\n'), /Picture/)
 })
+
+test('picked finishes travel with the price, and never change it', () => {
+  const plain = pick('kitchen', 'better', 120, 'l'), s = normalize({ ...plain, finishes: { cabinets: 'navy', floor: 'walnut', countertop: 'gold', roof: 'tin' } })
+  assert.deepEqual(s.finishes, { cabinets: 'navy', floor: 'walnut' }); assert.deepEqual(fromQuery(new URLSearchParams(toQuery(s))), s); assert.deepEqual(estimate(s).exact, estimate(plain).exact)
+  assert.deepEqual(describe(s).slice(-3), ['Finishes picked:', '- Cabinets: Navy', '- Floor: Walnut'])
+  assert.equal('finishes' in normalize({ ...plain, finishes: { cabinets: 'pink' } }), false); assert.equal('finishes' in normalize(plain), false); assert.ok(!describe(plain).join().includes('Finishes'))
+  assert.equal('finishes' in normalize({ ...pick('basement', 'better', 600, 'open'), finishes: { cabinets: 'navy' } }), false)
+})

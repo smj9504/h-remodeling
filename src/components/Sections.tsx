@@ -1,10 +1,19 @@
 import Link from 'next/link'
 import { AREAS, ADDONS, BUSINESS, SERVICE_NAMES } from '@/content/site'
+import type { RoomId } from '@/content/finishes'
+import { layers } from '@/content/renders'
+import { ROOMS } from '@/lib/finishes'
 import type { ServiceId } from '@/lib/pricing'
 import { Estimator } from './estimator/Estimator'
+import { FinishPicker } from './FinishPicker'
 import { QuoteForm } from './QuoteForm'
 import { Wipe } from './Wipe'
 
+/** Rooms whose pictures have not been rendered yet are left out */
+export function FinishSection({ only }: { only?: RoomId }) {
+  const rooms = ROOMS.filter((r) => (!only || r === only) && layers(r)); if (!rooms.length) return null
+  return <section className="finishes" id="finishes"><header><h2>Try your finishes</h2><p>Pick a color or a material, and the room changes with it.</p></header><FinishPicker rooms={rooms} home={!only} /></section>
+}
 export function EstimateSection({ only }: { only?: ServiceId }) {
   return <section className="estimate" id="estimate"><header><h2>What would yours cost?</h2><p>Pick the picture you like, the layout you want and the size of your space. The range updates as you go, and we do not ask for an email to show it.</p></header><Estimator only={only} /></section>
 }

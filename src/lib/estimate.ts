@@ -1,8 +1,9 @@
 import { CHAPTERS } from '../content/site.ts'
+import { cleanPicks, describePicks, isRoom, readPicks, writePicks, type Picks } from './finishes.ts'
 import { PRICING, type Extra, type Layout, type Pair, type ServiceId, type Tier, type TierId } from './pricing.ts'
 
-/** Everything a visitor can choose. `extras` maps an option id to its count (1 for plain yes/no options). */
-export interface Selection { service: ServiceId; style?: string; tier: TierId; layout?: string; size: number; extras: Record<string, number> }
+/** Everything a visitor can choose. `extras` maps an option id to its count (1 for plain yes/no options). `finishes` are the materials picked in "Try your finishes": they travel with the price and do not change it. */
+export interface Selection { service: ServiceId; style?: string; tier: TierId; layout?: string; size: number; extras: Record<string, number>; finishes?: Picks }
 
 export const isService = (v: unknown): v is ServiceId => typeof v === 'string' && Object.hasOwn(PRICING, v)
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -32,6 +33,7 @@ export function normalize(raw: { service: ServiceId } & Partial<Record<keyof Sel
     const n = Number(picked[x.id]); if (!(n > 0)) continue
     s.extras[x.id] = x.count ? clamp(Math.round(n), x.count.min, x.count.max) : 1
   }
+  const finishes = isRoom(raw.service) ? cleanPicks(raw.service, raw.finishes) : undefined; if (finishes) s.finishes = finishes
   return s
 }
 
@@ -61,12 +63,13 @@ export function toQuery(s: Selection): string {
   if (s.layout) q.set('layout', s.layout)
   if (s.style) q.set('style', s.style)
   const x = Object.entries(s.extras).filter(([, n]) => n > 0).map(([k, n]) => (n === 1 ? k : `${k}.${n}`)); if (x.length) q.set('extras', x.join('_'))
+  if (s.finishes) q.set(s.service, writePicks(s.finishes))
   return q.toString()
 }
 export function fromQuery(q: URLSearchParams): Selection | null {
   const service = q.get('service'); if (!isService(service)) return null
   const extras = Object.fromEntries((q.get('extras') ?? '').split('_').filter(Boolean).map((e) => { const [k, n] = e.split('.'); return [k, n === undefined ? 1 : Number(n)] }))
-  return normalize({ service, tier: q.get('tier'), layout: q.get('layout'), style: q.get('style') ?? undefined, size: q.get('size') ?? undefined, extras })
+  return normalize({ service, tier: q.get('tier'), layout: q.get('layout'), style: q.get('style') ?? undefined, size: q.get('size') ?? undefined, extras, finishes: isRoom(service) ? readPicks(service, q.get(service)) : undefined })
 }
 
 /** Plain-text summary for the quote request e-mail. */
@@ -75,5 +78,6 @@ export function describe(s: Selection): string[] {
   return [
     `Range shown: ${usd(e.low)} - ${usd(e.high)}`, `Finish level: ${e.tier.name}`, ...(picture ? [`Picture: ${picture}`] : []), ...(e.layout ? [`Layout: ${e.layout.name}`] : []), `${m.size.what}: ${n.size.toLocaleString('en-US')} sq ft`,
     ...m.extras.filter((x) => n.extras[x.id]).map((x) => `Extra: ${x.name}${x.count ? ` (${n.extras[x.id]} ${x.count.unit})` : ''}`),
+    ...(n.finishes && isRoom(n.service) ? ['Finishes picked:', ...describePicks(n.service, n.finishes).map((l) => `- ${l}`)] : []),
   ]
 }

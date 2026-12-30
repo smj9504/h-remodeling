@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { FINISHES } from '../content/finishes.ts'
+import { cleanPicks, describePicks, partsOf, picksIn, readPicks, ROOMS, starting, tellPicks, withoutPicks, withPicks, writePicks } from './finishes.ts'
+
+test('names in the list are safe in an address and in a file name, and used once', () => {
+  for (const r of ROOMS) { const parts = partsOf(r); assert.equal(new Set(parts.map((p) => p.id)).size, parts.length); for (const p of parts) { assert.ok(p.options.length > 1); assert.equal(new Set(p.options.map((o) => o.id)).size, p.options.length); for (const id of [p.id, ...p.options.map((o) => o.id)]) assert.match(id, /^[a-z]+$/) } }
+})
+test('every material on the list has its pictures', () => {
+  const rooms = JSON.parse(readFileSync('src/content/render-manifest.json', 'utf8')).rooms ?? {}
+  for (const r of Object.keys(rooms) as (keyof typeof FINISHES)[]) for (const n of ['base', ...partsOf(r).flatMap((p) => p.options.map((o) => `${p.id}-${o.id}`))]) {
+    if (n !== 'base') assert.ok(rooms[r].samples[n], `${r}: no swatch for ${n}`)
+    for (const w of rooms[r].widths) assert.ok(existsSync(`public/renders/finishes/${r}/${n}-${w}.webp`), `${r}: ${n} is missing at ${w}`)
+  }
+})
+test('picks survive the address, next to a price and in either order', () => {
+  const picks = { ...starting('kitchen'), cabinets: 'navy', floor: 'walnut' }
+  assert.deepEqual(readPicks('kitchen', writePicks(picks)), picks)
+  const q = withPicks('service=kitchen&size=120', { kitchen: picks }, 'kitchen'); assert.deepEqual(picksIn(q), { picked: { kitchen: picks }, last: 'kitchen' }); assert.equal(withoutPicks(q), 'service=kitchen&size=120')
+  assert.equal(withPicks('a=1', {}), 'a=1'); assert.deepEqual(picksIn('service=kitchen'), { picked: {}, last: undefined })
+})
+test('what is not on the list is dropped', () => {
+  assert.deepEqual(readPicks('kitchen', 'cabinets.pink_floor.walnut_roof.tin_floor'), { floor: 'walnut' })
+  for (const bad of ['', 'cabinets.pink', 'cabinets', '__proto__.white', 'constructor.name', '<b>.1']) assert.equal(readPicks('kitchen', bad), undefined, bad)
+  for (const bad of [null, 7, 'cabinets', [], {}, { cabinets: ['navy'] }, { cabinets: 1 }]) assert.equal(cleanPicks('kitchen', bad), undefined)
+  assert.deepEqual(picksIn('kitchen=cabinets.pink&garage=floor.gold&__proto__=a.b').picked, {})
+})
+test('the picks can be read out', () => {
+  assert.deepEqual(describePicks('kitchen', { cabinets: 'green', countertop: 'dark' }), ['Cabinets: Deep green', 'Countertop: Dark stone look']); assert.equal(tellPicks('kitchen', { cabinets: 'green' }), 'deep green cabinets')
+})
