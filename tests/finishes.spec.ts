@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { FINISHES } from '../src/content/finishes'
 
 /** "Try your finishes". The phone shows the materials of one part at a time, so there a part is opened first. */
 const fin = (page: Page) => page.locator('.fin'), radio = (page: Page, name: string) => fin(page).getByRole('radio', { name, exact: true }), shown = (page: Page) => fin(page).locator('.fin-picture img.shown[data-layer]')
@@ -29,7 +30,7 @@ test('a picture that fails says so, keeps the old one, and can be tried again', 
 test('first the picture on show is fetched, then the other materials, and nothing at all from far away', async ({ page }) => {
   const got: string[] = []; page.on('request', (r) => { const m = /finishes\/kitchen\/(.+)-\d+\.webp/.exec(r.url()); if (m) got.push(m[1]) })
   await page.goto('/'); await page.waitForTimeout(1200); expect(got.filter((n) => n !== 'base')).toEqual([])
-  await fin(page).evaluate((e) => e.scrollIntoView({ behavior: 'instant' })); await expect(shown(page)).toHaveCount(4); await expect.poll(() => new Set(got).size).toBe(14)
+  await fin(page).evaluate((e) => e.scrollIntoView({ behavior: 'instant' })); await expect(shown(page)).toHaveCount(4); await expect.poll(() => new Set(got).size).toBe(1 + FINISHES.kitchen.reduce((n, p) => n + p.options.length, 0))
   expect(got.filter((n) => n !== 'base').slice(0, 4).sort()).toEqual(START); const before = got.length; await radio(page, 'Navy').check(); await expect.poll(() => layers(page)).toContain('cabinets-navy'); expect(got.length).toBe(before)
 })
 

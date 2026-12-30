@@ -37,7 +37,8 @@
         "white": "White painted shaker cabinets and a white painted island.",
         "navy": "All shaker cabinets and the island are painted deep navy blue, satin paint.",
         "green": "All shaker cabinets and the island are painted deep forest green, satin paint.",
-        "oak": "All shaker cabinets and the island are natural white oak with fine straight grain and a matte clear finish, neutral light tan."
+        "oak": "All shaker cabinets and the island are natural oak with clearly visible grain and a satin clear finish, a warm honey brown of medium depth, darker than the floor.",
+        "paleoak": "All shaker cabinets and the island are natural white oak with fine straight grain and a matte clear finish, neutral light tan."
       },
       "countertop": {
         "veined": "White quartz countertops with only a few soft thin grey veins.",

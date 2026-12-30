@@ -49,7 +49,7 @@ const LOOKS: Record<string, Look> = {
 const all = (c: 'oak' | string): Partial<Look> => ({ low: c, high: c, island: c }), tiles = ({ tile, tileColor, grout }: Look): Partial<Look> => ({ tile, tileColor, grout })
 /** "Try your finishes": what each material changes about the warm look. The island goes with the cabinets; shelves, stools and the band of the hood stay oak. */
 const PICKS: PickTable<'kitchen', Look> = {
-  cabinets: { white: all(LOOKS.warm.paint), navy: all(LOOKS.navy.low), green: all('#2f4438'), oak: { ...all('oak'), front: LOOKS.navy.wood } },
+  cabinets: { white: all(LOOKS.warm.paint), navy: all(LOOKS.navy.low), green: all('#2f4438'), oak: { ...all('oak'), front: '#dcb98c' }, paleoak: { ...all('oak'), front: LOOKS.navy.wood } },
   countertop: { veined: {}, plain: { veins: 0 }, dark: { stone: '#2d2e2f', vein: '#8d8983', gold: '#8d8983', veins: 0.55, vein2: 0 } },
   backsplash: { zellige: tiles(LOOKS.warm), subway: tiles(LOOKS.classic), stacked: tiles(LOOKS.navy) },
   floor: { oak: { floor: 'oak' }, walnut: { floor: 'walnut' }, stone: { floor: 'stone' } },
