@@ -8,11 +8,11 @@ export interface Selection { service: ServiceId; style?: string; tier: TierId; l
 export const isService = (v: unknown): v is ServiceId => typeof v === 'string' && Object.hasOwn(PRICING, v)
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
-export function available(x: Extra, s: Pick<Selection, 'tier' | 'layout'>): boolean {
-  if (x.tiers && !x.tiers.includes(s.tier)) return false
-  if (x.onlyLayouts && !x.onlyLayouts.includes(s.layout ?? '')) return false
-  return !(x.notLayouts && x.notLayouts.includes(s.layout ?? ''))
-}
+type Asked = Pick<Selection, 'tier' | 'layout'>
+const fits = (x: Extra, { layout = '' }: Asked) => (!x.onlyLayouts || x.onlyLayouts.includes(layout)) && !x.notLayouts?.includes(layout)
+export const available = (x: Extra, s: Asked): boolean => (!x.tiers || x.tiers.includes(s.tier)) && fits(x, s)
+/** The finish level brings it along, so it costs nothing on top */
+export const included = (x: Extra, s: Asked): boolean => !!x.includedIn?.includes(s.tier) && fits(x, s)
 
 export function defaults(service: ServiceId): Selection {
   const m = PRICING[service]

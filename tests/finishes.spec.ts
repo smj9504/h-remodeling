@@ -94,9 +94,9 @@ test('the home page has both rooms, each with its own picks and its own price li
 })
 test('/bathroom: shapes, metal, partition and light change together, never half', async ({ page }) => {
   await open(page, '/bathroom'); await expect(fin(page).getByRole('tab')).toHaveCount(0); expect(await layers(page)).toEqual(bath({}))
-  const now: Record<string, string> = {}; for (const [p, id] of [['tub', 'clawfoot'], ['vanity', 'floating'], ['wood', 'walnut'], ['shower', 'booth'], ['screen', 'tile'], ['trim', 'black'], ['walls', 'subway'], ['light', 'ceiling']] as const) {
+  const now: Record<string, string> = {}; for (const [p, id] of [['tub', 'oval'], ['vanity', 'floating'], ['wood', 'walnut'], ['shower', 'booth'], ['niche', 'none'], ['screen', 'tile'], ['trim', 'black'], ['walls', 'subway'], ['light', 'ceiling']] as const) {
     const P = FINISHES.bathroom.find((q) => q.id === p)!, name = P.options.find((o) => o.id === id)!.name; now[p] = id; await part(page, P.name); await radio(page, name).check()
     await expect.poll(() => layers(page), P.name).toEqual(bath(now))
   }
-  await expect(fin(page).locator('.fin-side dd')).toHaveText(['White subway', 'Warm stone', 'Clawfoot', 'Floating', 'Walnut', 'Glass booth', 'Tile', 'Black', 'Ceiling only'])
+  await expect(fin(page).locator('.fin-side dd')).toHaveText(['White subway', 'Warm stone', 'Modern oval', 'Floating', 'Walnut', 'Glass booth', 'No niche', 'Tile', 'Black', 'Ceiling only'])
 })

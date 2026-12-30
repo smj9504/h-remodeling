@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { available, defaults, describe, estimate, fromQuery, normalize, toQuery, type Selection } from './estimate.ts'
+import { available, defaults, describe, estimate, fromQuery, included, normalize, toQuery, type Selection } from './estimate.ts'
 import { PRICING, type ServiceId, type TierId } from './pricing.ts'
 
 const IDS = Object.keys(PRICING) as ServiceId[]
@@ -59,6 +59,13 @@ test('a shared link restores the same estimate, and bad links are safe', () => {
   const odd = fromQuery(new URLSearchParams('service=kitchen&tier=gold&layout=zzz&size=1e9&style=<b>&extras=gas.-4_toString_plumbing.NaN'))!
   assert.deepEqual(odd, { service: 'kitchen', tier: 'better', layout: 'l', size: 350, extras: {} })
   assert.equal(fromQuery(new URLSearchParams('service=epoxy&size='))!.size, 450)
+})
+
+test('what a finish level brings along is shown as included and never charged on top', () => {
+  const of = (tier: TierId, layout: string) => PRICING.bathroom.extras.filter((x) => included(x, { tier, layout })).map((x) => x.id)
+  assert.deepEqual(of('best', 'primary'), ['heated', 'glass']); assert.deepEqual(of('best', 'powder'), ['heated']); assert.deepEqual(of('better', 'primary'), [])
+  for (const id of IDS) for (const x of PRICING[id].extras) for (const t of x.includedIn ?? []) assert.ok(x.tiers && !x.tiers.includes(t), `${id}.${x.id} is included in ${t} and sold on top of it`)
+  assert.deepEqual(estimate(pick('bathroom', 'best', 100, 'primary', { heated: 1 })).exact, estimate(pick('bathroom', 'best', 100, 'primary')).exact)
 })
 
 test('every layout charges for every tier it offers', () => {

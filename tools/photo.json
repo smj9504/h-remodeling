@@ -58,7 +58,7 @@
       }
     },
     "bathroom": {
-      "room": "Primary bathroom with a walk-in shower, a vanity on the left and a bathtub under a window with white shutters on the right. Brushed metal faucets and shower heads. A lit niche in the shower wall, a mirror with a frosted light band, white ceiling with small round recessed lights and a skylight. Daylight from the window falls in soft patches on the floor.",
+      "room": "Primary bathroom with a walk-in shower, a vanity on the left and a bathtub under a window with white shutters on the right. Brushed metal faucets and shower heads. A mirror with a frosted light band, white ceiling with small round recessed lights and a skylight. Daylight from the window falls in soft patches on the floor.",
       "walls": {
         "warm": "Walls of large matte warm greige stone-look porcelain tile with soft clouds and very thin joints.",
         "charcoal": "Walls of large matte charcoal stone-look porcelain tile with faint pale veins and very thin dark joints.",
@@ -72,7 +72,6 @@
       "tub": {
         "slipper": "Freestanding white slipper bathtub, higher at both ends.",
         "oval": "Freestanding modern oval white bathtub with a thin straight rim.",
-        "clawfoot": "White roll-top bathtub on four metal claw feet.",
         "builtin": "Rectangular white built-in bathtub with a flat deck and a plain panelled front, faucet on the deck."
       },
       "vanity": {
@@ -88,6 +87,10 @@
         "panel": "One fixed pane of clear frameless glass at the shower.",
         "booth": "The shower is closed off by clear glass with a glass door in a slim metal frame.",
         "open": "The shower is open, without any glass."
+      },
+      "niche": {
+        "with": "A long lit niche in the shower wall.",
+        "none": "The shower wall is plain tile without a niche."
       },
       "screen": {
         "slats": "The partition is covered in upright oak slats on black felt.",

@@ -6,7 +6,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type Dispatch, type Set
 import { image } from '@/content/renders'
 import { ADDONS, SERVICE_NAMES as NAMES } from '@/content/site'
 import { opening, pickStyle, readSaved, resume, selected, stylesOf, type Choice, type Saved } from '@/lib/choice'
-import { available, estimate, fromQuery, toQuery, usd, type Selection } from '@/lib/estimate'
+import { available, estimate, fromQuery, included, toQuery, usd, type Selection } from '@/lib/estimate'
 import { isRoom, withoutPicks, withPicks } from '@/lib/finishes'
 import { PRICING, type ServiceId } from '@/lib/pricing'
 import { Plan, planNote } from './Plan'
@@ -66,7 +66,8 @@ export function Estimator({ only, initial }: { only?: ServiceId; initial?: Servi
           <fieldset>{step(sceneOf(s.service) ? 'What should it include?' : 'What level of finish?')}
             <div className="tiers">{m.tiers.map((t) => <label key={t.id} className="tier"><input type="radio" autoComplete="off" name="tier" checked={t.id === s.tier} onChange={() => change({ tier: t.id })} /><strong>{t.name}{style?.tier === t.id && <em>Finish in your picture</em>}</strong><span>{t.includes}</span></label>)}</div></fieldset>
           <fieldset>{step('Anything else?')}
-            <div className="extras">{m.extras.filter((x) => available(x, s)).map((x) => { const on = !!s.extras[x.id]; return (
+            <div className="extras">{m.extras.filter((x) => available(x, s) || included(x, s)).map((x) => { const on = !!s.extras[x.id]; return included(x, s) ? (
+              <div key={x.id} className="extra"><label><input type="checkbox" checked disabled readOnly /><span>{x.name}<small>Included in {e.tier.name}</small></span></label></div>) : (
               <div key={x.id} className="extra"><label><input type="checkbox" autoComplete="off" checked={on} onChange={() => change({ extras: { ...c.extras, [x.id]: on ? 0 : x.count?.start ?? 1 } })} /><span>{x.name}</span></label>
                 {on && x.count && <label className="count"><input type="number" autoComplete="off" inputMode="numeric" aria-label={`${x.name}: ${x.count.unit}`} min={x.count.min} max={x.count.max} step={x.count.step ?? 1} defaultValue={s.extras[x.id]} onChange={(ev) => { if (+ev.target.value > 0) change({ extras: { ...c.extras, [x.id]: +ev.target.value } }) }} onBlur={(ev) => { ev.target.value = String(s.extras[x.id]) }} />{x.count.unit}, {x.count.min} to {x.count.max}</label>}</div>) })}</div></fieldset>
         </div>

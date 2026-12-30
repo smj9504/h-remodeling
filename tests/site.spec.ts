@@ -29,6 +29,13 @@ test('estimator: pictures, layout, size and extras all move the range, and the l
   await page.goto('/kitchen?service=kitchen&tier=better&size=80&layout=l#estimate'); await expect(range).toContainText('$46,000 to $68,000')
 })
 
+test('/bathroom: a heated floor is included in High-end and has its price in the other levels', async ({ page }) => {
+  await page.goto('/bathroom#estimate'); const heated = page.getByRole('checkbox', { name: /^Heated floor/ }), range = page.locator('.est-range')
+  await page.getByRole('radio', { name: /^High-end/ }).check(); await expect(heated).toBeChecked(); await expect(heated).toBeDisabled(); await expect(page.locator('.extra', { has: heated })).toContainText('Included in High-end')
+  await page.getByRole('radio', { name: /^Mid-range/ }).check(); await expect(heated).toBeEnabled(); await expect(heated).not.toBeChecked(); const before = await range.innerText()
+  await heated.check(); await expect(range).not.toHaveText(before); await expect(page.locator('.est-lines')).toContainText('Heated floor$2,000 to $4,500')
+})
+
 test('quote form explains what is missing and never claims a failed send worked', async ({ page }) => {
   await page.goto('/#quote'); await page.getByRole('button', { name: 'Request a quote' }).click(); await expect(page.getByText('Please tell us your name.')).toBeVisible(); await expect(page.getByLabel('Name')).toBeFocused()
   await page.getByLabel('Name').fill('Test Person'); await page.getByLabel('Phone').fill('703 555 0134')

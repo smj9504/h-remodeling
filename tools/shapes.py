@@ -4,6 +4,8 @@ The raw folder holds, from tools/pathtrace.py --layers, `room` (no tub, vanity, 
  - a surface (walls, floor) covers all of its pixels
  - a thing covers its own pixels. Around it the layer holds only what the thing changes there: its shadow, its reflection in floor and mirror, the tint of
    glass. That is worked out as the least cover that turns the bare room into the picture, so it looks right on another floor too.
+ - the wall that closes the shower niche is a thing too, one for every wall tile: it lies on the wall of its own colour (`under` in the plan). The layers above it
+   hold nothing of the niche, so they fit both
  - metal is rendered as chrome only; gold and black are the same light on another metal
  - with --dim in the tracer there is a second light for every picture, without the LED strips. Another colour of the same thing takes the change from the first colour."""
 import argparse, json, os
@@ -51,18 +53,37 @@ def surface(n, slot, other, dim):
     on = c > .03; al = np.where(on, np.where(o > .03, c / np.maximum(c + o, 1e-3), 1), al * (1 - np.clip(o + t, 0, 1))); return np.where((on & (o > .03))[..., None], fill(T, c >= .97), np.where(on[..., None], T, C)), al
 def fixtures(metal, dim):
     T = picture('room', metal, dim); c = cov('room', 'trim'); full = c >= .9; near = nd.distance_transform_edt(~full) < 3 if full.any() else full; return np.where((near & (c < .9))[..., None], fill(T, full), T), np.where(c > .04, c, 0)
-def thing(n, slot, metal, dim):
-    T, B = picture(n, metal, dim), picture('room', metal, dim); t0, t1 = cov('room', 'trim'), cov(n, 'trim'); more = t1 - t0; own = np.clip(cov(n, slot) + np.where(more > .06, more, 0), 0, 1); own = np.where(own < .03, 0, np.where(own > .97, 1, own))
+def across(C, al, own):
+    """Glass, shadows and light must fit the wall with and without a niche: over the niche they go on from above to below it, so nothing of the niche stays in them"""
+    n = next((j['raw'] for j in P['layers'].values() if j['id'] == 'niche'), None)
+    if not n: return C, al
+    hide = nd.binary_dilation(cov(n, 'niche') > 0, iterations=max(2, W // 400)); good = ~(hide | nd.binary_dilation((own >= .03) | (cov('room', 'trim') >= .04), iterations=max(4, W // 200))); q = np.dstack([C * al[..., None], al]); q = np.stack([nd.uniform_filter1d(q[..., i] * good, W // 100, axis=0) / np.maximum(nd.uniform_filter1d(good.astype(np.float32), W // 100, axis=0), 1e-3) for i in range(4)], -1); rows = np.arange(H); C, al = C.copy(), al.copy()
+    cols = np.flatnonzero(hide.any(0)); y0, y1 = np.flatnonzero(hide.any(1))[[0, -1]]; y = np.arange(y0, y1 + 1); near = lambda x: good[:, x] & (rows > y0 - H // 12) & (rows < y1 + H // 12)
+    # Columns with metal above or below the niche tell nothing: they follow the next column that does
+    sure = [x for x in cols if near(x)[:y0].sum() > 4 and near(x)[y1 + 1:].sum() > 4]
+    if not sure: return C, al
+    line = {x: np.stack([np.interp(y, rows[near(x)], q[near(x), x, i]) for i in range(4)], -1) for x in sure}
+    for x in cols: v = line[min(sure, key=lambda k: abs(k - x))]; h = hide[y, x]; al[y[h], x] = v[h, 3]; C[y[h], x] = np.clip(v[h, :3] / np.maximum(v[h, 3:], 1e-4), 0, 1)
+    return C, al
+def thing(n, slot, metal, dim, under):
+    T, B = picture(n, metal, dim), picture(under, metal, dim); t0, t1 = cov(under, 'trim'), cov(n, 'trim'); more = t1 - t0; own = np.clip(cov(n, slot) + np.where(more > .06, more, 0), 0, 1); own = np.where(own < .03, 0, np.where(own > .97, 1, own))
     if slot == 'screen': own = np.where((T.min(-1) > .7) & ((T - B).max(-1) > .15) & (nd.distance_transform_edt(own < .5) <= W / 200), 1, own)  # the strips along it, thinner than a pixel in places
+    if slot == 'shower': own = np.where(t1 > .5, nd.grey_closing(own, size=(W // 80, 1)), own)  # bars that cross the frame of the niche go on in front of it
     # Its own colour where it fills only a part of a pixel: the pixel less the share of what is seen behind it, and never far from the full pixels next to it
     k = own[..., None]; full = own >= .97; behind = fill(T, own < .03); mine = np.clip((T - (1 - k) * behind) / np.maximum(k, .35), 0, 1); mine = np.where(k > .35, mine, fill(np.where(k > .35, mine, T), own > .35))
     if full.any(): near = (nd.distance_transform_edt(~full) < 3)[..., None]; pure = fill(T, full); mine = np.where(near, np.clip(mine, pure - .08, pure + .08), mine)
     mine = np.where(full[..., None], T, mine)
     # Metal of the bare room stays as it is, except right next to the thing, where it stands in its light
     beside = nd.distance_transform_edt(own < .5) <= W / 200 if slot == 'screen' else False
-    C, al = change(T, B); al *= 1 - np.where(beside, 0, np.clip(np.minimum(t0, t1) * 1.5, 0, 1)); C, al = fill(np.where((own < .03)[..., None], C, 0), own < .03), np.where(own < .03, al, 0); rim = (own >= .03) & (nd.distance_transform_edt(own >= .03) < 2.5)
+    C, al = change(T, B); al *= 1 - np.where(beside, 0, np.clip(np.minimum(t0, t1) * 1.5, 0, 1))
+    if slot != 'niche': C, al = across(C, al, own)
+    C, al = fill(np.where((own < .03)[..., None], C, 0), own < .03), np.where(own < .03, al, 0); rim = (own >= .03) & (nd.distance_transform_edt(own >= .03) < 2.5)
     if rim.any(): at = nd.distance_transform_edt(own >= .03, return_distances=False, return_indices=True); al = np.where(rim, al[at[0], at[1]], al)
-    out = own + (1 - own) * al; return np.where((out > 0)[..., None], (mine * k + C * (al * (1 - own))[..., None]) / np.maximum(out, 1e-4)[..., None], 0), out
+    out = own + (1 - own) * al; X = np.where((out > 0)[..., None], (mine * k + C * (al * (1 - own))[..., None]) / np.maximum(out, 1e-4)[..., None], 0)
+    if slot == 'niche':
+        # The wall that closes the niche goes on as the same wall: it has no edge, so it fades into the one around it. Metal in front of it stays out
+        f = np.where(nd.binary_dilation(t1 >= .04), 0, np.clip(1 - nd.distance_transform_edt(own == 0) / (W / 80), 0, 1)); f = np.where(own > 0, np.where(t1 < .04, 1, 0), f); o2 = f + (1 - f) * out; X = (f[..., None] * T + ((1 - f) * out)[..., None] * X) / np.maximum(o2, 1e-4)[..., None]; out = o2
+    return X, out
 
 def fit(x, w):
     if w == W: return x
@@ -73,7 +94,7 @@ over = lambda x, q: x * (1 - q[..., 3:]) + q[..., :3] * q[..., 3:]
 os.makedirs(a.out, exist_ok=True); made = {}
 for dim in (False, True):
     end = '-dim' if dim else ''; made['room' + end] = np.dstack([picture('room', 'chrome', dim), np.ones((H, W))])
-    for n, j in P['layers'].items(): made[n + end] = np.dstack(surface(j['raw'], j['id'], 'floor' if j['id'] == 'walls' else 'walls', dim) if j['id'] in ('walls', 'floor') else fixtures(j['metal'], dim) if j['id'] == 'trim' else thing(j['raw'], j['id'], j.get('metal', 'chrome'), dim))
+    for n, j in P['layers'].items(): made[n + end] = np.dstack(surface(j['raw'], j['id'], 'floor' if j['id'] == 'walls' else 'walls', dim) if j['id'] in ('walls', 'floor') else fixtures(j['metal'], dim) if j['id'] == 'trim' else thing(j['raw'], j['id'], j.get('metal', 'chrome'), dim, j.get('under', 'room')))
     seen.clear()
 def whole(names):
     x = made[names[0]][..., :3]

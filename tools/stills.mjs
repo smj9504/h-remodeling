@@ -30,22 +30,22 @@ export const ROOMS = {
     dark: { cabinets: 'navy', countertop: 'dark', backsplash: 'zellige', floor: 'walnut' }, light: { cabinets: 'white', countertop: 'plain', backsplash: 'subway', floor: 'stone' }, mixed: { cabinets: 'green', countertop: 'veined', backsplash: 'stacked', floor: 'walnut' },
   } },
   // `bare`: the room without the things that have a layer of their own
-  bathroom: { still: 'finishes', w: 1600, h: 1200, widths: [1600, 960], bare: { walls: 'warm', floor: 'warm', tub: 'none', vanity: 'none', wood: 'oak', shower: 'open', screen: 'tile' }, checks: {
-    dark: { walls: 'charcoal', floor: 'charcoal', tub: 'oval', vanity: 'floating', wood: 'walnut', shower: 'booth', screen: 'slats', trim: 'black', light: 'led' }, light: { walls: 'subway', floor: 'hex', tub: 'clawfoot', vanity: 'standing', wood: 'white', shower: 'panel', screen: 'tile', trim: 'chrome', light: 'ceiling' }, mixed: { walls: 'subway', floor: 'charcoal', tub: 'builtin', vanity: 'floating', wood: 'oak', shower: 'booth', screen: 'slats', trim: 'gold', light: 'led' },
+  bathroom: { still: 'finishes', w: 1600, h: 1200, widths: [1600, 960], bare: { walls: 'warm', floor: 'warm', tub: 'none', vanity: 'none', wood: 'oak', shower: 'open', niche: 'with', screen: 'tile' }, checks: {
+    dark: { walls: 'charcoal', floor: 'charcoal', tub: 'oval', vanity: 'floating', wood: 'walnut', shower: 'booth', niche: 'with', screen: 'slats', trim: 'black', light: 'led' }, light: { walls: 'subway', floor: 'hex', tub: 'oval', vanity: 'standing', wood: 'white', shower: 'panel', niche: 'none', screen: 'tile', trim: 'chrome', light: 'ceiling' }, mixed: { walls: 'subway', floor: 'charcoal', tub: 'builtin', vanity: 'floating', wood: 'oak', shower: 'booth', niche: 'with', screen: 'slats', trim: 'gold', light: 'led' },
   } },
 }
 /** What to render for a room with a stack, and which rendering each of its layers is cut from. Metal is rendered once, in chrome. */
 function shapes(parts, S, R, stackOf, starting, room) {
-  const jobs = { room: R.bare }, layers = {}, like = {}, dim = ['room'], first = (id) => parts.find((p) => p.id === id).options[0].id
+  const jobs = { room: R.bare }, layers = {}, like = {}, dim = ['room'], first = (id) => parts.find((p) => p.id === id).options[0].id, bare = (id) => parts.find((p) => p.id === id).options.find((o) => o.bare)?.id
   for (const l of S.layers) {
     let all = [{}]; for (const b of l.by) all = all.flatMap((q) => parts.find((p) => p.id === b).options.map((o) => ({ ...q, [b]: o.id })))
     for (const q of all) {
       if (parts.find((p) => p.id === l.by[0]).options.find((o) => o.id === q[l.by[0]]).bare) continue
-      const mine = l.by.filter((b) => b !== 'trim'), raw = mine.length ? [l.id, ...mine.map((b) => q[b])].join('-') : 'room'; layers[[l.id, ...l.by.map((b) => q[b])].join('-')] = { id: l.id, raw, metal: q.trim }
+      const mine = l.by.filter((b) => b !== 'trim'), on = l.id === 'niche' && q.walls, raw = mine.length ? [l.id, ...mine.map((b) => q[b])].join('-') : 'room'; layers[[l.id, ...l.by.map((b) => q[b])].join('-')] = { id: l.id, raw, metal: q.trim, ...(on && on !== bare(l.by[1]) ? { under: `${l.by[1]}-${on}` } : {}) }
       if (raw in jobs) continue
       jobs[raw] = { ...R.bare, ...Object.fromEntries(mine.map((b) => [b, q[b]])) }
-      // Other colours of the same shape take the light without strips from the first one
-      if (mine.length > 1 && mine.slice(1).some((b) => q[b] !== first(b))) like[raw] = [l.id, q[mine[0]], ...mine.slice(1).map(first)].join('-'); else dim.push(raw)
+      // Other colours of the same shape take the light without strips from the first one. The wall without a niche lies on a wall of its own colour (`under`)
+      if (!on && mine.length > 1 && mine.slice(1).some((b) => q[b] !== first(b))) like[raw] = [l.id, q[mine[0]], ...mine.slice(1).map(first)].join('-'); else dim.push(raw)
     }
   }
   const checks = {}; if (a.check) for (const [k, v] of Object.entries(R.checks)) { jobs['check-' + k] = v; const off = v[S.dim] !== first(S.dim); if (off) dim.push('check-' + k); checks[k] = { stack: stackOf(room, v), metal: v.trim, dim: off } }

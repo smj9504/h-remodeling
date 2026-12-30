@@ -32,10 +32,11 @@ export const FINISHES = {
   bathroom: [
     { id: 'walls', name: 'Wall tile', sample: [0.385, 0.4, 0.1], light: [1.15, 1.15, 1.15], sampleWith: { screen: 'tile' }, options: [{ id: 'warm', name: 'Warm stone', bare: true }, { id: 'charcoal', name: 'Charcoal stone' }, { id: 'subway', name: 'White subway' }] },
     { id: 'floor', name: 'Floor', sample: [0.42, 0.79, 0.1], light: [1.1, 1.1, 1.1], sampleWith: { screen: 'tile' }, options: [{ id: 'warm', name: 'Warm stone', bare: true }, { id: 'charcoal', name: 'Charcoal stone' }, { id: 'hex', name: 'Marble hex' }] },
-    { id: 'tub', name: 'Bathtub', sample: [0.83, 0.79, 0.3], light: [1.15, 1.15, 1.15], options: [{ id: 'slipper', name: 'Slipper' }, { id: 'oval', name: 'Modern oval' }, { id: 'clawfoot', name: 'Clawfoot' }, { id: 'builtin', name: 'Built-in' }] },
+    { id: 'tub', name: 'Bathtub', sample: [0.83, 0.79, 0.3], light: [1.15, 1.15, 1.15], options: [{ id: 'slipper', name: 'Slipper' }, { id: 'oval', name: 'Modern oval' }, { id: 'builtin', name: 'Built-in' }] },
     { id: 'vanity', name: 'Vanity', sample: [0.14, 0.75, 0.26], light: [1.1, 1.1, 1.1], options: [{ id: 'standing', name: 'Standing' }, { id: 'floating', name: 'Floating' }] },
     { id: 'wood', name: 'Vanity finish', sample: [0.15, 0.7, 0.045], light: [1.15, 1.15, 1.15], sampleWith: { vanity: 'floating' }, options: [{ id: 'oak', name: 'Oak' }, { id: 'white', name: 'White' }, { id: 'walnut', name: 'Walnut' }] },
     { id: 'shower', name: 'Shower', sample: [0.63, 0.42, 0.34], light: [1.25, 1.25, 1.25], options: [{ id: 'panel', name: 'Walk-in glass' }, { id: 'booth', name: 'Glass booth' }, { id: 'open', name: 'No glass', bare: true }] },
+    { id: 'niche', name: 'Shower niche', sample: [0.61, 0.405, 0.27], light: [1.2, 1.2, 1.2], sampleWith: { shower: 'open' }, options: [{ id: 'with', name: 'With niche', bare: true }, { id: 'none', name: 'No niche' }] },
     { id: 'screen', name: 'Partition', sample: [0.37, 0.4, 0.16], light: [1, 1, 1], options: [{ id: 'slats', name: 'Wood slats' }, { id: 'tile', name: 'Tile', bare: true }] },
     { id: 'trim', name: 'Trim', sample: [0.115, 0.555, 0.058], light: [1.12, 1.12, 1.12], options: [{ id: 'gold', name: 'Gold' }, { id: 'chrome', name: 'Chrome', bare: true }, { id: 'black', name: 'Black' }] },
     { id: 'light', name: 'Lighting', sample: [0.11, 0.36, 0.2], light: [1, 1, 1], options: [{ id: 'led', name: 'LED accent' }, { id: 'ceiling', name: 'Ceiling only' }] },
@@ -50,10 +51,10 @@ export interface Stack {
 }
 /**
  * In the bathroom things change their shape, not only their color. So its pictures start from a bare room (`room`): no tub, vanity,
- * glass or slats. Each of those is a layer of its own, with the shadow it casts. Without an entry here, every part of a room is one layer.
+ * glass or slats. Each of those is a layer of its own, with the shadow it casts. The bare room has the shower niche; without it, a piece of wall lies over it. Without an entry here, every part of a room is one layer.
  */
 export const STACKS: Partial<Record<RoomId, Stack>> = {
-  bathroom: { dim: 'light', layers: [{ id: 'floor', by: ['floor'] }, { id: 'walls', by: ['walls'] }, { id: 'trim', by: ['trim'] }, { id: 'screen', by: ['screen'] }, { id: 'shower', by: ['shower', 'trim'] }, { id: 'vanity', by: ['vanity', 'wood', 'trim'] }, { id: 'tub', by: ['tub', 'trim'] }] },
+  bathroom: { dim: 'light', layers: [{ id: 'floor', by: ['floor'] }, { id: 'walls', by: ['walls'] }, { id: 'trim', by: ['trim'] }, { id: 'niche', by: ['niche', 'walls'] }, { id: 'screen', by: ['screen'] }, { id: 'shower', by: ['shower', 'trim'] }, { id: 'vanity', by: ['vanity', 'wood', 'trim'] }, { id: 'tub', by: ['tub', 'trim'] }] },
 }
 
 export type RoomId = keyof typeof FINISHES
