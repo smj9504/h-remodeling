@@ -1,4 +1,4 @@
-import { FINISHES, STACKS, type Part, type RoomId } from '../content/finishes.ts'
+import { FINISHES, STACKS, type Part, type RoomId, type Stack } from '../content/finishes.ts'
 
 /** What a visitor picked for a room: part id -> material id */
 export type Picks = Record<string, string>
@@ -10,16 +10,18 @@ export const partsOf = (room: RoomId): readonly Part[] => FINISHES[room]
 
 /** The room as it opens: the first material of every part */
 export const starting = (room: RoomId): Picks => Object.fromEntries(partsOf(room).map((p) => [p.id, p.options[0].id]))
+/** The parts whose materials decide which picture of a layer is shown */
+export const partsBehind = (l: Stack['layers'][number], picks: Picks): string[] => { const [first, ...rest] = l.by, more = l.also?.[picks[first]]; return [first, ...(more ? [more] : []), ...rest] }
 /** The pictures that make up the room with these materials, from the bottom up */
 export function stackOf(room: RoomId, picks: Picks): string[] {
   const parts = partsOf(room), S = STACKS[room]; if (!S) return ['base', ...[...parts].reverse().map((p) => `${p.id}-${picks[p.id]}`)]
   const bare = (id: string) => !!parts.find((p) => p.id === id)!.options.find((o) => o.id === picks[id])?.bare, end = picks[S.dim] === parts.find((p) => p.id === S.dim)!.options[0].id ? '' : '-dim'
-  return ['room', ...S.layers.filter((l) => !bare(l.by[0])).map((l) => [l.id, ...l.by.map((b) => picks[b])].join('-'))].map((n) => n + end)
+  return ['room', ...S.layers.filter((l) => !bare(l.by[0])).map((l) => [l.id, ...partsBehind(l, picks).map((b) => picks[b])].join('-'))].map((n) => n + end)
 }
 /** Every picture a room needs. `base` is the room as it opens, all in one. */
 export function picturesOf(room: RoomId): string[] {
   const parts = partsOf(room), S = STACKS[room], out = new Set(['base']), start = starting(room); if (!S) { for (const p of parts) for (const o of p.options) out.add(`${p.id}-${o.id}`); return [...out] }
-  for (const l of S.layers) { let all: Picks[] = [start]; for (const b of [...l.by, S.dim]) all = all.flatMap((q) => parts.find((p) => p.id === b)!.options.map((o) => ({ ...q, [b]: o.id }))); for (const q of all) for (const n of stackOf(room, q)) out.add(n) }
+  for (const l of S.layers) { let all: Picks[] = [start]; for (const b of new Set([...l.by, ...Object.values(l.also ?? {}), S.dim])) all = all.flatMap((q) => parts.find((p) => p.id === b)!.options.map((o) => ({ ...q, [b]: o.id }))); for (const q of all) for (const n of stackOf(room, q)) out.add(n) }
   return [...out]
 }
 /** Keep what is on the list and drop the rest. Undefined when nothing is left. */

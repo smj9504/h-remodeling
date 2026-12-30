@@ -530,7 +530,7 @@ function trowel(stage: Env['ctx']['stage'], m: MaterialSet) {
 function finish(env: Env) {
   const { ctx: { mats: m, stage, density }, L, W, put, gold, brass, white, porcelain } = env
   const P = L.picks, subway = P ? P.walls === 'subway' : !!L.classic, hex = P ? P.floor === 'hex' : !!L.classic, slats = P ? P.screen === 'slats' : !L.classic, niche = P?.niche !== 'none', wallSlot = P ? { slot: 'walls' } : {}, floorSlot = P ? { slot: 'floor' } : {}
-  // `matte` joins the list in content/finishes.ts together with its pictures
+  // `matte`, and `tiled` for the tub, join the list in content/finishes.ts together with their pictures
   // Big tile: polished stone look lying in a running bond, or plain matt slabs standing upright, joint on joint
   const matt = (P?.walls as string) === 'matte', mattFloor = (P?.floor as string) === 'matte', groutOf = (dark: boolean, plain: boolean) => (dark ? '#3a3836' : plain ? '#9a8f7e' : '#8c8074'), groutC = groutOf(!!L.stone.cA, matt), tile = (o: SurfaceOptions): LitMaterial => (matt ? m.surface('limestone', o) : m.surface('porcelain', { ...L.stone, ...o })), stone = tile(wallSlot), tint = ['#ffffff', '#f3f0ec', '#fbf9f6', '#ebe8e4', '#f6f2ed'], P2 = Math.PI / 2
   // Row by row, each tile into a bed combed just before: `t` runs from the first picture with a tile to the first one with all of them
@@ -637,10 +637,27 @@ function finish(env: Env) {
     const taps = new bath.Parts(stage); for (const k of [0.25, 0.75]) taps.put(gold, bath.faucet(), 0.19 + k * 1.83, 0.86 + FACE, FACE + 0.075); put(taps.group(), on(103), W.s.g)
   }
   mirror(env)
+  /** The basin sits under a deck of wall tile, and the same tile covers front and ends */
+  function tiledTub() {
+    const W0 = 1.78, D0 = 0.88, H0 = 0.56, slot = { slot: 'tub' }, x = TUB[0] - 0.89, z = Z0 + FACE, y = FACE, { group, open: [ox0, oz0, ox1, oz1] } = bath.undermountTub(stage, porcelain, gold, W0, D0, H0), g = new THREE.Group(); g.position.set(x, y, z); mark(m, group, 'tub'); g.add(group)
+    if (subway) {
+      const part = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => box(x1 - x0, y1 - y0, z1 - z0, { bevel: 0.002, grain: 'x' }).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), t = 0.022, o = 0.012
+      g.add(stage.mesh(merge([part(0, 0, D0 - 0.02, W0, H0 - t, D0), part(0, 0, 0, 0.02, H0 - t, D0 - 0.02), part(W0 - 0.02, 0, 0, W0, H0 - t, D0 - 0.02)]), m.surface('subway', slot)), stage.mesh(merge([part(-o, H0 - t, oz1, W0 + o, H0, D0 + o), part(-o, H0 - t, 0, W0 + o, H0, oz0), part(-o, H0 - t, oz0, ox0, H0, oz1), part(ox1, H0 - t, oz0, W0 + o, H0, oz1)]), m.surface('quartzWhite', slot)))
+    } else {
+      // Mitred edges: deck and front meet in a line, no metal
+      const top = H0 - FACE, lay = (o: V3, r: V3, w: number, h: number, seed: number, more: Partial<bath.TileArea> = {}) => bath.layTiles({ ...big, o, r, w, h, in: () => [F(98), F(98)], seed, ...more }).items, up = (x0: number, z1: number, w: number, d: number, seed: number) => lay([x0, top, z1], [-P2, 0, 0], w, d, seed, { th: 1.2, shift: 0, x0: matt ? 0.31 : 0.29 })
+      const slabs = [...lay([0, 0, D0 - FACE], [0, 0, 0], W0, H0 - 0.0012, 31, { x0: matt ? 0.31 : 0.29 }), ...lay([FACE, 0, 0], [0, -P2, 0], D0 - 0.0012, H0 - 0.0012, 32, { shift: 0 }), ...lay([W0 - FACE, 0, D0 - 0.0012], [0, P2, 0], D0 - 0.0012, H0 - 0.0012, 33, { shift: 0 }), ...up(0, D0, W0, D0 - oz1, 34), ...up(0, oz0, W0, oz0, 35), ...up(0, oz1, ox0, oz1 - oz0, 36), ...up(ox1, oz1, W0 - ox1, oz1 - oz0, 37)]
+      const core = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => box(x1 - x0, y1 - y0, z1 - z0, { bevel: 0 }).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), q = 0.0014, t = top - 0.02
+      g.add(bath.metricInstances(stage.field(bath.tileGeo(), tile(slot), slabs, {}, g)), stage.mesh(merge([core(q, 0, D0 - 0.03, W0 - q, top + FACE - q, D0 - q), core(q, 0, 0, 0.03, top + FACE - q, D0 - 0.03), core(W0 - 0.03, 0, 0, W0 - q, top + FACE - q, D0 - 0.03)]), m.surface('drywall', { color: groutC, ...slot })), stage.mesh(merge([core(0.03, t + 0.02, oz1 + 0.012, W0 - 0.03, top + FACE - q, D0 - 0.03), core(0.03, t + 0.02, 0, W0 - 0.03, top + FACE - q, oz0 - 0.012)]), m.surface('drywall', { color: groutC, ...slot })))
+    }
+    put(g, on(98))
+  }
   // Tub under the window: goes in before the vanity takes up the room, rim covered until the end
   if (P?.tub !== 'none') {
-    const kind = P?.tub ?? 'slipper', tub = { slipper: bath.slipperTub, oval: bath.ovalTub, builtin: bath.builtinTub }[kind](stage, porcelain, gold); if (kind === 'builtin') tub.position.set(TUB[0] - 0.89, FACE, Z0 + FACE); else tub.position.set(TUB[0], FACE, TUB[1]); put(tub, on(98)); if (P) mark(m, tub, 'tub'); else covered(env)
-    if (kind !== 'builtin') { const fill = bath.tubFiller(stage, gold); fill.position.set(0.02, FACE, -0.745); fill.rotation.y = Math.PI; put(fill, on(105)) }
+    const kind = P?.tub ?? 'slipper', tiled = (kind as string) === 'tiled', flush = tiled || kind === 'builtin'
+    if (tiled) tiledTub()
+    else { const tub = { slipper: bath.slipperTub, oval: bath.ovalTub, builtin: bath.builtinTub }[kind](stage, porcelain, gold); if (flush) tub.position.set(TUB[0] - 0.89, FACE, Z0 + FACE); else tub.position.set(TUB[0], FACE, TUB[1]); put(tub, on(98)); if (P) mark(m, tub, 'tub'); else covered(env) }
+    if (!flush) { const fill = bath.tubFiller(stage, gold); fill.position.set(0.02, FACE, -0.745); fill.rotation.y = Math.PI; put(fill, on(105)) }
   }
   if (P) booth(env, P.shower)
   else {

@@ -45,7 +45,8 @@
       "tub": {
         "slipper": "a glossy white tub",
         "oval": "a glossy white tub",
-        "builtin": "a glossy white built-in tub"
+        "builtin": "a glossy white built-in tub",
+        "tiled": "a white tub set flush into a surround of the same wall tile"
       },
       "wood": {
         "oak": "a natural oak vanity with fine grain",

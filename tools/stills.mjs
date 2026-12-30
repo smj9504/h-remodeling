@@ -32,20 +32,21 @@ export const ROOMS = {
   } },
   // `bare`: the room without the things that have a layer of their own
   bathroom: { still: 'finishes', w: 1600, h: 1200, widths: [1600, 960], bare: { walls: 'warm', floor: 'warm', tub: 'none', vanity: 'none', wood: 'oak', shower: 'open', niche: 'with', screen: 'tile' }, checks: {
-    dark: { walls: 'charcoal', floor: 'charcoal', tub: 'oval', vanity: 'floating', wood: 'walnut', shower: 'booth', niche: 'with', screen: 'slats', trim: 'black', light: 'led' }, light: { walls: 'subway', floor: 'hex', tub: 'oval', vanity: 'standing', wood: 'white', shower: 'panel', niche: 'none', screen: 'tile', trim: 'chrome', light: 'ceiling' }, mixed: { walls: 'matte', floor: 'charcoal', tub: 'builtin', vanity: 'floating', wood: 'oak', shower: 'booth', niche: 'with', screen: 'slats', trim: 'gold', light: 'led' },
+    dark: { walls: 'charcoal', floor: 'charcoal', tub: 'oval', vanity: 'floating', wood: 'walnut', shower: 'booth', niche: 'with', screen: 'slats', trim: 'black', light: 'led' }, light: { walls: 'subway', floor: 'hex', tub: 'oval', vanity: 'standing', wood: 'white', shower: 'panel', niche: 'none', screen: 'tile', trim: 'chrome', light: 'ceiling' }, mixed: { walls: 'matte', floor: 'charcoal', tub: 'tiled', vanity: 'floating', wood: 'oak', shower: 'booth', niche: 'with', screen: 'slats', trim: 'gold', light: 'led' },
   } },
 }
 /** What to render for a room with a stack, and which rendering each of its layers is cut from. Metal is rendered once, in chrome. */
-function shapes(parts, S, R, stackOf, starting, room) {
+function shapes(parts, S, R, stackOf, starting, partsBehind, room) {
   const jobs = { room: R.bare }, slots = {}, layers = {}, like = {}, dim = ['room'], first = (id) => parts.find((p) => p.id === id).options[0].id, bare = (id) => parts.find((p) => p.id === id).options.find((o) => o.bare)?.id
   for (const l of S.layers) {
-    let all = [{}]; for (const b of l.by) all = all.flatMap((q) => parts.find((p) => p.id === b).options.map((o) => ({ ...q, [b]: o.id })))
+    let all = [{}]; for (const b of new Set([...l.by, ...Object.values(l.also ?? {})])) all = all.flatMap((q) => parts.find((p) => p.id === b).options.map((o) => ({ ...q, [b]: o.id })))
     for (const q of all) {
       if (parts.find((p) => p.id === l.by[0]).options.find((o) => o.id === q[l.by[0]]).bare) continue
-      const mine = l.by.filter((b) => b !== 'trim'), on = l.id === 'niche' && q.walls, raw = mine.length ? [l.id, ...mine.map((b) => q[b])].join('-') : 'room'; layers[[l.id, ...l.by.map((b) => q[b])].join('-')] = { id: l.id, raw, metal: q.trim, ...(on && on !== bare(l.by[1]) ? { under: `${l.by[1]}-${on}` } : {}) }
+      // `on`: the wall tile this thing is made of too. It stands before a wall of the same tile, so it is cut out of that picture (`under`)
+      const by = partsBehind(l, q), mine = by.filter((b) => b !== 'trim'), on = l.id !== 'walls' && by.includes('walls') && q.walls, raw = mine.length ? [l.id, ...mine.map((b) => q[b])].join('-') : 'room'; layers[[l.id, ...by.map((b) => q[b])].join('-')] = { id: l.id, raw, metal: q.trim, ...(on && on !== bare('walls') ? { under: `walls-${on}` } : {}) }
       if (raw in jobs) continue
       slots[raw] = l.id; jobs[raw] = { ...R.bare, ...Object.fromEntries(mine.map((b) => [b, q[b]])) }
-      // Other colours of the same shape take the light without strips from the first one. The wall without a niche lies on a wall of its own colour (`under`)
+      // Other colours of the same shape take the light without strips from the first one. What is made of wall tile is rendered both ways for every tile
       if (!on && mine.length > 1 && mine.slice(1).some((b) => q[b] !== first(b))) like[raw] = [l.id, q[mine[0]], ...mine.slice(1).map(first)].join('-'); else dim.push(raw)
     }
   }
@@ -53,9 +54,9 @@ function shapes(parts, S, R, stackOf, starting, room) {
   return { jobs, dim, slots, plan: { layers, like, start: stackOf(room, starting(room)), checks } }
 }
 async function finishes(room) {
-  const R = ROOMS[room], { FINISHES, STACKS } = await load('src/content/finishes.ts'), { stackOf, starting } = await load('src/lib/finishes.ts'), parts = FINISHES[room]; if (!R || !parts) throw new Error('no such room: ' + room)
+  const R = ROOMS[room], { FINISHES, STACKS } = await load('src/content/finishes.ts'), { partsBehind, stackOf, starting } = await load('src/lib/finishes.ts'), parts = FINISHES[room]; if (!R || !parts) throw new Error('no such room: ' + room)
   const w = +(a.w ?? R.w), h = Math.round((w * R.h) / R.w), spp = +(a.spp ?? 96), dir = `.assets/finishes/${room}-${w}-${spp}`, inbox = dir + '/in', raw = dir + '/raw', detail = dir + '/detail', t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${room}: ${m}`)
-  const S = STACKS[room] && shapes(parts, STACKS[room], R, stackOf, starting, room), start = Object.fromEntries(parts.map((p) => [p.id, p.options[0].id])), jobs = S ? S.jobs : { base: start, ...Object.fromEntries(parts.flatMap((p) => p.options.slice(1).map((o) => [`${p.id}-${o.id}`, { ...start, [p.id]: o.id }]))), ...(a.check ? Object.fromEntries(Object.entries(R.checks).map(([k, v]) => ['check-' + k, v])) : {}) }
+  const S = STACKS[room] && shapes(parts, STACKS[room], R, stackOf, starting, partsBehind, room), start = Object.fromEntries(parts.map((p) => [p.id, p.options[0].id])), jobs = S ? S.jobs : { base: start, ...Object.fromEntries(parts.flatMap((p) => p.options.slice(1).map((o) => [`${p.id}-${o.id}`, { ...start, [p.id]: o.id }]))), ...(a.check ? Object.fromEntries(Object.entries(R.checks).map(([k, v]) => ['check-' + k, v])) : {}) }
   if (a.force) await Promise.all([raw, detail].map((d) => rm(d, { recursive: true, force: true })))
   await rm(inbox, { recursive: true, force: true }); await mkdir(inbox, { recursive: true }); await mkdir(raw, { recursive: true })
   const py = (cmd, argv) => { const s = { dead: null }; s.done = new Promise((ok, no) => { const c = spawn(cmd, argv.map(String), { stdio: ['ignore', 'pipe', 'pipe'] }); let err = ''; c.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (l.trim() && !/^\d+:\d+|doubled faces/.test(l)) log(l) }); c.stderr.on('data', (d) => { err = (err + d).slice(-1500) }); c.on('close', (k) => (k ? no(new Error(`${argv[0]} stopped (${k}): ${err}`)) : ok())) }); s.done.catch((e) => { s.dead = e }); return s }

@@ -246,6 +246,14 @@ export function builtinTub(s: Stage, white: Mat, metal: Mat, W = 1.78, D = 0.86,
   return p.group()
 }
 
+/** A tub set under a deck of tile: only the white basin and its metal. `open` is the cut-out in the deck [x0, z0, x1, z1]; deck and apron come with the tile of the room. Origin as `builtinTub`. */
+export function undermountTub(s: Stage, white: Mat, metal: Mat, W = 1.78, D = 0.86, H = 0.56): { group: THREE.Group; open: [number, number, number, number] } {
+  const p = new Parts(s), t = 0.03, y1 = H - 0.012 - t, e = 0.02, x = W / 2, z = D / 2 + 0.02, a = W / 2 - 0.13, c = D / 2 - 0.135, b = basinTop(W - 2 * e, D - 2 * e, t, [{ x: x - e, z: z - e, a, b: c, n: 11, depth: 0.41 }]), g = 0.009
+  p.put(white, b.slab, e, y1, e).put(white, b.bowls, e, y1, e).put(metal, cyl(0.032, 0.034, 0.006, 28, 'y', 0.002), W * 0.72, H - 0.42, z).put(metal, softBox(0.016, 0.055, 0.055, 0.006, 2), x + a - 0.02, H - 0.12, z)
+  const f = faucet().scale(1.25, 1.1, 1.35); p.put(metal, f, W * 0.36, H, 0.08); for (const k of [-0.13, 0.13]) p.put(metal, merge([at(cyl(0.021, 0.023, 0.05, 24, 'y', 0.002), 0, 0.025, 0), at(softBox(0.012, 0.012, 0.075, 0.003, 2), 0, 0.056, 0.02)]), W * 0.36 + k, H, 0.08)
+  return { group: p.group(), open: [x - a - g, z - c - g, x + a + g, z + c + g] }
+}
+
 /** Tankless skirted smart toilet with a black glass deck. Back at z=0, 0.69 m deep. */
 export function smartToilet(s: Stage, white: Mat, black: Mat, metal: Mat): THREE.Group {
   const o = { seg: 64, turn: true, cz: 0.30 }, B: Two = [0.30, 0.39], N: Two = [7, 2.3], k = (f: number): [number, number] => [0.30 * Math.min(1, f + 0.02), 0.39 * f]

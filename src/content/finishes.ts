@@ -47,7 +47,11 @@ export const FINISHES = {
 
 export interface Stack {
   /** From the bottom up. The picture of a layer depends on the materials of these parts; it is left out when the first of them is `bare`. */
-  layers: readonly { id: string; by: readonly string[] }[]
+  layers: readonly {
+    id: string; by: readonly string[]
+    /** One material of the first part whose picture depends on another part too: a tub clad in the tile of the walls. Goes second in the name of the picture. */
+    also?: Readonly<Record<string, string>>
+  }[]
   /** Every picture exists twice, for the two choices of this part: the second one ends in "-dim" */
   dim: string
 }
