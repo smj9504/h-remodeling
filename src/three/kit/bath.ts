@@ -392,11 +392,13 @@ export function towelWarmer(s: Stage, metal: Mat, w = 0.5, h = 0.72): THREE.Grou
   for (const y of bars) p.put(metal, box(w - 0.02, 0.022, 0.012, { bevel: 0.002 }), 0, y, z)
   return p.group()
 }
-/** Metal-lined recess centred on the opening: back, returns and a thin face trim. d is the depth behind the wall face. */
-export function linedNiche(p: Parts, metal: Mat, op: Opening, d: number, shelves: number[] = [], face = 0.011) {
+/** Metal-lined recess centred on the opening: back, returns and a thin face trim. d is the depth behind the wall face. `bare`: only the trim and the shelves, for a recess that is tiled inside. */
+export function linedNiche(p: Parts, metal: Mat, op: Opening, d: number, shelves: number[] = [], bare = false, face = 0.011) {
   const [x0, y0, x1, y1] = op, w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, t = 0.003, D = d + face
-  p.put(metal, box(w, h, t, { bevel: 0 }), cx, cy, -d + t / 2)
-  for (const k of [-1, 1]) p.put(metal, box(t, h, D, { bevel: 0, grain: 'y' }), cx + (k * (w - t)) / 2, cy, -d + D / 2).put(metal, box(w, t, D, { bevel: 0, grain: 'x' }), cx, cy + (k * (h - t)) / 2, -d + D / 2)
+  if (!bare) {
+    p.put(metal, box(w, h, t, { bevel: 0 }), cx, cy, -d + t / 2)
+    for (const k of [-1, 1]) p.put(metal, box(t, h, D, { bevel: 0, grain: 'y' }), cx + (k * (w - t)) / 2, cy, -d + D / 2).put(metal, box(w, t, D, { bevel: 0, grain: 'x' }), cx, cy + (k * (h - t)) / 2, -d + D / 2)
+  }
   p.put(metal, outline(w + 0.012, h + 0.012, 0.012, 0.004), cx, cy, face + 0.001)
   for (const y of shelves) p.put(metal, box(w - 0.006, 0.008, D - 0.008), cx, y0 + y, -d + D / 2 - 0.002)
 }
