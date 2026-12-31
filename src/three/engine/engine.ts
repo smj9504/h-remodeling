@@ -197,7 +197,7 @@ export class Engine {
   private setSun(s: SunState, room: Room, whole = !room.def.room) {
     const dir = _d.set(...s.dir).normalize(), day = s.day ?? 1, dusk = s.dusk ?? 0
     const key = [dir.x, dir.y, dir.z, day, dusk, s.cloud].map((n) => (n ?? 0).toFixed(3)).join()
-    this.sun.color.set(s.color ?? (day > 0.6 ? '#fff1dc' : '#ffcf9a')); this.sun.intensity = (s.intensity ?? 13) * (1 - dusk)
+    this.sun.userData.view = s.view; this.sun.color.set(s.color ?? (day > 0.6 ? '#fff1dc' : '#ffcf9a')); this.sun.intensity = (s.intensity ?? 13) * (1 - dusk)
     const R = whole ? 17 : 8.5
     if (!whole) room.gi!.bounds.getCenter(_v); else if (room.def.room) _v.set(0, 0, 0); else _v.copy(room.origin)
     this.sun.target.position.copy(_v); this.sun.position.copy(_v).addScaledVector(dir, 70)

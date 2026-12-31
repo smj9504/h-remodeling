@@ -338,7 +338,7 @@ def build():
             th = (np.arange(H_) + .5) / H_ * math.pi - math.pi / 2; lum = np.minimum(lum, top); irr = float((lum.mean(1) * np.maximum(np.sin(th), 0) * np.cos(th)).sum() * (math.pi / H_) * 2 * math.pi)
             n = bpy.data.images.new('env', W_, H_, float_buffer=True); n.colorspace_settings.name = 'Linear Rec.709'; n.pixels.foreach_set(px.ravel()); n.update(); n.pack(); bpy.data.images.remove(im); sky.update(im=n, bx=bx, W=W_, irr=irr)
         e.image, bx, W_, irr = sky['im'], sky['bx'], sky['W'], sky['irr']; sun = max(H['sun']['color']) or LOOK['env'].get('sun', 13)
-        d = zup([-v for v in H['sun']['dir']]) if max(H['sun']['color']) > 0 else Vector((0, 1, 0)); d = -d; want = math.atan2(d.y, d.x); have = -((bx + .5) / W_ - .5) * 2 * math.pi
+        d = zup([-v for v in H['sun'].get('view') or H['sun']['dir']]) if max(H['sun']['color']) > 0 else Vector((0, 1, 0)); d = -d; want = math.atan2(d.y, d.x); have = -((bx + .5) / W_ - .5) * 2 * math.pi
         mp = w.node_tree.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, have - want + math.radians(LOOK['env'].get('turn', 0))); tc = w.node_tree.nodes.new('ShaderNodeTexCoord'); w.node_tree.links.new(tc.outputs['Generated'], mp.inputs[0]); w.node_tree.links.new(mp.outputs[0], e.inputs[0]); w.node_tree.nodes['Background'].inputs[1].default_value = LOOK['env'].get('share', .2) * sun / max(irr, 1e-6) * BAL['env']
     def light(kind, pos, d, rgb, k):
         l = bpy.data.lights.new(kind, kind); m = max(rgb) or 1; l.color = [v / m for v in rgb]; l.energy = m * k; o = bpy.data.objects.new(kind, l); o.location = zup(pos); o.rotation_euler = zup(d).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o); return l

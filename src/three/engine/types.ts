@@ -38,6 +38,8 @@ export interface Lamp {
 export interface SunState {
   /** Direction from the ground toward the sun, world space */
   dir: V3
+  /** Where the sun stands in the photographed surroundings seen through the windows, when they are turned to another side than `dir` (path tracer only) */
+  view?: V3
   color?: THREE.ColorRepresentation
   intensity?: number
   /** 0 golden hour, 1 high day */

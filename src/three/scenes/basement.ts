@@ -1224,8 +1224,8 @@ function story({ stage, style }: Kit): SceneInstance {
       { p: [0.5, 0.57], at: [0.2, LOW, 0.05], text: 'Soffit hides duct' }, { p: [0.95, 1], at: [TRAY.x0, 2.45, -2.6], text: 'Lit tray ceiling' },
     ],
     lamps,
-    // until the walls are closed the sun is over the street in front and the garden side has only the sky; then it comes round
-    sun: (p) => { const t = smooth(seg(p, 0.63, 0.74)), a = [-0.35, 0.75, 0.56]; return { dir: REAR_SUN.map((v, i) => lerp(a[i], v, t)) as V3, day: 0.85, cloud: lerp(0.9, 0.4, t), intensity: lerp(2.4, 13, t) } },
+    // until the walls are closed the sun is over the street in front and the garden side has only the sky; then it comes round. What stands outside the new window does not turn with it
+    sun: (p) => { const t = smooth(seg(p, 0.63, 0.74)), a = [-0.35, 0.75, 0.56]; return { dir: REAR_SUN.map((v, i) => lerp(a[i], v, t)) as V3, view: p > pic(71.5) ? REAR_SUN : undefined, day: 0.85, cloud: lerp(0.9, 0.4, t), intensity: lerp(2.4, 13, t) } },
     gi: [{ id: 'before', p: 0.1 }, { id: 'frame', p: 0.5 }, { id: 'board', p: 0.66 }, { id: 'trim', p: 0.82 }, { id: 'after', p: 1 }], envSwitch: 0.72,
     stills: { card: { p: 1, ...(style === 'gym' ? { pos: [2.2, 1.45, -1.3], look: [-3.3, 0.98, -0.85], fov: 47 } : style === 'bar' ? { pos: [1.7, 1.5, -3.05], look: [-3.0, 0.9, 0.0], fov: 47 } : { pos: [2.4, 1.4, 0.35], look: [-3.4, 0.95, -1.35], fov: 46 }) as { pos: V3; look: V3; fov: number }, exposure: style === 'bar' ? 2.6 : style === 'gym' ? 2.1 : 1.8 }, hero: { p: 1, pos: [3.6, 1.38, -0.35], look: [-3.2, 1, -0.85], fov: 48, exposure: 1.8 } },
   }

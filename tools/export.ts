@@ -146,7 +146,7 @@ export async function exportScene(engine: Engine, sent = new Map<WebGLTexture, n
 
   const sun = engine.sun, cam = engine.shot!, rooms = [...engine.rooms.values()].filter((q) => q.stage.group.visible), rgb = (c: THREE.ColorRepresentation, k: number) => new THREE.Color(c).toArray().map((x) => x * k), header = {
     places, dusty, aged, floor, camera: { ...cam, fov: engine.camera.fov }, view: engine.camera.matrixWorldInverse.toArray(), proj: engine.camera.projectionMatrix.toArray(), plants: [...plants].map(([kind, a]) => { const f = new Float32Array(a), { id, old } = kept.see(`${kind}|${f.length}|${hash(new Uint32Array(f.buffer))}`); return { kind, n: a.length / 13, id, ...(old ? {} : put(f)) } }), drop: kept.drop(), materials, textures, groups, sky: { ...put(sky), w: W, h: H },
-    sun: { dir: sun.position.clone().sub(sun.target.position).normalize().toArray(), color: sun.color.toArray().map((c) => c * sun.intensity) },
+    sun: { dir: sun.position.clone().sub(sun.target.position).normalize().toArray(), view: sun.userData.view as V3 | undefined, color: sun.color.toArray().map((c) => c * sun.intensity) },
     strips: rooms.flatMap((q) => ((q.stage.group.userData.strips ?? []) as { a: V3; b: V3; color: THREE.ColorRepresentation; power: number; face?: V3; on: (p: number) => number }[]).map((l) => { const o = q.origin; return { a: [l.a[0] + o.x, l.a[1] + o.y, l.a[2] + o.z], b: [l.b[0] + o.x, l.b[1] + o.y, l.b[2] + o.z], face: l.face, room: q.def.id, color: rgb(l.color, l.power * l.on(q.p)) } })).filter((l) => Math.max(...l.color) > 1e-4),
     cans, lamps: engine.lit.map((l) => ({ ...l, color: rgb(l.color, l.power) })),
   }
