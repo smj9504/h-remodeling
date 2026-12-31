@@ -120,7 +120,7 @@ function before(env: Env) {
   rest(stage.mesh(bath.deckTop(), tile), [X0, 0.012, Z0], 0, -999, 44)
   const tub = bath.cornerTub(stage, m.plain({ color: '#e9e6dd', rough: 0.2, clearcoat: 0.3 }), chrome); tub.position.set(...NW); stage.group.add(tub); stage.show(tub.children[1], -9, F(44))
   // Lifted out and stood on its rim against the wall
-  demo.poses(stage, tub, [[F(45), [X0 - 0.182, 1.171, 0.2], [0, 0.03, -1.33]]], F(47))
+  demo.poses(stage, tub, [[F(45), [X0 + 0.17, -0.229, 1.5], [0, Math.PI + 0.03, 1.33]]], F(46))
   // Shower stall in the south-west corner
   const stall = bath.framedStall(stage, yellowed, chrome, m.glass({ tint: '#d7d9d2', opacity: 0.3, rough: 0.28 }), m.plain({ color: '#8a8780', rough: 0.5, metal: 0.6 }))
   rest(stall.cage, [X0, 0, Z1 - 0.95], 0, -999, 41); rest(stall.base, [X0, 0, Z1 - 0.95], 0, -999, 43)
@@ -218,8 +218,11 @@ function structure(env: Env) {
   for (const [f, win, cut, bad] of [[W.n, WIN, GOLD, (x: number) => x < 1.4], [W.w, null, NICHE, (x: number) => x > 2.3], [W.s, null, SHELF, () => false]] as [Env['W']['n'], Opening | null, Opening, (x: number) => boolean][]) {
     const xs = studsOf(f.w), tall = xs.filter((x) => !(win && hit(x, win))), k = f === W.n ? 0 : f === W.w ? 20 : 40, base = [...plates(f.w), ...(win ? [...opening(win), ...xs.filter((x) => hit(x, win)).flatMap((x) => split(x, win))] : [])]
     field([...base, ...tall.map((x) => up(x, 0.038, H - 0.076))], old, f, 41, 58, k)
+    // the plate under the rotten studs went with them
+    const wet: [number, number] | null = f === W.n ? [0, 1.4] : f === W.w ? [2.3, f.w] : null, sound = wet ? [across(wet[0] ? 0 : wet[1], wet[0] || f.w, 0.019), ...base.slice(1)] : base
+    if (wet) { const l = wet[1] - wet[0], g = stained(l, 0.0394, 0.0904, 60 + k); if (wet[0]) g.rotateY(Math.PI); rest(stage.mesh(g, m.surface('pineOld', { vertexColors: true })), [(wet[0] + wet[1]) / 2, 0.019, MID], 0, 41, 58, f.g); field([across(wet[0], wet[1], 0.019)], pine, f, 58, DONE, k + 3) }
     // Reframed: sound studs stay (cut where the recess goes), the rotten ones are new
-    field([...base, ...tall.filter((x) => !bad(x)).flatMap((x) => (hit(x, cut) ? split(x, cut) : [up(x, 0.038, H - 0.076)]))], old, f, 58, DONE, k)
+    field([...sound, ...tall.filter((x) => !bad(x)).flatMap((x) => (hit(x, cut) ? split(x, cut) : [up(x, 0.038, H - 0.076)]))], old, f, 58, DONE, k)
     field(tall.filter(bad).flatMap((x) => (hit(x, cut) ? split(x, cut) : [up(x, 0.038, H - 0.076)])), pine, f, 58, DONE, k + 7); field(opening(cut), pine, f, f === W.w ? 58 : 60, DONE, k + 11)
     rest(demo.scars(stage, tall, H, { seed: 31 + k, paint: '#c6bfb3', scraps: 0.12, joint: f !== W.n }), O, 0, 44, 57, f.g)
     tall.filter(bad).forEach((x, i) => { const g = stained(H - 0.076, 0.0394, 0.0904, 40 + k + i); g.rotateZ(Math.PI / 2); rest(stage.mesh(g, m.surface('pineOld', { vertexColors: true })), [x, H / 2, MID], 0, 41, 58, f.g) })
@@ -252,15 +255,15 @@ function structure(env: Env) {
   rest(waste([[-1.795, -0.02, 0.18], [-1.795, -0.16, 0.18], [-1.86, -0.172, 0.36], [-2.2, -0.18, 0.36]], 0.05), O, 0, 41, 57); rest(demo.stack(stage, STACK, -0.068, -0.28, H, { r: 0.044, hubs: [0.1, 1.75] }), O, 0, 41, 57, W.w.g)
   // tub and stall ran down one bay, met in a wye and went through the joist into the closet bend, in holes somebody bored on site
   const low = (zz: number) => -0.1 - 0.02 * (zz + 1.3)
-  rest(demo.drain(stage, [[[-1.55, 0.012, -1.3], [-1.55, -0.2, -1.3], [-1.455, -0.2, -1.3], [-1.455, low(-1.3), -1.3], [-1.455, low(0.24), 0.24], [-1.53, low(0.36), 0.36], [-1.87, -0.15, 0.36]], [[-1.625, 0.006, 1.32], [-1.625, -0.2, 1.32], [-1.53, -0.2, 1.32], [-1.53, -0.105, 1.32], [-1.53, low(0.36), 0.36]]], { r: 0.024, dirty: true }), O, 0, 41, 57)
-  rest(stage.mesh(at(cyl(0.031, 0.031, 0.1, 24, 'z', 0.003), -1.53, low(0.36) + 0.001, 0.375), m.plain({ color: '#cfc8b8', rough: 0.42 })), O, 0, 41, 57); rest(stage.mesh(merge([plumb.boreRing(0.032, JOISTS[1], -0.142, 0.36), plumb.boreRing(0.057, JOISTS[0], -0.1775, 0.36)]), m.plain({ color: '#20170f', rough: 1 })), O, 0, 41, 57)
-  rest(demo.straps(stage, [-0.86, -0.02].map((zz) => ({ p: [-1.455, low(zz), zz] as V3, r: 0.024, to: JOISTS[2] - 0.019 + 1.455, up: 0.045 })).concat([{ p: [-1.53, -0.118, 0.92], r: 0.024, to: JOISTS[1] + 0.019 + 1.53, up: 0.05 }])), O, 0, 41, 57)
-  for (const [i, [x, y, zz]] of ([[-1.55, 0.014, -1.3], [-1.625, 0.008, 1.32]] as V3[]).entries()) rest(demo.rag(stage, 0.026, i ? '#9a938a' : '#8b9196'), [x, y, zz], 0.6 + i, 46, 57)
+  rest(demo.drain(stage, [[[-1.55, 0.012, -1.3], [-1.55, -0.2, -1.3], [-1.455, -0.2, -1.3], [-1.455, low(-1.3), -1.3], [-1.455, low(0.24), 0.24], [-1.53, low(0.36), 0.36], [-1.87, -0.15, 0.36]], [[-1.625, 0.006, 1.32], [-1.625, -0.2, 1.32], [-1.53, -0.2, 1.32], [-1.53, -0.105, 1.32], [-1.53, low(0.36), 0.36]]], { r: 0.024, dirty: true }), O, 0, 41, 56)
+  rest(stage.mesh(at(cyl(0.031, 0.031, 0.1, 24, 'z', 0.003), -1.53, low(0.36) + 0.001, 0.375), m.plain({ color: '#cfc8b8', rough: 0.42 })), O, 0, 41, 56); rest(stage.mesh(merge([plumb.boreRing(0.032, JOISTS[1], -0.142, 0.36), plumb.boreRing(0.057, JOISTS[0], -0.1775, 0.36)]), m.plain({ color: '#20170f', rough: 1 })), O, 0, 41, 57)
+  rest(demo.straps(stage, [-0.86, -0.02].map((zz) => ({ p: [-1.455, low(zz), zz] as V3, r: 0.024, to: JOISTS[2] - 0.019 + 1.455, up: 0.045 })).concat([{ p: [-1.53, -0.118, 0.92], r: 0.024, to: JOISTS[1] + 0.019 + 1.53, up: 0.05 }])), O, 0, 41, 56)
+  for (const [i, [x, y, zz]] of ([[-1.55, 0.014, -1.3], [-1.625, 0.008, 1.32]] as V3[]).entries()) rest(demo.rag(stage, 0.026, i ? '#9a938a' : '#8b9196'), [x, y, zz], 0.6 + i, 46, 56)
   const flange = rest(demo.flange(stage), [-1.795, top + 0.001, 0.18], 0.4, 41, 52); flange.castShadow = true
   // Tub taps stood on the platform: two risers out of the floor, capped
-  rest(demo.copper(stage, [[[-1.98, -0.1, 1.76], [-1.98, -0.1, -1.53], [-1.98, 0.36, -1.53]], [[-1.915, -0.1, 1.76], [-1.915, -0.1, -1.68], [-1.84, -0.1, -1.68], [-1.84, 0.41, -1.68]]], { joints: [[-1.98, 0.1, -1.53], [-1.84, 0.13, -1.68]], caps: [[-1.98, 0.36, -1.53], [-1.84, 0.41, -1.68]] }), O, 0, 41, 57)
+  rest(demo.copper(stage, [[[-1.98, -0.1, 1.76], [-1.98, -0.1, -1.53], [-1.98, 0.36, -1.53]], [[-1.915, -0.1, 1.76], [-1.915, -0.1, -1.68], [-1.84, -0.1, -1.68], [-1.84, 0.41, -1.68]]], { joints: [[-1.98, 0.1, -1.53], [-1.84, 0.13, -1.68]], caps: [[-1.98, 0.36, -1.53], [-1.84, 0.41, -1.68]] }), O, 0, 41, 55)
   // held up by cleats nailed across the bay, a copper strap over both
-  const cleats = [-1.05, 0.02, 0.86]; rest(stage.mesh(merge(cleats.map((zz, i) => at(box(0.367, 0.019, 0.064, { uv: [i * 0.4, 0.1] }), -1.877, -0.1178, zz))), old), O, 0, 41, 57); rest(stage.mesh(merge(cleats.flatMap((zz) => [-1.98, -1.915].flatMap((x) => [at(cyl(0.0092, 0.0092, 0.014, 16, 'z'), x, -0.1, zz), at(box(0.05, 0.0012, 0.014, { bevel: 0 }), x, -0.1078, zz)]))), m.plain({ color: '#a06a48', rough: 0.5, metal: 1 })), O, 0, 41, 57)
+  const cleats = [-1.05, 0.02, 0.86]; rest(stage.mesh(merge(cleats.map((zz, i) => at(box(0.367, 0.019, 0.064, { uv: [i * 0.4, 0.1] }), -1.877, -0.1178, zz))), old), O, 0, 41, 55); rest(stage.mesh(merge(cleats.flatMap((zz) => [-1.98, -1.915].flatMap((x) => [at(cyl(0.0092, 0.0092, 0.014, 16, 'z'), x, -0.1, zz), at(box(0.05, 0.0012, 0.014, { bevel: 0 }), x, -0.1078, zz)]))), m.plain({ color: '#a06a48', rough: 0.5, metal: 1 })), O, 0, 41, 55)
   // Shower valve: brass body, hot and cold from below, riser to the arm; drops to the basins behind the vanity
   const brass = m.plain({ color: '#94733c', rough: 0.5, metal: 1 }), v: [number, number] = [0.4275, 1.08], z = MID
   rest(stage.mesh(merge([softBox(0.12, 0.07, 0.055, 0.014, 3), at(cyl(0.03, 0.034, 0.05, 24, 'z', 0.004), 0, 0, 0.045), at(cyl(0.011, 0.011, 0.05, 14, 'z'), 0, 0, 0.085), ...[-0.068, 0.068].map((x) => at(cyl(0.017, 0.017, 0.028, 6, 'x'), x, 0, 0)), at(cyl(0.017, 0.017, 0.028, 6), 0, 0.045, 0)]), brass), [v[0] + 0.05, v[1], z], 0, 41, 57, W.w.g)
@@ -363,11 +366,14 @@ function construction(env: Env) {
   rest(demo.stack(stage, STACK, -0.068, -0.28, 0.44, { r: 0.044, hubs: [0.1] }), O, 0, 57, DONE, W.w.g); rest(demo.drain(stage, [[[STACK, 0.44, -0.068], [STACK, 1.4, -0.068], [STACK, 2.36, -0.068]]], { r: 0.0445 }), O, 0, 57, DONE, W.w.g); rest(demo.stack(stage, STACK, -0.068, 2.36, H, { r: 0.044 }), O, 0, 57, DONE, W.w.g); sleeve(0.44); sleeve(2.36)
   rest(stage.mesh(merge([0.98, 1.88].map((y) => at(box(0.264, 0.02, 0.0012, { bevel: 0 }), 1.3896, y, -0.0225))), zinc), O, 0, 58, DONE, W.w.g)
   // sisters beside the rotten joists
-  rest(stage.mesh(merge([JOISTS[1], JOISTS[2]].map((x, i) => at(box(0.037, 0.23, 2.6, { bevel: 0.002, grain: 'z', uv: [i * 0.8, i * 0.21] }), x + 0.038, top - 0.018 - 0.117, -0.5))), pine), O, 0, 58, 62)
+  rest(stage.mesh(merge([JOISTS[1], JOISTS[2]].map((x, i) => at(box(0.037, 0.23, 2.6, { bevel: 0.002, grain: 'z', uv: [i * 0.8, i * 0.21] }), x + 0.038, top - 0.018 - 0.117, -0.5))), pine), O, 0, 57, 62)
   // hot and cold: one line each along the first bay, crimped tees through the joist into the wall, a branch across to the tub filler. Wall coordinates: `HOT`, `COLD` = height and distance from the wall
   const HOT = [-0.085, 0.056], COLD = [-0.113, 0.1], pex = (l: V3[][]) => merge(l.map((q) => pipe(q, 0.0085, 0.05, 12))), up = (u: number, [y, d]: number[], y1: number, zz = z): V3[] => [[u, y, d], [u, y, zz], [u, y1, zz]], fill = (u: number, [y, d]: number[], x: number, u1: number): V3[] => [[u, y, d], [u, y, x - X0], [u1, y, x - X0], [u1, 0, x - X0]]
   rest(stage.mesh(pex([[[0.04, HOT[0], HOT[1]], ...fill(2.88, HOT, 0, 2.565)], up(1.7, HOT, 0.05), up(2.52, HOT, 0.05)]), red), O, 0, 59, 62, W.w.g); rest(stage.mesh(pex([[[0.04, COLD[0], COLD[1]], ...fill(2.82, COLD, 0.045, 2.525)], up(2.72, COLD, 0.05, z - 0.014), up(1.9, COLD, 0.05, z - 0.014), up(0.83, COLD, 0.05)]), blue), O, 0, 59, 62, W.w.g)
   rest(stage.mesh(pex([[[1.7, 0.0, z], [1.7, 0.46, z]], [[2.52, 0.0, z], [2.52, 0.46, z]]]), red), O, 0, 59, 66, W.w.g); rest(stage.mesh(pex([[[1.9, 0.0, z - 0.014], [1.9, 0.5, z - 0.014]], [[2.72, 0.0, z - 0.014], [2.72, 0.5, z - 0.014]], [[0.83, 0, z], [0.83, 0.4, z]]]), blue), O, 0, 59, 66, W.w.g)
+  // capped and under pressure, with a gauge on one of them, until somebody has looked at it
+  rest(plumb.gauge(stage, 0.045), [1.7, 0.5, z - 0.035], 0, 59, 62, W.w.g)
+  rest(stage.mesh(merge(([[2.52, 0.46, z], [1.9, 0.5, z - 0.014], [2.72, 0.5, z - 0.014], [0.83, 0.4, z]] as V3[]).map(([x, y, zz]) => at(cyl(0.0115, 0.0115, 0.02, 16, 'y', 0.001), x, y + 0.004, zz))), m.plain({ color: '#b98d46', rough: 0.35, metal: 1 })), O, 0, 59, 65, W.w.g)
   rest(stage.mesh(merge(([[1.7, HOT], [2.52, HOT], [0.83, COLD], [1.9, COLD], [2.72, COLD]] as [number, number[]][]).flatMap(([u, [y, d]]) => [at(cyl(0.0112, 0.0112, 0.052, 16, 'x'), u, y, d), at(cyl(0.0112, 0.0112, 0.026, 16, 'z'), u, y, d - 0.013)])), m.plain({ color: '#b98d52', rough: 0.35, metal: 1 })), O, 0, 59, 62, W.w.g)
   rest(stage.mesh(merge([0.45, 1.25, 2.1].flatMap((u) => [at(box(0.022, 0.024, 0.05, { bevel: 0.003 }), u, HOT[0], 0.0655), at(box(0.022, 0.024, 0.062, { bevel: 0.003 }), u + 0.06, COLD[0], 0.071)])), white), O, 0, 59, 62, W.w.g)
   const riser = (x: number, zz: number) => pipe([[x, -0.03, zz], [x, 0.13, zz]], 0.0085, 0.06, 12); rest(stage.mesh(riser(0.0, -0.765), red), O, 0, 59, 105); rest(stage.mesh(riser(0.045, -0.725), blue), O, 0, 59, 105)
@@ -478,7 +484,7 @@ function gear(env: Env) {
   const can = (color: string) => new bath.Parts(stage).put(m.plain({ color, rough: 0.4 }), cyl(0.034, 0.034, 0.09, 26, 'y', 0.003), 0, 0.045, 0).put(m.surface('brushed', { color: '#c4c7c9' }), merge([at(cyl(0.02, 0.02, 0.014, 20), 0, 0.097, 0), at(cyl(0.0345, 0.0345, 0.004, 26), 0, 0.002, 0)])).group()
   rest(can('#6a4a94'), [-0.62, top0, -0.32], 0, 57, 60); rest(can('#3b6fb0'), [-0.5, top0, -0.25], 0, 57, 60); rest(demo.recipSaw(stage), [-0.55, top0, 0.2], [0, 2.5, 0], 57, 59); rest(job.toolBag(stage), [-0.3, top0, 0.78], 0.5, 57, 65); rest(job.drill(stage), [-0.55, top0, 0.12], 0.8, 59, 62)
   // framing lumber on the new floor, nailer, level, saw
-  rest(job.lumberStack(stage, 2, 4, 2.0), [-1.42, top0, -0.72], Math.PI / 2, 61, 63); rest(job.lumberStack(stage, 1, 3, 1.6), [-1.35, top0, -0.55], Math.PI / 2 + 0.06, 63, 64); rest(fit.nailer(stage), [-0.62, top0, 0.02], 2.2, 62, 65); rest(fit.level(stage, 1.2), [-0.78, top0, -0.4], [0, 1.45, 0], 62, 65)
+  rest(job.lumberStack(stage, 2, 4, 2.0), [-1.42, top0, -0.72], Math.PI / 2, 61, 63); rest(job.lumberStack(stage, 1, 3, 1.6), [-1.35, top0, -0.55], Math.PI / 2 + 0.06, 63, 64); rest(fit.nailer(stage), [-0.56, top0, 0.02], 2.2, 62, 65); rest(fit.level(stage, 1.2), [-0.78, top0, -0.4], [0, 1.45, 0], 62, 65)
   rest(fit.offcuts(stage, 0.8, 0.5, { wood: m.surface('pine'), n: 9, seed: 4 }), [-1.35, top0, 0.08], 0, 64, 67); rest(fit.offcuts(stage, 0.45, 0.45, { wood: m.surface('pine'), n: 6, seed: 9 }), [-0.42, top0, -0.95], 0.4, 62, 64)
   // pipe and cable
   rest(fit.pipeCoil(stage, '#c23a2c', 0.24), [-0.35, top0, -0.72], 0.4, 65, 67); rest(fit.pipeCoil(stage, '#2a63b5', 0.24), [-0.3, top0 + 0.07, -0.68], 1.9, 65, 67); rest(job.toolBag(stage), [-1.3, top0, -0.95], 0.5, 65, 67); rest(fit.pipeCoil(stage, '#e3b92e', 0.15, 6), [-0.45, top0, -0.1], 1, 66, 68); rest(job.drill(stage), [-1.04, top0, -0.28], 1.5, 65, 67); rest(job.drill(stage), [-1.1, top0, 0.14], 2.2, 67, 69)

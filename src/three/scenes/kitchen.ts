@@ -85,7 +85,7 @@ export const kitchen: SceneDef = {
       ],
       notes: [
         { p: [0.03, 0.12], at: [-0.95, 2.42, -0.5], text: 'Fluorescent box' }, { p: [0.03, 0.12], at: [-1.6, 2.4, -2.23], text: 'Boxed-in soffit' }, { p: [0.19, 0.28], at: [0.6, 1.75, PART_Z], text: 'Wall comes out' },
-        { p: [0.374, 0.392], at: [SINK - 3.1, 0.5, -2.6], text: 'Old copper and iron' }, { p: [0.412, 0.436], at: [-0.6, 1.9, PART_Z - 0.62], text: 'Temporary wall' }, { p: [0.458, 0.4875], at: [-0.35, -0.1, -2.36], text: 'New drain, on a slope' }, { p: [0.4805, 0.5035], at: [SINK - 3.2, 0.74, -2.55], text: 'Pressure test' }, { p: [0.785, 0.815], at: [-0.9, TOP, IZ], text: 'Quartz, covered for now' }, { p: [0.965, 1], at: [-2.74, 2.4, 0.75], text: 'Cabinets to ceiling' },
+        { p: [0.374, 0.392], at: [SINK - 3.1, 0.5, -2.6], text: 'Old pipes and wiring' }, { p: [0.412, 0.436], at: [-0.6, 1.9, PART_Z - 0.62], text: 'Temporary wall' }, { p: [0.458, 0.4875], at: [-0.35, -0.1, -2.36], text: 'New drain, on a slope' }, { p: [0.4805, 0.5035], at: [SINK - 3.2, 0.74, -2.55], text: 'Pressure test' }, { p: [0.785, 0.815], at: [-0.9, TOP, IZ], text: 'Quartz, covered for now' }, { p: [0.965, 1], at: [-2.74, 2.4, 0.75], text: 'Cabinets to ceiling' },
       ],
       lamps: k.lamps, sun: (p) => ({ dir: REAR_SUN, day: 0.85, cloud: 0.7, intensity: 4 + 9 * smooth(seg(p, 0.42, 0.9)) }),
       gi: [{ id: 'before', p: 0.06 }, { id: 'open', p: 0.42 }, { id: 'white', p: 0.8 }, { id: 'after', p: 0.885 }], envSwitch: 0.5,
@@ -212,7 +212,7 @@ function frenchDoors(k: Kit) {
   // the bronze slider and its vertical blinds
   const al: THREE.BufferGeometry[] = [], gl: THREE.BufferGeometry[] = [], pw = (x1 - x0) / 2 + 0.03
   for (const [a, zz] of [[x0, -0.04], [x1 - pw, -0.08]]) { for (const [bx, by, bw, bh] of [[0.03, h / 2, 0.06, h], [pw - 0.03, h / 2, 0.06, h], [pw / 2, 0.04, pw, 0.08], [pw / 2, h - 0.03, pw, 0.06]]) al.push(at(box(bw, bh, 0.03, { bevel: 0.002 }), a + bx, by, zz)); gl.push(at(plane(pw - 0.12, h - 0.14), a + pw / 2, h / 2, zz)) }
-  const o = new THREE.Group(); o.add(k.mesh(merge(al), m.plain({ color: '#6d5c47', rough: 0.45, metal: 0.4 })), k.mesh(merge(gl), k.glass)); k.gone(o, 0.48, n.g)
+  const o = new THREE.Group(); o.add(k.mesh(merge(al), m.plain({ color: '#6d5c47', rough: 0.45, metal: 0.4 })), k.mesh(merge(gl), k.glass)); k.gone(o, 0.498, n.g)
   k.put(k.mesh(merge([casing(DOOR, 0.057, 0.014), casing(WIN, 0.057, 0.014)]), m.plain({ color: '#d8cfb8', rough: 0.45 })), { out: [0.35, 0.351] }, n.g)
   const vinyl = m.plain({ color: '#cdc2a4', rough: 0.6, side: THREE.DoubleSide })
   k.stage.field(plane(0.089, 1.95, 'z'), vinyl, Array.from({ length: 19 }, (_, i) => ({ p: [x0 + 0.06 + i * (i < 13 ? 0.028 : 0.05) + (i >= 13 ? -0.286 + 0.0 : 0), 1.03, 0.07] as V3, r: [0, 1.32 - (i % 3) * 0.05, 0] as V3 })), { out: [0.292, 0.293] }, n.g)
@@ -227,8 +227,9 @@ function before(k: Kit) {
   const knobs: { f: typeof n; items: FieldItem[] }[] = [{ f: n, items: [] }, { f: w, items: [] }]
   /** `rest`: where a cabinet lies once it is off the wall: until, room position, on its back or side, turn. `off`: when its counter is gone and one looks down into it */
   const cab = (f: typeof n, x: number, o: Omit<CabinetOptions, 'style'>, out: number, rest?: [number, V3, 'back' | 'side', number], off?: number) => {
-    const c = cabinet({ ...o, style: RAISED }), open = () => { const g = demo.openBase(stage, { w: o.w, d: o.d, y1: o.y1, toe: o.toe ?? 0, rows: o.rows, seed: o.seed ?? 1, sink: o.rows[0].pull === 'none' && f === n }, oak); g.add(k.mesh(demo.fronts(c.geo, o.d), oak)); return g }; k.gone(k.mesh(c.geo, [oak, k.reveal], [x, 0, 0]), off ?? out, f.g)
-    if (off) { const g = open(); g.position.x = x; f.g.add(g); stage.show(g, off, out) }
+    // the sink base has no top: its bowls hang down into it
+    const from = off && f === n && o.rows[0].pull === 'none' ? -9 : off, c = cabinet({ ...o, style: RAISED }), open = () => { const g = demo.openBase(stage, { w: o.w, d: o.d, y1: o.y1, toe: o.toe ?? 0, rows: o.rows, seed: o.seed ?? 1, sink: o.rows[0].pull === 'none' && f === n }, oak); g.add(k.mesh(demo.fronts(c.geo, o.d), oak)); return g }; k.gone(k.mesh(c.geo, [oak, k.reveal], [x, 0, 0]), from ?? out, f.g)
+    if (off) { const g = open(); g.position.x = x; f.g.add(g); stage.show(g, from ?? off, out) }
     knobs.find((q) => q.f === f)!.items.push(...c.pulls.map((q) => ({ p: [q.p[0] + x, q.p[1], q.p[2]] as V3, out: [out - 0.001, out] as Win })))
     if (!rest) return
     if (off) { const g = new THREE.Group(), q = open(); q.position.set(-o.w / 2, -(o.y0 + o.y1) / 2, -o.d / 2); g.add(q); const t = new THREE.Group(); t.add(g); if (rest[2] === 'back') g.rotation.x = -Math.PI / 2; else g.rotation.z = Math.PI / 2; t.position.set(rest[1][0], rest[1][1] + (rest[2] === 'back' ? o.d : o.w) / 2, rest[1][2]); t.rotation.y = rest[3]; stage.show(stage.add(t), out, rest[0]); return }
@@ -360,7 +361,7 @@ function tearOut(k: Kit) {
   const floor = new THREE.Group(); floor.position.set(R[0], 0, PART_Z); floor.rotation.x = -Math.PI / 2; stage.group.add(floor)
   demo.torn(stage, { g: floor, w: 6.2, h: PART_Z - R[2] }, {
     seed: 61, cell: [0.5, 0.3], thick: 0.003, z: 0.001, rim: 0.02, front: m.surface('vinylSheet', { rough: 1, cA: '#b3a684', cB: '#90805e', cC: '#6a5d42' }), core: m.plain({ color: '#7d705a', rough: 0.9 }), back: m.plain({ color: '#6f675a', rough: 0.95 }),
-    openings: [[0, 3.13, 3.94, 3.75], [0, 1.79, 0.63, 3.13], [0, 0.91, 0.63, 1.03]], moments: [0.341, 0.418, 0.4225, 0.427, 0.4315, 0.436], gone: (x, y, r) => 0.4185 + 0.014 * (x / 6.2) + 0.004 * r + (y > 3 ? -0.003 : 0),
+    openings: [[0, 3.13, 2.76, 3.75], [3.36, 3.13, 3.94, 3.75], [0, 1.79, 0.63, 3.13], [0, 0.91, 0.63, 1.03]], moments: [0.341, 0.418, 0.4225, 0.427, 0.4315, 0.436], gone: (x, y, r) => 0.4185 + 0.014 * (x / 6.2) + 0.004 * r + (y > 3 ? -0.003 : 0),
   })
 
   // ---- the mess. What fell earlier stays where it is and what falls later lies on it, until it is carried out.
@@ -396,16 +397,16 @@ function tearOut(k: Kit) {
   }
   // carried out: first the walls, then what is shovelled together; the vinyl comes up last
   const mid = (seed: number, at0: V2, r: V2, a: number, b: number, o: Partial<demo.FallOptions>, y: number) => { const l = new demo.Lie([at0[0] - 1.5, at0[1] - 1.1, at0[0] + 1.5, at0[1] + 1.1]); box4(l, late.slice(2)); const g = demo.fall(stage, l, { seed, at: at0, r, faces, ...o }); show(g, [0, y, 0], 0, a, b); show(demo.powder(stage, l, { seed }), [0, y, 0], 0, a, b) }
-  mid(61, [-1.0, -0.6], [0.55, 0.42], OUT, 0.4305, { slabs: 15, pieces: 40, chips: 220, crumbs: 2000 }, 0.0015); mid(62, [0.55, 0.85], [0.75, 0.17], OUT, 0.4305, { slabs: 8, pieces: 26, chips: 120, crumbs: 1000 }, 0.0015)
-  mid(63, [-1.0, -0.6], [0.42, 0.34], 0.4305, SWEPT, { slabs: 6, pieces: 22, chips: 160, crumbs: 1800 }, -0.0029); mid(64, [-1.75, -0.2], [0.21, 0.15], SWEPT, F(58), { slabs: 1, most: 0.4, pieces: 13, chips: 190, crumbs: 3400 }, -0.0029)
+  mid(61, [-1.0, -0.6], [0.55, 0.42], OUT, 0.427, { slabs: 15, pieces: 40, chips: 220, crumbs: 2000 }, 0.0015); mid(62, [0.55, 0.85], [0.75, 0.17], OUT, 0.4305, { slabs: 8, pieces: 26, chips: 120, crumbs: 1000 }, 0.0015)
+  mid(63, [-1.0, -0.6], [0.42, 0.34], 0.427, SWEPT, { slabs: 6, pieces: 22, chips: 160, crumbs: 1800 }, -0.0029); mid(64, [-1.75, -0.2], [0.21, 0.15], SWEPT, F(58), { slabs: 1, most: 0.4, pieces: 13, chips: 190, crumbs: 3400 }, -0.0029)
   show(demo.looseBatt(stage, 3, 1.15), [0.2, 0.004, -1.35], 0.55, 0.394, OUT); show(demo.looseBatt(stage, 5, 0.7), [1.75, 0.004, -1.75], -0.7, 0.4085, OUT)
   // broken lengths of counter leaning on the wall that goes last
   show(demo.brokenTop(stage, 1.25, 0.62, m.surface('graniteOld', { scale: 0.6, rough: 1.5 }), 2), [-1.55, 0.3, 1.0], [-1.33, 0, 0], 0.334, 0.379); show(demo.brokenTop(stage, 0.9, 0.62, m.surface('graniteOld', { scale: 0.6, rough: 1.5 }), 5), [-0.75, 0.3, 0.9], [-1.24, 0, 0.05], 0.339, 0.379)
   show(demo.carcass(stage, 0.6, 0.76, 0.32, m.surface('oakBuilder', { rough: 1 })), [1.35, 0, 0.62], 0.5, 0.33, 0.367)
   // tools and what carries it all out
   show(job.ladder(stage), [-2.05, 0, 0.35], 1.1, 0.33, 0.3985); show(demo.pryBar(stage), [0.35, 0.012, -1.72], [Math.PI / 2, 0, 0.7], 0.334, 0.424)
-  show(demo.sledge(stage), [-0.02, 0.006, -2.475], [-0.115, 0.4, 0], 0.3595, 0.424); show(demo.shovel(stage), [0.79, 0.03, -1.36], [-0.515, 0, -0.152], 0.3715, 0.4245) /* leans on the rim of the can */; show(demo.shovel(stage), [1.18, 0.0, -2.42], [-0.12, 0, 0.04], 0.4245, SWEPT)
-  for (const [tone, seed, x, z, turn, from, to] of [['#54585a', 4, 1.02, -2.1, 0.5, 0.3635, 0.4305], ['#7a4a32', 6, -0.05, 0.15, 1.2, 0.379, 0.4385]] as const) { const can = demo.wasteCan(stage, tone, false); can.add(demo.canLoad(stage, { seed })); show(can, [x, 0, z], turn, from, to) }
+  show(demo.sledge(stage), [-0.02, 0.006, -2.475], [-0.115, 0.4, 0], 0.3595, 0.3715); show(demo.sledge(stage), [0.019, 0.006, -2.475], [-0.131, 0.4, 0], 0.3715, 0.424) /* on the board, then on the stud behind it */; show(demo.shovel(stage), [0.79, 0.03, -1.36], [-0.515, 0, -0.152], 0.3715, 0.4245) /* leans on the rim of the can */; show(demo.shovel(stage), [1.18, 0.0, -2.42], [-0.12, 0, 0.04], 0.4245, SWEPT)
+  for (const [tone, seed, x, z, turn, from, to] of [['#54585a', 4, 1.02, -2.1, 0.5, 0.3635, 0.4305], ['#474b46', 6, -0.05, 0.15, 1.2, 0.379, OUT], ['#474b46', 9, -0.05, 0.15, 2.6, OUT, 0.427]] as const) { const can = demo.wasteCan(stage, tone, false); can.add(demo.canLoad(stage, { seed })); show(can, [x, 0, z], turn, from, to) }
   const full = demo.load(stage, { seed: 18, r: [0.3, 0.42], round: false, deep: 0.07, slabs: 4, pieces: 20, chips: 110, crumbs: 500, most: 0.72, peak: 0.14, faces }), barrow = demo.wheelbarrow(stage, full); full.scale.setScalar(1); full.position.y = 0.618; show(barrow, [1.55, 0, -0.55], 2.5, 0.3865, SWEPT)
   show(demo.recipSaw(stage), [1.3, 0.03, 0.55], [0, 2.4, 0], 0.411, 0.4305); for (const [i, x, z, a] of [[1, 2.5, 0.87, 0.394], [2, 1.92, 0.87, 0.4015], [3, 2.42, 0.18, 0.4085], [4, 2.6, -0.45, 0.4245], [5, 2.72, -1.08, 0.4305], [6, 1.33, 0.88, 0.4305]]) show(demo.bag(stage, i, 0.92 + 0.06 * (i % 3)), [x, 0, z], i * 1.9, a, SWEPT)
 }
@@ -421,10 +422,10 @@ function oldServices(k: Kit) {
   for (const [i, x] of [SINK - 0.1, SINK + 0.1].entries()) { const v = demo.stopValve(stage, { hose: 0.3 + 0.08 * i, seed: 5 + i }); v.position.set(x, y, 0); own(v, n, 0.334, UNTIL) }
   const r = demo.rag(stage, 0.032, '#a9b2b8'); r.position.set(SINK, 0.44, 0.085); own(r, n, 0.337, UNTIL)
   // cable: down from the ceiling, stapled, through the studs, into steel boxes
-  own(demo.cable(stage, [[[0.62, H, z], [0.63, 1.9, z], [0.61, 1.2, z]], [[0, 1.0, z], [0.6, 0.98, z], [1.24, 1.0, z], [1.38, 1.0, z]], [[3.3, H, z], [3.31, 1.8, z], [3.3, 1.2, z]], [[3.3, 1.06, z], [3.7, 1.02, z], [4.1, 1.05, z]], [[1.3, 2.52, z], [2.3, 2.5, z], [3.3, 2.53, z]], [[2.95, 0, z], [2.96, 0.16, z], [2.94, 0.2, 0.0], [2.9, 0.1, 0.1], [2.82, 0.012, 0.22]]], { ends: [[2.82, 0.03, 0.22]], staples: [[0.62, 2.2, z + 0.004], [0.62, 1.5, z + 0.004], [3.31, 2.1, z + 0.004]] }), n, 0.334, UNTIL)
-  own(demo.cable(stage, [[[4.55, H, z], [4.56, 1.7, z], [4.54, 1.2, z]], [[2.6, 1.0, z], [3.4, 0.97, z], [4.4, 1.0, z]], [[3.345, H, z], [3.36, 2.2, z], [3.3, 1.94, 0], [3.34, 1.76, 0.07]], [[2.05, H, z], [2.06, 1.6, z], [2.04, 0.6, z]]], { ends: [[3.34, 1.76, 0.07]], staples: [[4.55, 2.0, z + 0.004], [2.05, 1.4, z + 0.004]] }), w, 0.318, UNTIL)
+  own(demo.cable(stage, [[[0.47, H, z], [0.48, 1.9, z], [0.47, 1.155, z]], [[0, 1.0, z], [0.6, 0.98, z], [1.24, 1.0, z], [1.38, 1.0, z]], [[3.3, H, z], [3.31, 1.8, z], [3.315, 1.155, z]], [[3.3, 1.06, z], [3.7, 1.02, z], [4.1, 1.05, z]], [[1.3, 2.52, z], [2.3, 2.5, z], [3.3, 2.53, z]], [[2.95, 0, z], [2.96, 0.16, z], [2.94, 0.2, 0.0], [2.9, 0.1, 0.1], [2.82, 0.012, 0.22]]], { ends: [[2.82, 0.03, 0.22]], staples: [[0.475, 2.2, z + 0.004], [0.475, 1.5, z + 0.004], [3.31, 2.1, z + 0.004]] }), n, 0.334, UNTIL)
+  own(demo.cable(stage, [[[4.535, H, z], [4.545, 1.7, z], [4.535, 1.155, z]], [[2.503, 1.085, z], [2.52, 1.0, z], [3.4, 0.97, z], [4.4, 1.0, z]], [[3.345, H, z], [3.36, 2.2, z], [3.3, 1.94, 0], [3.34, 1.76, 0.07]], [[2.097, H, z], [2.107, 1.6, z], [2.097, 0.535, z]]], { ends: [[3.34, 1.76, 0.07]], staples: [[4.54, 2.0, z + 0.004], [2.105, 1.4, z + 0.004]] }), w, 0.318, UNTIL)
   own(demo.cable(stage, [[[3.1, H, z], [3.09, 1.5, z], [3.1, 0.4, z], [3.12, 0.2, 0.0], [3.2, 0.06, 0.1], [3.4, 0.02, 0.22], [3.62, 0.02, 0.26]]], { color: '#d9d5c8', r: 0.0065 }), w, 0.306, UNTIL)
-  for (const [f, x, yy, i] of [[n, 0.62, 1.12, 1], [n, 3.32, 1.12, 2], [w, 4.55, 1.12, 3], [w, 2.62, 1.12, 4], [w, 2.05, 0.5, 5]] as [typeof n, number, number, number][]) { const b = demo.steelBox(stage, i); b.position.set(x, yy, 0.001); own(b, f, 0.339, UNTIL) }
+  for (const [f, x, yy, i] of [[n, 0.47, 1.12, 1], [n, 3.32, 1.12, 2], [w, 4.535, 1.12, 3], [w, 2.503, 1.12, 4], [w, 2.097, 0.5, 5]] as [typeof n, number, number, number][]) { const b = demo.steelBox(stage, i); b.position.set(x, yy, 0.001); own(b, f, 0.339, UNTIL) }
   // pink batts in the outside wall, pulled one bay at a time
   const bays = studsOf(n.w).slice(0, -1).map((x) => x + 0.203).filter((x) => x < 1.4 || (x > 3.2 && x < 4.1 && Math.abs(x - STACK) > 0.2)), top = [2.55, 2.2, 2.5, 1.7, 2.45, 2.55]
   const pink = demo.oldBatts(stage, [...bays.map((x, i) => ({ x, y1: top[i % 6] })), { x: 1.86, y1: 0.98 }, { x: 2.67, y1: 0.86 }], { seed: 6 }); n.g.add(pink); pink.children.forEach((c, i) => stage.show(c, 0.334, 0.409 + 0.0035 * ((i * 3) % 8)))
@@ -437,7 +438,7 @@ function breakPartition(k: Kit, P: { g: THREE.Group; w: number; h: number }, pai
   const back = new THREE.Group(); back.position.z = -0.102; P.g.add(back)
   demo.torn(stage, { g: back, w: P.w, h: H }, { openings: ops, seed: 72, cell: [0.4, 0.45], front: m.surface('drywall', { color: '#aaa498' }), moments: [0.394, 0.399, 0.404, 0.409, PART[1]], gone: (x, _y, r) => 0.396 + 0.012 * far(x) + 0.006 * r })
   show(demo.scars(stage, studsOf(P.w), H, { openings: ops, seed: 8 }), 0.383, PART[1])
-  show(demo.cable(stage, [[[1.8, H, MID], [1.81, 1.6, MID], [1.8, 1.24, MID]], [[0, 0.42, MID], [0.9, 0.4, MID], [1.8, 0.43, MID]]], { staples: [[1.8, 2.0, MID + 0.004]] }), 0.379, PART[1]); const b = demo.steelBox(stage, 9); b.position.set(1.8, 1.16, 0.001); show(b, 0.352, PART[1])
+  show(demo.cable(stage, [[[1.69, H, MID], [1.7, 1.6, MID], [1.69, 1.195, MID]], [[0, 0.42, MID], [0.9, 0.4, MID], [1.8, 0.43, MID]]], { staples: [[1.695, 2.0, MID + 0.004]] }), 0.379, PART[1]); const b = demo.steelBox(stage, 9); b.position.set(1.69, 1.16, 0.001); show(b, 0.352, PART[1])
   // the studs go one by one once the temporary wall carries the floor above; some are cut halfway first
   show(studs(stage, P, { openings: ops, material: old }), PART[0], PART[1])
   const left: FieldItem[] = [{ p: [P.w / 2, H - 0.019, MID], s: [P.w, 1, 1], out: [0.43, 0.431] }, { p: [1.02, 0.019, MID], s: [2.04, 1, 1], out: [0.43, 0.431] }, { p: [4.53, 0.019, MID], s: [3.34, 1, 1], out: [0.43, 0.431] }]
@@ -452,6 +453,10 @@ function breakPartition(k: Kit, P: { g: THREE.Group; w: number; h: number }, pai
 function openCeiling(k: Kit, all: Room6, face: LitMaterial) {
   const { stage, m } = k, [a, b] = OPEN, z0 = 0.35, z1 = 2.05, up = new THREE.Group(), X = (x: number) => x - R[0], lap = 0.2; up.position.set(R[0], H, 0); up.rotation.x = Math.PI / 2; stage.group.add(up)
   const w = all[3] - all[0], d = all[5] - all[2] + 2 * lap, lid = skin(stage, panel(w + 2 * lap, d, [[lap, z0 - all[2] + lap, w + lap, z1 - all[2] + lap]]), face, [-lap, all[2] - lap, 0]); up.add(lid); stage.show(lid, a, 0.62)
+  // where the soffit and the light box hung nobody ever painted the ceiling
+  const never = m.surface('drywall', { color: '#cbc5b7' }), mark = (x: number, zz: number, ww: number, dd: number, from: number) => { const q = skin(stage, panel(ww, dd), never, [x - R[0], zz, 0.0006]); up.add(q); stage.show(q, from, 0.58) }
+  mark(R[0], R[2], 3.94, 0.37, SOFFIT[1]); mark(R[0], R[2] + 0.37, 0.37, z0 - R[2] - 0.37, SOFFIT[1]); mark(-0.99, -1.04, 1.28, 0.68, 0.33)
+  const feed = demo.whip(stage, 6), hole = k.mesh(cyl(0.024, 0.024, 0.001, 24), m.plain({ color: '#14110e', rough: 1 })); feed.position.set(-0.3, H, -0.66); hole.position.set(-0.3, H - 0.0008, -0.66); stage.group.add(feed, hole); stage.show(feed, 0.33, 0.58); stage.show(hole, 0.33, 0.58)
   const strip = new THREE.Group(); strip.position.y = z0; up.add(strip); demo.torn(stage, { g: strip, w, h: z1 - z0 }, { seed: 81, cell: [0.34, 0.3], front: face, moments: [a, b], gone: (_x, y, r) => (Math.abs(y + z0 - PART_Z - 0.05) < 0.3 + 0.2 * r ? 0 : 3) })
   const y = H + 0.0127 + 0.1175, zc = PART_Z + 0.05, xs = Array.from({ length: 16 }, (_, i) => R[0] + 0.05 + i * 0.4064), show = (o: THREE.Object3D, p: number) => { stage.show(o, p, 0.6) }
   show(stage.field(box(1, 0.235, 0.038, { bevel: 0, grain: 'x' }), m.surface('pineOld'), xs.map((x) => ({ p: [x, y, (z0 + z1) / 2] as V3, r: [0, Math.PI / 2, 0] as V3, s: [2.1, 1, 1] as V3 })), { uvJitter: [2.4, 0.6] }), a)
@@ -479,7 +484,7 @@ function roughIn(k: Kit) {
   const nb: V2[] = [...OUTLETS.n, OUTLETS.door], wb = OUTLETS.w
   boxes(n, nb); boxes(w, [...wb, [0.88, 0.4]]); open(n, OUTLETS.n, 0.782); open(n, [OUTLETS.door], 0.828); open(w, wb, 0.784); open(w, [[0.88, 0.4]], 0.7); open(n, OUTLETS.n, 0.832, 0.782, 0.0135); open(w, wb, 0.839, 0.784, 0.0135)
   // boxes between two studs hang on a bar; the one beside the stack only reaches the stud on its left
-  for (const [f, x, b] of [[n, 0.7, 0], [n, 4.005, 0], [n, 3.46, 3.49], [w, 4.3, 0]] as [typeof n, number, number][]) { const s = studsOf(f.w), l = Math.max(...s.filter((q) => q < x)) + 0.019, r = b || Math.min(...s.filter((q) => q > x)) - 0.019, bar = k.mesh(box(r - l, 0.022, 0.003, { bevel: 0 }), m.surface('galvanized'), [(l + r) / 2, 1.1, -0.068]); f.g.add(bar); stage.show(bar, F(60), hide) }
+  for (const [f, x, b] of [[n, 0.7, 0], [n, 4.005, 0], [n, 3.46, 3.49], [w, 4.3, 0]] as [typeof n, number, number][]) { const s = studsOf(f.w), l = Math.max(...s.filter((q) => q < x)) + 0.019, r = b || Math.min(...s.filter((q) => q > x)) - 0.019, bar = k.mesh(box(r - l, 0.022, 0.003, { bevel: 0 }), m.surface('galvanized'), [(l + r) / 2, 1.1, -0.068]); f.g.add(bar); stage.show(bar, F(59), hide) }
   // in the wall: new stack above the sleeve, sink arm and its air valve, hot and cold, plates where a screw could reach a pipe. Where it all comes from: `underFloor`
   const add = (o: THREE.Object3D, at0: number, f = n, until = hide) => { f.g.add(o); stage.show(o, at0, until) }, pz = MID, py = 0.46, HUNG = 0.8026
   add(demo.drain(stage, [[[PVC, -0.2, -0.068], [PVC, H, -0.068]]], { r: 0.0445, joints: [[PVC, 0.42, -0.068], [PVC, 1.6, -0.068]] }), F(57))
@@ -840,7 +845,9 @@ function collapse(k: Kit, o: THREE.Object3D): THREE.Object3D {
 
 function jobsite(k: Kit) {
   const { stage } = k, put = (raw: THREE.Object3D, p: V3, r: number, a: number, b: number) => { const o = collapse(k, raw); o.position.set(...p); o.rotation.y = r; stage.show(stage.add(o), a, b) }
-  for (const [y, a, b] of [[0, 0.343, UNDER.scraped], [-0.02, UNDER.scraped, 0.64]]) put(job.workLight(stage), [-2.4, y, 0.7], 1.15, a, b); put(job.toolBag(stage), [1.75, 0, -1.95], 0.4, 0.325, 0.579)
+  // clear of the temporary wall while that stands
+  for (const [y, x, z, a, b] of [[0, -2.4, 0.7, 0.343, 0.4085], [0, -2.3, 0.1, 0.4085, 0.449], [0, -2.4, 0.7, 0.466, UNDER.scraped], [-0.02, -2.4, 0.7, UNDER.scraped, 0.64]]) put(job.workLight(stage), [x, y, z], 1.15, a, b)
+  put(job.toolBag(stage), [1.75, 0, -1.95], 0.4, 0.325, 0.579)
   // rough-in: pipe and cable on hand, board stacked before it goes up
   put(job.ladder(stage), [-2.15, 0, 0.0], 0.9, 0.449, 0.533); put(job.sawhorses(stage), [-0.9, 0, 1.75], 0.12, 0.46, 0.606); put(job.drill(stage), [-0.5, 0.798, 1.6], 0.7, 0.465, 0.58); put(job.shopVac(stage), [-2.2, 0, 1.3], 2.2, 0.449, 0.6)
   put(fit.pipeCoil(stage, '#c23a2c', 0.24), [-0.3, 0, -1.1], 0.4, F(58), UNDER.sheet[0]); put(fit.pipeCoil(stage, '#2a63b5', 0.24), [0.3, 0, -1.2], 2, F(58), UNDER.sheet[0])

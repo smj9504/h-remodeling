@@ -408,7 +408,9 @@ export const CORNER = { L: 1.5, clip: 0.72, H: 0.5 }
 export function cornerTub(s: Stage, white: Mat, chrome: Mat): THREE.Group {
   const { L, clip, H } = CORNER, R = (k: number, r: number, y: number) => roundRing(cornerPoly(L, clip, k), r, H + y), p = new Parts(s)
   p.put(white, loft([R(0.80, 0.12, 0.004), R(0.805, 0.12, 0.012), R(0.80, 0.12, 0.024), R(0.785, 0.12, 0.03), R(0.70, 0.16, 0.029), R(0.68, 0.18, 0.024), R(0.665, 0.2, 0.008), R(0.63, 0.22, -0.12), R(0.60, 0.24, -0.24), R(0.57, 0.24, -0.33), R(0.52, 0.24, -0.38), R(0.42, 0.22, -0.40), R(0.2, 0.1, -0.402)], { cap1: true }))
-  p.put(chrome, cyl(0.03, 0.03, 0.004, 24), 0.55, H - 0.398, 0.5).put(chrome, pipe([[0, 0, 0], [0, 0.09, 0], [0.12, 0.10, 0.12], [0.16, 0.06, 0.16]], 0.016, 0.05), 0.14, H + 0.02, 0.14)
+  p.put(chrome, cyl(0.03, 0.03, 0.004, 24), 0.55, H - 0.398, 0.5).put(chrome, pipe([[0, 0, 0], [0, 0.09, 0], [0.12, 0.10, 0.12], [0.16, 0.06, 0.16]], 0.016, 0.05), 0.14, H + 0.02, 0.14).put(chrome, cyl(0.036, 0.036, 0.006, 28, 'x', 0.002), 0.2165, H - 0.07, 0.62, 0, 0, 0.163)
+  // what is left when the drain and the overflow plate have been taken off
+  p.put(s.mats.plain({ color: '#14110f', rough: 1 }), cyl(0.026, 0.026, 0.004, 24), 0.55, H - 0.4, 0.5).put(s.mats.plain({ color: '#14110f', rough: 1 }), cyl(0.026, 0.026, 0.004, 24, 'x'), 0.2145, H - 0.07, 0.62, 0, 0, 0.163)
   for (const [x, z] of [[0.27, 0.12], [0.12, 0.27]]) p.put(chrome, lathe([[0, 0], [0.026, 0], [0.018, 0.02], [0.024, 0.04], [0.02, 0.055], [0, 0.058]], 20), x, H + 0.02, z)
   return p.group()
 }
