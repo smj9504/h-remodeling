@@ -11,7 +11,8 @@ The user started the full render ("전체 렌더 시작") and later asked to go 
 - `lab/` : scripts. `live.sh` quick browser pictures, `shot.sh` small path-traced test, `strip.sh` renders any strip in small groups, `rawdev.sh`/`newdev.sh` develop raws, `lsheet.py`/`ksheet.py` contact sheets, `merge6.sh <copy>` three-way merge into rt against bbase, `mjson6.py <copies>` the same for models.json (also copies the glb files).
   - `review-basement2.txt` the 22 findings on the basement (10 worth a new render), `review-bathdeck.txt` the 56 on bathroom and deck. `wf/basement-fix.js`, `wf/bathdeck-fix.js` the task texts the workers had.
 - `progress/` : what each worker had said so far, and the task texts of the deck workers.
-- `frames/basement-wide/` : the whole basement strip for the desktop, developed but not retouched (`NNN.webp`, lossless, what `film.py --plain` writes), with `NNN.json`, `NNN-over.png` where there is one, and `exposure.txt` (the exposure of each picture, 000 to 126, natural logarithm). `frames/kitchen-wide/` : 124 to 126.
+- `frames/basement-wide/` : the whole basement strip for the desktop, developed but not retouched (`NNN.webp`, lossless, what `film.py --plain` writes), with `NNN.json`, `NNN-over.png` where there is one, and `exposure.txt` (the exposure `film.py` used for each picture, 000 to 126). `frames/kitchen-wide/` : 124 to 126.
+- `frames/basement-wide-retouch/` : the retouch of the first part (keys 37 and 0; `film2p` on the old machine). Pictures 000 to 038 have not changed since, so these two keys can be used again.
 
 ## Putting it back
 1. Clone `claude/new-site`; `npm ci`; `node tools/assets.mjs` (scanned materials and sky, about 8 GB).
@@ -24,6 +25,8 @@ The user started the full render ("전체 렌더 시작") and later asked to go 
 4 cores, 16 GB. At most two path tracings at once (locks `lab/slot1`, `slot2`), two browsers at once (`HR_SLOTS`), previews only with 6.2 GB free. The retouching model needs both places. Background commands stop after 2 hours.
 
 ## Remaining work, in order
+All 127 basement pictures for the desktop exist now; 24 of them are to be replaced (point 1).
+
 1. **Basement, desktop**: finish basA and basB (faults listed in `review-basement2.txt`), check with pictures, merge into rt, `tsc`, `npm test`, copy to `claude/new-site`, push. Render 040–044, 052, 053, 057–063, 102–111 again (111 becomes a day between two steps of the bar). Then all 127 through the retouch (`film.mjs basement … --polish`, about 25 key pictures, 4–5 min each), look for things the model invented, `npm run manifest`, tests, build, push, show the user. The site still shows the OLD basement pictures.
 2. **Phone framing** (in `copies/rt`: `engine.ts` `UPRIGHT`, `standpoint`; `types.ts` `upright`; keys in `scenes/basement.ts`; `tour-world.ts`). First try (width .48, rise .17) was looked at and is much better than before: the room fills the picture and stays clear of the words in the lower third. Now .45/.2 plus turns for the basement: not looked at yet. Then keys for kitchen, bathroom, deck, exterior and moves. Then the basement for phones.
 3. **Kitchen**: merged and pushed. True test pictures 044, 055, 066, 088, 105 and the final 126 were looked at: good. Render the strip (wide, then tall) and retouch.
