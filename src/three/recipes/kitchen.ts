@@ -35,10 +35,10 @@ export const kitchenRecipes = {
   quartzVein: { size: [3.2, 3.2], res: [2048, 2048], relief: 0.00004, cA: '#f2efe9', cB: '#8b8379', cC: '#b48a55', k: [1, 1, 0, 0], seed: 61, glsl: /* glsl */ `
 vec2 w=vec2(fbm(uv,ivec2(2,2),5,S),fbm(uv,ivec2(2,2),5,S+31))-.5; vec2 w2=vec2(fbm(uv,ivec2(5,5),5,S+7),fbm(uv,ivec2(5,5),5,S+37))-.5;
 vec2 p=uv+w*.42+w2*.05; float cl=fbm(uv,ivec2(3,3),5,S+4), fi=fbm(uv,ivec2(24,24),4,S+6);
-float t1=abs(fract(p.x+p.y*2.)-.5), wd=mix(.004,.026,ss(.42,.68,fbm(uv,ivec2(6,6),4,S+9))); float v1=1.-ss(wd*.25,wd,t1); float halo=(1.-ss(0.,.13,t1))*ss(.35,.65,cl);
+float t1=abs(fract(p.x+p.y*2.)-.5), wd=mix(.0025,.0095,ss(.42,.68,fbm(uv,ivec2(6,6),4,S+9))); float v1=1.-ss(wd*.25,wd,t1); float halo=(1.-ss(0.,.07,t1))*ss(.35,.65,cl);
 vec2 p2=uv+w*.55+w2*.12+.3; float t2=abs(fract(p2.x*2.-p2.y+.2)-.5), m2=ss(.44,.58,fbm(uv,ivec2(3,3),3,S+19)); float v2=(1.-ss(.001,.010,t2))*m2;
 float t3=abs(fract(p2.x*3.+p2.y*4.)-.5), m3=ss(.52,.66,fbm(uv+.4,ivec2(4,4),3,S+29)); float v3=(1.-ss(.0,.012,t3))*m3;
-col=cA*(.965+.05*cl); col=mix(col,cB*1.35,halo*.16*k.x); col=mix(col,mix(cB,cC,ss(.45,.7,fi)*k.y*.7),sat(v1*(.55+.4*fi)*k.x)); col=mix(col,mix(cB,cC,.55*k.y),v2*.5*k.x); col=mix(col,cB,v3*.32*k.x);
+col=cA*(.965+.05*cl); col=mix(col,cB*1.35,halo*.12*k.x); col=mix(col,mix(cB,cC,ss(.45,.7,fi)*k.y*.7),sat(v1*(.55+.4*fi)*k.x)); col=mix(col,mix(cB,cC,.55*k.y),v2*.5*k.x); col=mix(col,cB,v3*.32*k.x);
 h=.5; rough=.13+.03*cl; metal=0.;` },
   /** Hand-pressed glazed tile: pooled colour, wavy face, small pits. The wobble in the reflections is the point. */
   zellige: { size: [0.6, 0.6], res: [1024, 1024], relief: 0.0042, cA: '#f4f0e6', cB: '#e3dccb', cC: '#a99a82', seed: 67, glsl: /* glsl */ `

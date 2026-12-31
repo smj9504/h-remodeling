@@ -383,3 +383,4 @@ export function dehumidifier(s: Stage, M: Metals): Parts {
   for (const [x, z, t] of [[0.15, 0.115, 0.4], [-0.15, 0.115, -0.9], [0.15, -0.125, 1.3], [-0.15, -0.125, 0.1]]) { const c = new Parts().add(skirt, ...[-1, 1].map((k) => at(cyl(0.0165, 0.0165, 0.009, 20, 'x', 0.0015), k * 0.0085, 0.0165, -0.009))).add(M.steel, at(cyl(0.004, 0.004, 0.02, 8), 0, 0.032, 0), at(box(0.007, 0.012, 0.022, { bevel: 0.002 }), 0, 0.026, -0.004)); q.put(c, [x, 0, z], t) }
   return q
 }
+export { cloud, Coat, painted, run, dusty, film, spot, fill, word, lines, scrawl, scratches, steps, weave, lay, press, ss, type Cell, type Sheet }

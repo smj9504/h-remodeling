@@ -44,7 +44,7 @@ class Sheet {
 }
 
 /** One boarded surface in metres of its own plane: seams between the long tapered edges, butt joints, inside corners, outside corners with a metal bead, screws */
-export interface Board { g: THREE.Object3D; w: number; h: number; ops?: Opening[]; rows: [number, number, number][]; butts: [number, number, number][]; corners: [V2, V2][]; beads?: [V2, V2][]; screws: V2[]; /** Its own outline, where it is no rectangle */ shape?: Geo; /** Metres to the dot */ dot?: number; seed?: number }
+export interface Board { g: THREE.Object3D; w: number; h: number; ops?: Opening[]; rows: [number, number, number][]; butts: [number, number, number][]; corners: [V2, V2][]; beads?: [V2, V2][]; screws: V2[]; /** Its own outline, where it is no rectangle */ shape?: Geo; /** Metres to the dot */ dot?: number; seed?: number; /** Colour of what is no new board: an old painted ceiling round its patch. Undefined = new paper */ base?: (x: number, y: number) => RGB | undefined }
 /**
  * What has been done to it. `tape`: how much of the first coat is on (1 seams above shoulder height and corners, 2 all seams, 3 screws too), `coat`: 1 to 3, 4 is sanded.
  * `prime` and `paint`: how much of the surface is rolled, 0 is only cut in along the edges.
@@ -58,7 +58,7 @@ const HALF = [0, 0.062, 0.115, 0.155, 0.165], BUTT = [0, 0.07, 0.165, 0.25, 0.26
 function draw(b: Board, f: Finish, c: Colours): THREE.DataTexture {
   const S = new Sheet(b.w, b.h, b.dot ?? 0.004), sd = (b.seed ?? 1) * 13.7, paper = rgb(c.paper ?? '#c9c5bb'), coat = f.coat ?? (f.tape ? 1 : 0), all = coat > 1 || (f.tape ?? 0) >= 2
   // the board: grey-ivory paper, a hand's print and a scuff here and there
-  S.fill((x, y) => { const q = 0.985 + 0.03 * vn(x * 1.4 + sd, y * 1.4) - 0.03 * ss(0.72, 0.9, fbm(x * 3 + 40 + sd, y * 3)) + 0.012 * (vn(x * 160, y * 160) - 0.5); return [paper[0] * q, paper[1] * q, paper[2] * (q - 0.003)] })
+  S.fill((x, y) => { const was = b.base?.(x, y); if (was) return was; const q = 0.985 + 0.03 * vn(x * 1.4 + sd, y * 1.4) - 0.03 * ss(0.72, 0.9, fbm(x * 3 + 40 + sd, y * 3)) + 0.012 * (vn(x * 160, y * 160) - 0.5); return [paper[0] * q, paper[1] * q, paper[2] * (q - 0.003)] })
   // joints: a hairline with the paper drawn down to either side; screws sit in a dimple
   const ink = S.cover(); for (const [y, p, q] of b.rows) S.line(ink, [p, y], [q, y], 0.05, (s, t) => Math.max(0.62 * ss(0.0036, 0.001, Math.abs(t)), 0.07 * ss(0.05, 0.02, Math.abs(t)))); for (const [x, p, q] of b.butts) S.line(ink, [x, p], [x, q], 0.012, (s, t) => 0.55 * ss(0.0034, 0.0008, Math.abs(t)) * (0.7 + 0.5 * vn(s * 14, x)))
   for (const [x, y] of b.screws) S.line(ink, [x - 0.001, y], [x + 0.001, y], 0.012, (_s, _t, X, Y) => { const d = Math.hypot(X - x, Y - y); return Math.max(0.85 * ss(0.0062, 0.0034, d), 0.16 * ss(0.0115, 0.007, d)) }, 0.012); S.over(ink, () => [0.17, 0.165, 0.16])

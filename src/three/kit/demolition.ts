@@ -71,6 +71,8 @@ export interface TornOptions {
   /** Areas that look different: bare wall where a cabinet hung, glue, an old colour. x0, y0, x1, y1. */
   patches?: { at: Opening | Opening[]; m: LitMaterial; uv?: V2 }[]
   thick?: number; z?: number
+  /** Holes sawn for boxes: x0, y0, x1, y1 and from which moment on. One can look through them, so what sits behind has to be there. */
+  cuts?: [number, number, number, number, number][]
   /** How far paper or glaze has torn back from the broken edge */
   rim?: number
 }
@@ -112,8 +114,10 @@ export function torn(s: Stage, f: Frame, o: TornOptions): THREE.Group {
         for (const [S, a, b] of [[F, 0.03, 0.22], [E, 0, 0.05], [I, 0, 0.09], [B, 0.05, 0.3]] as [V2[], number, number][]) S.splice(at0 + 1, 0, ...grow(a, b), S[at0]); open.splice(at0, 1, false, ...loop.slice(0, -1).map(() => true), false, open[at0])
         for (let c = 0; c < 2 + rr() * 3; c++) { const v = R[Math.floor(rr() * R.length)], l = 0.5 + 2.2 * rr() ** 2; crack(rr, v, [v[0] + (v[0] - h.x) * l, v[1] + (v[1] - h.y) * l]) }
       }
-      let rest = [F]; const xl = F.map((v) => v[0]), yl = F.map((v) => v[1]), box4 = [Math.min(...xl), Math.min(...yl), Math.max(...xl), Math.max(...yl)]; (o.patches ?? []).forEach((c, i) => { for (const [x0, y0, x1, y1] of (Array.isArray(c.at[0]) ? c.at : [c.at]) as Opening[]) { if (x0 >= box4[2] || x1 <= box4[0] || y0 >= box4[3] || y1 <= box4[1]) continue; const next: V2[][] = []; for (const g of rest) { next.push(clip(g, 0, x0, -1), clip(g, 0, x1, 1)); const mid = clip(clip(g, 0, x0, 1), 0, x1, -1); next.push(clip(mid, 1, y0, -1), clip(mid, 1, y1, 1)); fill(clip(clip(mid, 1, y0, 1), 1, y1, -1), z, true, tri[3 + i]) } rest = next.filter((g) => g.length > 2) } })
-      rest.forEach((g) => fill(g, z, true, tri[0])); fill(B, z - t, false, tri[2])
+      let rest = [F], hollow = [B]; for (const [x0, y0, x1, y1, from] of o.cuts ?? []) { if (p < from) continue; const apart = (g: V2[]) => { const c = clip(clip(g, 0, x0, 1), 0, x1, -1); return { round: [clip(g, 0, x0, -1), clip(g, 0, x1, 1), clip(c, 1, y0, -1), clip(c, 1, y1, 1)].filter((v) => v.length > 2), mid: clip(clip(c, 1, y0, 1), 1, y1, -1) } }
+        rest = rest.flatMap((g) => { const { round, mid } = apart(g); if (mid.length < 3) return [g]; mid.forEach((a, i) => { const b = mid[(i + 1) % mid.length], on = (e: 0 | 1, v: number) => Math.abs(a[e] - v) < 1e-6 && Math.abs(b[e] - v) < 1e-6; if (on(0, x0) || on(0, x1) || on(1, y0) || on(1, y1)) tri[1].push(a[0], a[1], z, b[0], b[1], z - t, a[0], a[1], z - t, a[0], a[1], z, b[0], b[1], z, b[0], b[1], z - t) }); return round }); hollow = hollow.flatMap((g) => { const { round, mid } = apart(g); return mid.length < 3 ? [g] : round }) }
+      const xl = F.map((v) => v[0]), yl = F.map((v) => v[1]), box4 = [Math.min(...xl), Math.min(...yl), Math.max(...xl), Math.max(...yl)]; (o.patches ?? []).forEach((c, i) => { for (const [x0, y0, x1, y1] of (Array.isArray(c.at[0]) ? c.at : [c.at]) as Opening[]) { if (x0 >= box4[2] || x1 <= box4[0] || y0 >= box4[3] || y1 <= box4[1]) continue; const next: V2[][] = []; for (const g of rest) { next.push(clip(g, 0, x0, -1), clip(g, 0, x1, 1)); const mid = clip(clip(g, 0, x0, 1), 0, x1, -1); next.push(clip(mid, 1, y0, -1), clip(mid, 1, y1, 1)); fill(clip(clip(mid, 1, y0, 1), 1, y1, -1), z, true, tri[3 + i]) } rest = next.filter((g) => g.length > 2) } })
+      rest.forEach((g) => fill(g, z, true, tri[0])); hollow.forEach((g) => fill(g, z - t, false, tri[2]))
       open.forEach((x, i) => { if (!x) return; const j = (i + 1) % F.length, band = (A: V2[], za: number, C: V2[], zc: number) => tri[1].push(A[i][0], A[i][1], za, C[i][0], C[i][1], zc, C[j][0], C[j][1], zc, A[i][0], A[i][1], za, C[j][0], C[j][1], zc, A[j][0], A[j][1], za); band(F, z, E, z - t * 0.3); band(E, z - t * 0.3, I, z - t * 0.65); band(I, z - t * 0.65, B, z - t) })
     }
     tri.forEach((a, i) => { if (!a.length) return; const m = s.mesh(flat(a, i === 1 ? undefined : (x, y) => { const q = o.patches?.[i - 3]?.uv; return q ? [x + q[0], y + q[1]] : [x, y] }), M[i]); G.add(m); s.show(m, p, o.moments[k + 1]) })
@@ -551,6 +555,10 @@ export interface PowderOptions {
   color?: string; dirt?: string
   /** Height of the drifts, and how much of it is everywhere */
   deep?: number; haze?: number
+  /** How far it fills up what is between the pieces: 1 to their edges, 0 leaves it flat */
+  fill?: number
+  /** How thick it lies round the pieces, 1 as after a whole wall of plaster */
+  load?: number
   /** Joints of the tile it settles in: size of a tile and a corner of the grid */
   joint?: [number, number, number]
   /** Strokes of the shovel, from and to */
@@ -562,9 +570,9 @@ export interface PowderOptions {
  */
 export function powder(s: Stage, lie: Lie, o: PowderOptions = {}): THREE.Group {
   const G = new THREE.Group(), { nx, nz, c, h, base: bare, fines, box: [X, Z] } = lie, n = nx * nz, sd = o.seed ?? 1, r = rng(sd * 17 + 3), blur = (a: Float32Array, k: number) => { const b = new Float32Array(n), d = new Float32Array(n), w = 2 * k + 1; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let v = 0; for (let q = -k; q <= k; q++) v += a[j * nx + Math.min(nx - 1, Math.max(0, i + q))]; b[j * nx + i] = v / w } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let v = 0; for (let q = -k; q <= k; q++) v += b[Math.min(nz - 1, Math.max(0, j + q)) * nx + i]; d[j * nx + i] = v / w } return d }
-  const low = blur(h.map((v, i) => (v > 7 ? 0 : v - bare[i])), 4), near = blur(h.map((v, i) => (v > 7 || v - bare[i] > 0.008 ? 1 : 0)), 2), [f1, f2] = lie.drift(sd), haze = o.haze ?? 0.25, deep = o.deep ?? 0.009, T = new Float32Array(n), y = new Float32Array(n)
+  const low = blur(h.map((v, i) => (v > 7 ? 0 : v - bare[i])), 4), near = blur(h.map((v, i) => (v > 7 || v - bare[i] > 0.008 ? 1 : 0)), 2), [f1, f2] = lie.drift(sd), haze = o.haze ?? 0.25, deep = o.deep ?? 0.009, much = o.load ?? 1, T = new Float32Array(n), y = new Float32Array(n)
   // how much there is: next to what fell, along the walls and round everything that stands there; little where people walk
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, d = lie.path.length ? lie.off(X + i * c, Z + j * c) / lie.tread : 9, walk = Math.min(1, Math.max(0.22, d * 0.8 - 0.25)), wall = Math.exp(-(Math.min(i, j, nx - 1 - i, nz - 1 - j) * c) / 0.05), a = walk * (fines[k] * (0.25 + 1.15 * f1[k]) + 0.4 * near[k] * Math.min(1, 0.35 + fines[k]) + 0.3 * wall) + haze * (0.35 + 1.1 * f1[k]) - 0.16 * f2[k]; T[k] = a; y[k] = Math.max(0, Math.min(1, a * 1.7 - 0.35)) * Math.min(0.045, low[k] * 0.62) + Math.max(0, Math.min(1, a) - 0.4) * deep * (0.35 + 1.3 * r()) }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, d = lie.path.length ? lie.off(X + i * c, Z + j * c) / lie.tread : 9, walk = Math.min(1, Math.max(0.22, d * 0.8 - 0.25)), wall = Math.exp(-(Math.min(i, j, nx - 1 - i, nz - 1 - j) * c) / 0.05), a = walk * (much * fines[k] * (0.25 + 1.15 * f1[k]) + 0.4 * near[k] * Math.min(1, 0.35 + fines[k]) + 0.3 * wall) + haze * (0.35 + 1.1 * f1[k]) - 0.16 * f2[k]; T[k] = a; y[k] = Math.max(0, Math.min(1, a * 1.7 - 0.35)) * Math.min(0.045, low[k] * 0.62) * (o.fill ?? 1) + Math.max(0, Math.min(1, a) - 0.4) * deep * (0.35 + 1.3 * r()) }
   // close up, one texel is an eighth of an inch
   const K = 4, W = (nx - 1) * K, H = (nz - 1) * K, e = c / K, [cloud, sand] = grain(), A = new Float32Array(W * H), px = new Uint8Array(W * H * 4)
   for (let j = 0; j < H; j++) { const q = (j + 0.5) / K, b = Math.floor(q), v = q - b, z = Z + q * c; for (let i = 0; i < W; i++) { const p = (i + 0.5) / K, a = Math.floor(p), u = p - a, k = b * nx + a, g = ((j & 511) << 9) + (i & 511); let t = (T[k] * (1 - u) + T[k + 1] * u) * (1 - v) + (T[k + nx] * (1 - u) + T[k + nx + 1] * u) * v; if (o.joint && bare[k] > 0) { const [l, x0, z0] = o.joint, m = (((X + p * c - x0) % l) + l) % l, w = (((z - z0) % l) + l) % l; if (Math.min(m, l - m, w, l - w) < e * 0.75) t += 0.12 + 0.35 * Math.max(0, t) } A[j * W + i] = t * 1.15 + (cloud[g] - 0.5) * 0.7 + (sand[g] - 0.5) * 0.62 } }

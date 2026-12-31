@@ -107,18 +107,6 @@ export function oldRange(s: Stage, w = 0.758): THREE.Mesh {
   for (let i = 0; i < 4; i++) a.push(at(cyl(0.017, 0.02, 0.022, 20, 'z', 0.003), [-0.33, -0.27, 0.27, 0.33][i], top + 0.11, 0.09))
   return assemble(s, [[almond(s), a], [black(s), b], [chrome(s), c], [glassBlack(s), g]])
 }
-/** Top-freezer refrigerator in almond with recessed-look side handles. */
-export function oldFridge(s: Stage, w = 0.84, h = 1.7, d = 0.7): THREE.Mesh {
-  const a: Geo[] = [], b: Geo[] = [], split = 1.18
-  a.push(at(box(w, h - 0.06, d - 0.07, { bevel: 0.006 }), 0, h / 2 + 0.03, (d - 0.07) / 2), at(softBox(w, h - split - 0.004, 0.065, 0.02, 4), 0, (h + split) / 2 + 0.002, d - 0.032), at(softBox(w, split - 0.08, 0.065, 0.02, 4), 0, (split + 0.076) / 2, d - 0.032))
-  for (const [y, l] of [[split + 0.17, 0.28], [split - 0.26, 0.42]]) a.push(at(softBox(0.028, l, 0.045, 0.01, 3), w / 2 - 0.05, y, d + 0.022))
-  b.push(at(box(w - 0.04, 0.06, 0.04, { bevel: 0 }), 0, 0.045, d - 0.09), at(box(w - 0.02, h - 0.1, 0.01, { bevel: 0 }), 0, h / 2 + 0.03, d - 0.068))
-  return assemble(s, [[almond(s), a], [black(s), b]])
-}
-export function oldDishwasher(s: Stage, w = 0.594): THREE.Mesh {
-  const d = 0.6
-  return assemble(s, [[almond(s), [at(softBox(w, 0.57, 0.03, 0.008, 3), 0, 0.415, d + 0.008), at(softBox(w, 0.14, 0.035, 0.008, 3), 0, 0.785, d + 0.012), at(cyl(0.028, 0.032, 0.025, 24, 'z', 0.004), 0.2, 0.785, d + 0.04), at(box(w - 0.01, 0.76, d, { bevel: 0 }), 0, 0.49, d / 2)]], [black(s), [at(box(0.26, 0.05, 0.004), -0.11, 0.79, d + 0.031), at(box(w, 0.1, 0.02, { bevel: 0 }), 0, 0.05, d - 0.075), at(box(w - 0.02, 0.035, d - 0.03, { bevel: 0 }), 0, 0.1, d / 2), ...[-1, 1].flatMap((q) => [0.06, d - 0.13].map((zz) => at(cyl(0.014, 0.014, 0.1, 12), q * (w / 2 - 0.05), 0.05, zz)))]]])
-}
 /** Under-cabinet recirculating hood. Bottom at y=0. */
 export function oldHood(s: Stage, w = 0.758): THREE.Mesh {
   const g = extrude([[0, 0], [0.46, 0], [0.46, 0.045], [0.34, 0.135], [0, 0.135]], w, { bevel: 0.002 }); g.rotateY(-Math.PI / 2)
