@@ -1,0 +1,5 @@
+I'll start with the faults and the code.
+
+Now the outdoor kit (rails, stairs, furniture) and the rest of the finishing scene code.
+
+Start one path-traced shot (sod in shade, landing colour) and view 107, 112, 122.

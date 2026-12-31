@@ -1,0 +1,7 @@
+I'll start with the faults and the code.
+
+Now I'll look at the reviewed live pictures and the existing path-traced film pictures.
+
+look/decking-live holds the "before" pictures. Look at the four I need for layout.
+
+You've hit your 5-hour limit · resets 12:40pm (UTC)

@@ -1,0 +1,15 @@
+The first live set is ready. I look at it.
+
+The shapes are good enough to judge in the real scene. I start a live run over all the changed pictures and their neighbours.
+
+It has started. I look at the preview in the meantime.
+
+You've hit your 5-hour limit · resets 12:40pm (UTC)
+
+The blankets and cartons now read right in the live pictures. I restart the part of the run that was cut off, and look at 043 and 044.
+
+The pieces all touch the floor, so the soft shadows are only the live view's shading. I start the first path-traced picture, 043, while the live run waits.
+
+Everything from 064 on looks as before. I check that numerically against the older live pictures, and zoom in on the board between the studs in 062-064.
+
+The board, the cut foam and the bead read clearly, and the neighbours are unchanged. Now I wait for the path-traced pictures.
