@@ -46,8 +46,8 @@ def lay(D, base, now, dk, uv, z, leaf, far, k):
     # what the render itself looked like there: a reflection or the edge of a shadow that has moved on must not keep old detail. Lamps going on or off are no
     # reason (broad differences do not count, short of a wall in another colour), and something new is known by its distance
     b, n = m(G(base, 2.5)), G(now, 2.5); wide = G(b, 25) - G(n, 25); diff = np.abs(b - n - wide * np.clip(1.6 - np.abs(wide) / 40, 0, 1)); far_off = np.clip((diff[..., 0] / 14 + diff[..., 1:].max(-1) / 12 - .5) / .8, 0, 1)
-    # detail seen from much further away would be stretched to mush
-    ux, uy, vx, vy = np.gradient(u, axis=1), np.gradient(u, axis=0), np.gradient(v, axis=1), np.gradient(v, axis=0); near = np.sqrt(np.abs(G(ux * vy - uy * vx, 2)))
+    # detail seen from much further away, or at a flatter angle, would be stretched to mush: what counts is the direction it is stretched most in
+    ux, uy, vx, vy = np.gradient(u, axis=1), np.gradient(u, axis=0), np.gradient(v, axis=1), np.gradient(v, axis=0); p, q, r = ux * ux + vx * vx, uy * uy + vy * vy, ux * uy + vx * vy; near = G(np.sqrt(np.maximum((p + q - np.sqrt((p - q) ** 2 + 4 * r * r)) / 2, 0)), 2)
     t = ok.astype(np.float32) * (1 - far_off) * np.clip((near - .4) / .2, 0, 1); t = np.minimum(t, G(cv2.erode(t, np.ones((3, 3))), 1.2) * 1.4); dim = np.clip((G(n[..., :1], 12) + 4) / (G(b[..., :1], 12) + 4), .35, 1.4)[..., None]; return m(D, cv2.INTER_CUBIC) * dim, np.clip(t, 0, 1)
 
 def wear(a, i, T, use, now=None):

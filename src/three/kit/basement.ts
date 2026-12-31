@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { at, box, cyl, extrude, merge, mergeVertices, metricUV, pipe, rng, softBox, tube, type V3 } from './geo'
 import { smooth, type FieldItem, type Stage } from '../engine/stage'
 import type { LitMaterial } from '../engine/materials'
+import { letters } from './cellar'
 
 /**
  * Below grade: glass-wool blankets coming off the block, stains and salts on the wall, and a concrete floor that is sawn,
@@ -155,7 +156,7 @@ export function pit(s: Stage, o: V2[], q: { depth: number; bed: LitMaterial; /**
     let m: Geo = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos.length ? pos : [0, 0, 0, 0, 0, 0, 0, 0, 0], 3)); if (!flat) m = mergeVertices(m, 1e-4); m.computeVertexNormals(); return metricUV(m)
   }
   const two = (m: LitMaterial) => { const k = s.mats.copy(m); k.side = THREE.DoubleSide; return k }
-  g.add(s.mesh(strip(0, 1, false), two(s.mats.surface('concrete', { color: '#d9d4ca', scale: 0.4 }))), s.mesh(strip(1, 3, true), two(q.broken ?? s.mats.surface('concrete', { color: '#cdc6b9', scale: 0.22, normal: 2.6, k: [0.2, 0, 0, 0] }))))
+  g.add(s.mesh(strip(0, 1, false), two(s.mats.surface('concrete', { color: '#ffffff', scale: 0.4 }))), s.mesh(strip(1, 3, true), two(q.broken ?? s.mats.surface('concrete', { color: '#cdc6b9', scale: 0.22, normal: 2.6, k: [0.2, 0, 0, 0] }))))
   // the stones of the old mix, some still in the broken face
   const agg: FieldItem[] = []; T.forEach((w, i) => { for (let c = 0; c < 2; c++) { const a = r(), k = 0.0035 + 0.0075 * r() ** 1.6, d = off[i][2] * (1 - a) + off[i][3] * a - k * 0.35; agg.push({ p: [w.p[0] + w.n[0] * d + (r() - 0.5) * 0.02 * Math.abs(w.n[1]), -t * (0.5 + 0.48 * a), w.p[1] + w.n[1] * d + (r() - 0.5) * 0.02 * Math.abs(w.n[0])], r: [r() * 6, r() * 6, r() * 6], s: [k * 1.2, k * 0.85, k], color: ['#f4efe4', '#c9bfae', '#a89c8b', '#8f8a84'][Math.floor(r() * 4)] }) } })
   s.field(pebble(), s.mats.surface('concrete', { color: '#ffffff', scale: 0.2, k: [0, 0, 0, 0] }), agg, { uvJitter: [1, 1] }, g)
@@ -217,20 +218,20 @@ export function handTruck(s: Stage): THREE.Group {
 }
 /** Paper sacks of concrete mix, stacked crosswise: flat stitched ends, wrinkles, a printed band. `open`: the top one slit, grey powder at the cut. */
 export function sacks(s: Stage, n = 6, seed = 2, o: { open?: boolean } = {}): THREE.Group {
-  const G = new THREE.Group(), r = rng(seed), k = field2(seed), W = 0.43, D = 0.275, H = 0.078, ridge = (x: number, z: number) => 1 - Math.abs(2 * k(x, z, 2) - 1), body: Geo[] = [], band: Geo[] = [], ends: Geo[] = [], thread: Geo[] = []
+  const G = new THREE.Group(), r = rng(seed), k = field2(seed), W = 0.43, D = 0.275, H = 0.078, ridge = (x: number, z: number) => 1 - Math.abs(2 * k(x, z, 2) - 1), body: Geo[] = [], band: Geo[] = [], ends: Geo[] = [], thread: Geo[] = [], print: Geo[] = [], named = (q: LitMaterial) => { const c = s.mats.copy(q); c.name = 'sack'; return c }
   for (let i = 0; i < n; i++) {
     const l = Math.floor(i / 2), turn = l % 2, sag = 0.7 + 0.5 * r(), put = (g: Geo) => at(g, turn ? 0 : 0, 0.004 + l * 0.071, 0).applyMatrix4(new THREE.Matrix4().makeRotationY((turn ? Math.PI / 2 : 0) + (r0[i % 2] - 0.5) * 0.14)).translate(turn ? (i % 2 ? 0.143 : -0.143) : 0, 0, turn ? 0 : i % 2 ? 0.143 : -0.143), r0 = [r(), r()]
     const skin = (side: 1 | 0, lift = 0) => (u: number, v: number): [V3, V2] => { const a = 2 * u - 1, b = 2 * v - 1, e = Math.max(0, 1 - Math.abs(a) ** 5) ** 0.55 * Math.max(0, 1 - b ** 6) ** 0.5, x = a * W * 0.5, z = b * D * 0.5 * (0.94 + 0.06 * e), wr = side * (0.0055 * ridge(x * 13 + i * 4, z * 9) * (0.35 + Math.abs(a)) + 0.0025 * ridge(x * 34 + i, z * 30)), bump = 0.02 * sag * (k(x * 6 + i * 3, z * 7 + i, 2) - 0.5); return [[x, side ? 0.03 + (H - 0.03) * e + bump * e + wr + lift : 0.03 - 0.03 * e, z], [x, z]] }
-    body.push(put(sheet(64, 40, skin(1), true)), put(sheet(30, 20, skin(0)))); band.push(put(sheet(30, 40, (u, v) => skin(1, 0.0012)(0.3 + 0.34 * u, v), true)))
+    body.push(put(sheet(64, 40, skin(1), true)), put(sheet(30, 20, skin(0)))); band.push(put(sheet(30, 40, (u, v) => skin(1, 0.0003)(0.3 + 0.34 * u, v), true))); for (const [t, u] of [['CONCRETE', 0.36], ['80 LB', 0.68]] as const) print.push(put(letters(t, 0.0052, (a, b) => skin(1, 0.0016)(u + b / W, 0.12 + a / D)[0])))
     for (const q of [-1, 1]) { ends.push(put(at(box(0.036, 0.004, D * 0.9, { bevel: 0.0005 }), q * (W / 2 + 0.008), 0.0295, 0, 0, 0, -q * (0.25 + 0.3 * r0[0])))); thread.push(put(at(box(0.003, 0.0052, D * 0.88, { bevel: 0 }), q * (W / 2 + 0.006), 0.0302, 0, 0, 0, -q * (0.25 + 0.3 * r0[0])))) }
   }
-  const paper = s.mats.surface('kraft', { color: '#cfc8bc', side: THREE.DoubleSide }); G.add(s.mesh(merge([...body, ...ends]), paper), s.mesh(merge(band), s.mats.surface('kraft', { color: '#6f8f7d' })), s.mesh(merge(thread), s.mats.plain({ color: '#efeade', rough: 0.9 })))
+  const paper = named(s.mats.surface('kraft', { color: '#cfc8bc', side: THREE.DoubleSide })); G.add(s.mesh(merge([...body, ...ends]), paper), s.mesh(merge(band), named(s.mats.surface('kraft', { color: '#6f8f7d' }))), s.mesh(merge(print), named(s.mats.plain({ color: '#2c3a33', rough: 0.8 }))), s.mesh(merge(thread), s.mats.plain({ color: '#efeade', rough: 0.9 })))
   if (o.open) { const y = 0.004 + Math.floor((n - 1) / 2) * 0.071 + H, m = s.mats.surface('plaster', { color: '#8f9190' }), q = mound(s, 0.055, 0.022, 0.012, m, { seed: 4, clods: 30, size: 0.006 }); q.position.set(0.06, y - 0.003, 0.143); G.add(q); const d = mound(s, 0.12, 0.09, 0.02, m, { seed: 8, clods: 60, size: 0.005 }); d.position.set(0.3, 0, 0.2); G.add(d) } return G
 }
 /** Shallow mixing tub; `mix`: what is in it */
 export function mixTub(s: Stage, mix?: LitMaterial): THREE.Group {
-  const g = new THREE.Group(), ringAt = (w: number, l: number, y: number, n = 36): V3[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832, c = Math.cos(a), d = Math.sin(a), q = (Math.abs(c) ** 6 + Math.abs(d) ** 6) ** (-1 / 6); return [c * q * w, y, d * q * l] }), R = [ringAt(0.4, 0.25, 0), ringAt(0.46, 0.31, 0.2), ringAt(0.49, 0.34, 0.2), ringAt(0.455, 0.305, 0.195), ringAt(0.395, 0.245, 0.006)], pos: number[] = []
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 36; i++) { const a = R[j][i], b = R[j][(i + 1) % 36], c = R[j + 1][(i + 1) % 36], d = R[j + 1][i]; pos.push(...a, ...d, ...c, ...a, ...c, ...b) } for (let i = 1; i < 35; i++) pos.push(...R[4][0], ...R[4][i + 1], ...R[4][i])
+  const g = new THREE.Group(), ringAt = (w: number, l: number, y: number, n = 120): V3[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832, c = Math.cos(a), d = Math.sin(a), q = (Math.abs(c) ** 6 + Math.abs(d) ** 6) ** (-1 / 6); return [c * q * w, y, d * q * l] }), R = [ringAt(0.4, 0.25, 0), ringAt(0.46, 0.31, 0.2), ringAt(0.49, 0.34, 0.2), ringAt(0.455, 0.305, 0.195), ringAt(0.395, 0.245, 0.006)], pos: number[] = []
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 120; i++) { const a = R[j][i], b = R[j][(i + 1) % 120], c = R[j + 1][(i + 1) % 120], d = R[j + 1][i]; pos.push(...a, ...d, ...c, ...a, ...c, ...b) } for (let i = 1; i < 119; i++) pos.push(...R[4][0], ...R[4][i + 1], ...R[4][i])
   const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.computeVertexNormals(); g.add(s.mesh(metricUV(q), s.mats.plain({ color: '#232527', rough: 0.55 })))
   if (mix) { const n = field2(3); g.add(s.mesh(sheet(40, 28, (u, v) => { const x = (u - 0.5) * 0.86, z = (v - 0.5) * 0.56; return [[x, 0.1 + 0.05 * n(x * 5, z * 5, 3) + 0.05 * x, z], [x, z]] }, true), mix)) } return g
 }

@@ -425,10 +425,22 @@
   "kraft": [
    16,
    0.0035
+  ],
+  "sack": [
+   16,
+   0.0035
+  ],
+  "binBag": [
+   34,
+   0.0035
+  ],
+  "facing": [
+   26,
+   0.004
   ]
  },
  "clean": [
-  "turf", "soil", "slabOld",
+  "turf", "soil", "slabOld", "fresh", "binBag", "sack", "facing",
   "lawn",
   "asphalt",
   "granules",

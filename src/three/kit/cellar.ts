@@ -289,7 +289,7 @@ export function shard(r: () => number, R: number, fine = 0.006): Lump {
 
 /** The tray of `demo.wheelbarrow` and the inside of `job.bucket`, as rings of points from the bottom up */
 const oval = (w: number, l: number, y: number, dz: number, n = 40, k = 4): V3[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832, c = Math.cos(a), d = Math.sin(a), q = (Math.abs(c) ** k + Math.abs(d) ** k) ** (-1 / k); return [c * q * w, y, d * q * l + dz] })
-export const TRAY = [oval(0.163, 0.233, 0.33, 0.06), oval(0.303, 0.423, 0.624, 0)], PAIL = [oval(0.129, 0.129, 0.021, 0, 32, 2), oval(0.144, 0.144, 0.365, 0, 32, 2)]
+export const TRAY = [oval(0.163, 0.233, 0.33, 0.06, 120), oval(0.306, 0.426, 0.62, 0, 120)], PAIL = [oval(0.129, 0.129, 0.021, 0, 32, 2), oval(0.144, 0.144, 0.365, 0, 32, 2)]
 /** Picks what a cracked-out cell came up as: whole depth, a wedge, a flake off the top or a lump from below; the smallest are mere bits */
 function piece(r: () => number, q: Bit, seed: number, fine: number): Lump {
   let L = 0; for (const a of q.o) for (const b of q.o) L = Math.max(L, Math.hypot(a[0] - b[0], a[1] - b[1])); const k = r(), f = fine * (L > 0.3 ? 1.2 : L > 0.16 ? 1 : 0.85)
@@ -374,7 +374,7 @@ const cloddy = (f: ReturnType<typeof field3>, s: number, share: number) => (x: n
   for (let j = J - 1; j <= J + 1; j++) for (let i = I - 1; i <= I + 1; i++) { if (f.h(i, 71, j) > share) continue; const R = 0.3 + 0.45 * f.h(i, 72, j) ** 1.6, u = (x / s - i - 0.5 - 0.7 * (f.h(i, 73, j) - 0.5)) / R, v = (z / s - j - 0.5 - 0.7 * (f.h(i, 74, j) - 0.5)) / R; if (u * u + v * v > 1.2) continue; const w = f.h(i, 75, j) * 6.283; let d = 0; for (let k = 0; k < 5; k++) { const a = w + 1.2566 * k + 0.7 * (f.h(i, 76 + k, j) - 0.5); d = Math.max(d, (u * Math.cos(a) + v * Math.sin(a)) / (0.62 + 0.38 * f.h(i, 81 + k, j))) } if (d < 1) y = Math.max(y, R * s * (Math.min(0.75, 2 * (1 - d)) + 0.5 * u * (f.h(i, 86, j) - 0.5) + 0.5 * v * (f.h(i, 87, j) - 0.5)) * (0.7 + 0.6 * f.h(i, 88, j))) }
   return y
 }
-export interface TrenchOptions { depth?: number; slab?: number; seed?: number; clay: LitMaterial; stone: LitMaterial; saw: LitMaterial; broken: LitMaterial; /** Loose stone and loose earth */ tones: string[]; earth: string[]; /** Where one looks from: sides facing away need less */ from?: V2 }
+export interface TrenchOptions { depth?: number; slab?: number; seed?: number; clay: LitMaterial; stone: LitMaterial; saw: LitMaterial; broken: LitMaterial; /** Loose stone and loose earth */ tones: string[]; earth: string[]; /** Bed of stone raked in for the pipe: how high it lies */ bed?: (x: number, z: number) => number; /** Where one looks from: sides facing away need less */ from?: V2 }
 /**
  * Hand-dug drain trench seen in its layers: sawn edge with a broken lip, the gravel under it, run out in places and lying on the bottom, then earth cut
  * back spade by spade, crumbled here and there, darker and wetter as it goes down.
@@ -383,7 +383,7 @@ export function trench(s: Stage, o: V2[], q: TrenchOptions): THREE.Group {
   const g = new THREE.Group(), corner = o.map((_, i) => o.slice(0, i).reduce((a, q, j) => a + Math.hypot(o[j + 1][0] - q[0], o[j + 1][1] - q[1]), 0)), sd = q.seed ?? 3, f = field3(sd), r = rng(sd * 17), D = q.depth ?? 0.37, t = q.slab ?? 0.1, L = loop(o, 0.0135), n = L.length, two = (m: LitMaterial) => { const c = s.mats.copy(m); c.side = THREE.DoubleSide; return c }, seen = L.map((e) => !q.from || e.m[0] * (q.from[0] - e.p[0]) + e.m[1] * (q.from[1] - e.p[1]) > 0)
   const wall = (rows: number, at0: (e: number, v: number) => { d: number; y: number; c: V3 }, m: LitMaterial) => { const us = Array.from({ length: n + 1 }, (_, i) => i), G = grid(us, Array.from({ length: rows + 1 }, (_, j) => j / rows), (i, v) => { const e = L[i % n], w = at0(e.s, v); return { p: [e.p[0] + e.m[0] * w.d, w.y, e.p[1] + e.m[1] * w.d], t: [i < n ? e.s : L[n - 1].s + 0.0135, w.y - 0.8 * w.d], c: w.c } }); g.add(s.mesh(m === q.clay || m === q.stone ? crumbly(G, 0.55) : G, two(m))) }
   const gray = (v: number): V3 => [v, v * 0.985, v * 0.96], broke = (e: number, y: number) => 0.004 + 0.05 * (f.at(e * 11, y * 9, 1, 2) - 0.44) + 0.014 * (f.at(e * 46, y * 46, 5, 2) - 0.5)
-  wall(2, (e, v) => ({ d: 0.0008 * f.at(e * 30, 1, 2), y: 0.001 - v * (SAWN + 0.001), c: gray(0.86 + 0.2 * f.at(e * 9, v * 3, 7) - 0.12 * v) }), q.saw)
+  wall(5, (e, v) => { const st = stone(f, e, v * SAWN, 0.2), c = gray(1 + 0.26 * f.at(e * 9, v * 3, 7) - 0.1 * v); return { d: 0.0008 * f.at(e * 30, 1, 2), y: 0.001 - v * (SAWN + 0.001), c: st ? (c.map((a, i) => a * (0.35 + 0.65 * st.c[i])) as V3) : c } }, q.saw)
   wall(9, (e, v) => { const y = SAWN + (t - SAWN) * Math.min(1, v * 1.13), st = stone(f, e, y, 0.2), c = gray((0.82 + 0.3 * f.at(e * 14, y * 20, 9, 2)) * (v > 0.95 ? 0.5 : 1)); return { d: v < 0.01 ? 0.0004 : v > 0.95 ? -0.07 : broke(e, y) * ss(0, 0.12, v) + (st?.d ?? 0), y: -y - (v > 0.95 ? 0.003 : 0), c: st ? (c.map((a, i) => a * (0.2 + 0.8 * st.c[i])) as V3) : c } }, q.broken)
   // where two layers meet, the edge of each runs in behind the other. Gravel lies at its own slope; where it ran out it leaves a hollow under the slab and a fan at the foot
   const kept = (f: (e: number) => number) => { const K = new Map<number, number>(); return (e: number) => { let v = K.get(e); if (v === undefined) K.set(e, (v = f(e))); return v } }
@@ -396,7 +396,7 @@ export function trench(s: Stage, o: V2[], q: TrenchOptions): THREE.Group {
   const earthy = (a: number, b: number, c: number, damp: number): V3 => { const k = (0.72 + 0.5 * f.at(a * 6, b * 6, c * 6 + 41, 3)) * (1.12 - 0.5 * damp) * (0.86 + 0.28 * f.at(a * 55, b * 55, c * 55)), h = f.at(a * 2.3, b * 5, c * 2.3 + 45, 2); return [k * (0.96 + 0.1 * h), k, k * (1.08 - 0.18 * h)] }
   wall(16, (e, v) => { const w = side(e, Math.max(0, v * 1.066 - 0.066)); return { d: v ? w.d : w.d - 0.045, y: v ? -w.y : 0.012 - w.y, c: earthy(e, w.y, 0, ss(0.1, 0.9, v)) } }, q.clay)
   // the bottom, shovelled and trodden, rises towards the foot of the sides
-  const xs = o.map((p) => p[0]), zs = o.map((p) => p[1]), B: Rect = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], rim = rimOf(o), l1 = cloddy(f, 0.052, 0.34), l2 = cloddy(field3(sd + 5), 0.027, 0.5), h = (x: number, z: number) => { const e = rim(x, z), k = 0.35 + 0.65 * ss(0.2, 0.07, e); return -D + 0.05 * (f.at(x * 3.4, 50, z * 3.4, 2) - 0.5) + 0.02 * (f.at(x * 13, 51, z * 13, 2) - 0.5) + 0.07 * ss(0.17, 0.05, e) + k * (0.8 * l1(x, z) + 0.8 * l2(x, z)) }
+  const xs = o.map((p) => p[0]), zs = o.map((p) => p[1]), B: Rect = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], rim = rimOf(o), l1 = cloddy(f, 0.052, 0.34), l2 = cloddy(field3(sd + 5), 0.027, 0.5), h = (x: number, z: number) => { const e = rim(x, z), k = 0.35 + 0.65 * ss(0.2, 0.07, e); return Math.max(q.bed ? q.bed(x, z) : -9, -D + 0.05 * (f.at(x * 3.4, 50, z * 3.4, 2) - 0.5) + 0.02 * (f.at(x * 13, 51, z * 13, 2) - 0.5) + 0.07 * ss(0.17, 0.05, e) + k * (0.8 * l1(x, z) + 0.8 * l2(x, z))) }
   g.add(s.mesh(crumbly(grid(steps(B[0], B[2], 0.018), steps(B[1], B[3], 0.018), (x, z) => ({ p: [x, h(x, z), z], t: [x, z], c: earthy(x, 0.3, z, 0.75 + 0.5 * (f.at(x * 3, 52, z * 3) - 0.5)) }), (x, z) => inside(o, x, z), true)), two(q.clay)))
   // stones: standing in the gravel, on the bottom where they slid to, a few big ones in the earth
   const S: { p: V3; k: number }[] = [], C: { p: V3; k: number }[] = [], pick = () => { for (let k = 0; ; k++) { const i = Math.floor(r() * n); if (seen[i] || r() < 0.1 || k > 20) return L[i] } }, on = (e: { p: V2; m: V2 }, d: number, y: number, k: number) => ({ p: [e.p[0] + e.m[0] * d + (r() - 0.5) * 0.012, y, e.p[1] + e.m[1] * d + (r() - 0.5) * 0.012] as V3, k })
@@ -442,7 +442,7 @@ export function spoil(s: Stage, tips: V3[], o: SpoilOptions): { g: THREE.Group; 
 /** Fines that gather under and between the pieces: rubble, sand and powder in a low bed over `area`, as thick as `h` tells (0: none) */
 export function fines(s: Stage, [x0, z0, x1, z1]: Rect, h: (x: number, z: number) => number, tones: string[], o: { n?: number; seed?: number; step?: number } = {}): THREE.Group {
   const sd = o.seed ?? 2, f = field3(sd + 40), r = rng(sd * 37), A = cloddy(f, 0.034, 0.45), B = cloddy(field3(sd + 41), 0.016, 0.6), g = new THREE.Group(), top = (x: number, z: number) => { const k = h(x, z); return k > 0 ? k * (0.5 + 0.9 * f.at(x * 9, 1, z * 9, 3)) + Math.min(1, k * 40) * (0.8 * A(x, z) + 0.8 * B(x, z)) - 0.002 : -0.01 }, st = o.step ?? 0.012
-  g.add(s.mesh(crumbly(grid(steps(x0, x1, st), steps(z0, z1, st), (x, z) => { const k = 0.3 + 0.32 * f.at(x * 20, 3, z * 20, 4); return { p: [x, top(x, z), z], t: [x, z], c: [k, k * 0.95, k * 0.87] } }, (x, z) => h(x, z) > 0.022 * Math.max(0, f.at(x * 34, 7, z * 34, 3) - 0.36), true), 0.5), s.mats.surface('plaster', { scale: 0.2, vertexColors: true })))
+  g.add(s.mesh(crumbly(grid(steps(x0, x1, st), steps(z0, z1, st), (x, z) => { const k = 0.3 + 0.32 * f.at(x * 20, 3, z * 20, 4); return { p: [x, top(x, z), z], t: [x, z], c: [k, k * 0.95, k * 0.87] } }, (x, z) => h(x, z) > 0.006 * Math.max(0, f.at(x * 34, 7, z * 34, 3) - 0.36), true), 0.5), s.mats.surface('plaster', { scale: 0.2, vertexColors: true })))
   const S: { p: V3; k: number }[] = []; for (let i = 0; i < (o.n ?? 900); i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), k = spread(r, 0.0022, 0.02, 1.3); if (h(x, z) > 0) S.push({ p: [x, top(x, z) - 0.3 * k, z], k }) }
   g.add(...grit(s, S, tones, sd)); return g
 }
@@ -452,7 +452,7 @@ export function settled<O extends THREE.Object3D>(s: Stage, o: O, k = 0.75, seed
   o.traverse((q) => {
     const m = q as THREE.Mesh, a = m.material as LitMaterial; if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || a.name !== 'plain' || a.vertexColors || a.opacity < 1) return
     const g = m.geometry.clone(), P = g.attributes.position, N = g.attributes.normal, t = tone(`#${a.color.getHexString()}`, dust), c = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { at0.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); up.fromBufferAttribute(N, i).transformDirection(m.matrixWorld); c.set(t(k * Math.min(1, 0.12 + 0.9 * Math.max(0, up.y)) * ss(0.2, 0.62, n(at0.x * 9 + at0.y * 5, at0.z * 9 - at0.y * 4, 3) + 0.12)), i * 3) }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.geometry = g; const w = s.mats.copy(a); w.vertexColors = true; w.roughness = Math.min(1, a.roughness + 0.2); m.material = w
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); m.geometry = g; const w = s.mats.copy(a); w.vertexColors = true; w.roughness = Math.min(1, a.roughness + 0.2); w.name = 'fresh'; m.material = w
   }); return o
 }
 
@@ -545,7 +545,7 @@ export function trashBag(s: Stage, i = 0): THREE.Mesh {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals()
   const N = g.attributes.normal as THREE.BufferAttribute; for (let j = 0; j <= NV; j++) { const a = j * (NU + 1), b = a + NU, v = new THREE.Vector3(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z) }
-  return s.mesh(g, s.mats.plain({ color: '#0f1011', rough: 0.24, side: THREE.DoubleSide }))
+  const film = s.mats.copy(s.mats.plain({ color: '#0f1011', rough: 0.4, side: THREE.DoubleSide })); film.name = 'binBag'; return s.mesh(g, film)
 }
 
 // ---- rough-in ---------------------------------------------------------------------------------------
