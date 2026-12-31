@@ -404,7 +404,10 @@ export const glaze = (s: Stage): LitMaterial => s.mats.surface('plaster', { colo
 /** Thrown pot with its own glaze: raw clay up to `line` (share of the height, uneven), glaze above that pools dark in the hollows and breaks pale on the edges. Use with `glaze`. */
 export function pot(k: keyof typeof VASE, scale: number, top: string, clay: string, o: { line?: number; seed?: number; speck?: number } = {}): G {
   const q = VASE[k], pts: [number, number][] = [q[0]], sd = o.seed ?? 1, H = Math.max(...q.map((v) => v[1])), line = o.line ?? 0.16
-  for (let i = 1; i < q.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]) / 0.009)); for (let j = 1; j <= n; j++) pts.push([q[i - 1][0] + ((q[i][0] - q[i - 1][0]) * j) / n, q[i - 1][1] + ((q[i][1] - q[i - 1][1]) * j) / n]) }
+  // a thrown pot has no corners in its side: a smooth curve through the points, sharp only at the foot, the lip and real edges
+  const len = q.slice(1).map((v, i) => Math.hypot(v[0] - q[i][0], v[1] - q[i][1])), dir = q.slice(1).map((v, i): [number, number] => [(v[0] - q[i][0]) / len[i], (v[1] - q[i][1]) / len[i]])
+  const tan = (i: number, s: number): [number, number] => { const a = dir[i - 1], b = dir[i]; if (i < 2 || i > q.length - 2 || Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) > 1) return dir[s]; const wa = len[i], wb = len[i - 1]; return [(a[0] * wa + b[0] * wb) / (wa + wb), (a[1] * wa + b[1] * wb) / (wa + wb)] }
+  for (let i = 1; i < q.length; i++) { const l = len[i - 1], n = Math.max(1, Math.ceil(l / 0.009)), A = tan(i - 1, i - 1), B = tan(i, i - 1); for (let j = 1; j <= n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t, f = (e: 0 | 1) => (2 * t3 - 3 * t2 + 1) * q[i - 1][e] + (t3 - 2 * t2 + t) * l * A[e] + (3 * t2 - 2 * t3) * q[i][e] + (t3 - t2) * l * B[e]; pts.push([Math.max(0, f(0)), f(1)]) } }
   const g = lathe(pts, 44, 0.7), p = g.attributes.position, c = new Float32Array(p.count * 3), A = new THREE.Color(top), B = new THREE.Color(clay), C = new THREE.Color(), r = rng(sd * 7 + 1), R = Math.max(...q.map((v) => v[0]))
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i) / H, z = p.getZ(i), a = Math.atan2(z, x), w = 0.03 * Math.sin(a * 2 + sd) + 0.018 * Math.sin(a * 5 + sd * 2), k0 = clamp01((y - line - w) * 40), rad = Math.hypot(x, z) / R
@@ -673,7 +676,7 @@ export function plant(s: Stage, o: PlantOptions): THREE.Group {
 /** Dry branches or pampas for a tall vase, merged tubes from the origin upward. */
 export function branches(n = 7, h = 0.7, seed = 2): G {
   const r = rng(seed), g: G[] = []
-  for (let i = 0; i < n; i++) { const a = r() * TAU, l = h * (0.7 + r() * 0.4), s = 0.1 + r() * 0.22, b: V3 = [Math.cos(a) * s * l, l, Math.sin(a) * s * l], m: V3 = [b[0] * 0.35, l * 0.55, b[2] * 0.35]; g.push(tube([[0, 0, 0], m, b], 0.0022, { radial: 5, seg: 8 })); for (let j = 0; j < 4; j++) { const t = 0.45 + 0.13 * j, q: V3 = [b[0] * t, l * t + 0.02, b[2] * t], c = a + (r() - 0.5) * 3, e = 0.08 + r() * 0.08; g.push(tube([q, [q[0] + Math.cos(c) * e, q[1] + e * 1.1, q[2] + Math.sin(c) * e]], 0.0014, { straight: true, seg: 1, radial: 4 })) } }
+  for (let i = 0; i < n; i++) { const a = r() * TAU, l = h * (0.7 + r() * 0.4), s = 0.1 + r() * 0.22, b: V3 = [Math.cos(a) * s * l, l, Math.sin(a) * s * l], m: V3 = [b[0] * 0.35, l * 0.55, b[2] * 0.35]; g.push(tube([[0, 0, 0], m, b], 0.0022, { radial: 5, seg: 12 })); const stem = new THREE.CatmullRomCurve3([[0, 0, 0], m, b].map((v) => new THREE.Vector3(...(v as V3))), false, 'centripetal'); for (let j = 0; j < 4; j++) { const t = 0.45 + 0.13 * j, q = stem.getPoint(t).toArray() as V3, c = a + (r() - 0.5) * 3, e = 0.08 + r() * 0.08; g.push(tube([q, [q[0] + Math.cos(c) * e, q[1] + e * 1.1, q[2] + Math.sin(c) * e]], 0.0014, { straight: true, seg: 1, radial: 4 })) } }
   return merge(g)
 }
 

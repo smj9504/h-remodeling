@@ -161,19 +161,6 @@ function without(stage: Stage, name: string, steps: [number, number, Drop][]) {
 const LAND = { x0: 3.42, x1: 5.78, z0: -6.38 }, SLAB = -2.862
 /** How far inside the landing a spot lies; below 0 it is outside */
 const onLand = (x: number, z: number) => Math.min(x - LAND.x0, LAND.x1 - x, z - LAND.z0)
-/** Bag of hand tools: open at the top, stiff canvas sides with pockets, steel handle */
-function toolBag(stage: Stage): THREE.Group {
-  const m = stage.mats, g = new THREE.Group(), P = (color: string, rough = 0.5, metal = 0) => m.plain({ color, rough, metal }), add = (mat: LitMaterial, ...l: THREE.BufferGeometry[]) => g.add(stage.mesh(merge(l), mat)), W = 0.42, H = 0.235, D = 0.21
-  add(P('#4c4a40', 0.95), ...[-1, 1].flatMap((s) => [at(box(W, H, 0.009, { bevel: 0.003 }), 0, H / 2 + 0.01, s * D / 2, s * 0.05), at(box(0.009, H, D, { bevel: 0.003 }), s * W / 2, H / 2 + 0.01, 0, 0, 0, -s * 0.05)]))
-  add(P('#3a3932', 0.95), ...[-0.15, -0.052, 0.045, 0.146].flatMap((x, i) => [-1, 1].map((s) => at(softBox(0.088, 0.115 + 0.02 * (i % 2), 0.026, 0.008), x, 0.082, s * (D / 2 + 0.008), s * 0.05))), at(softBox(0.026, 0.12, 0.13, 0.008), W / 2 + 0.008, 0.085, 0), at(box(W - 0.02, 0.006, D - 0.02, { bevel: 0 }), 0, 0.15, 0))
-  add(P('#191a1b', 0.8), at(box(W + 0.012, 0.022, D + 0.012, { bevel: 0.005 }), 0, 0.011, 0), ...[-1, 1].flatMap((s) => [at(box(W + 0.02, 0.022, 0.013, { bevel: 0.003 }), 0, H + 0.002, s * (D / 2 + 0.006)), at(box(0.013, 0.022, D + 0.02, { bevel: 0.003 }), s * (W / 2 + 0.006), H + 0.002, 0)]), at(cyl(0.016, 0.016, 0.13, 16, 'x', 0.004), 0, 0.375, 0))
-  add(P('#8f9294', 0.4, 0.9), pipe([[-W / 2, 0.16, 0], [-W / 2 + 0.01, 0.375, 0], [W / 2 - 0.01, 0.375, 0], [W / 2, 0.16, 0]], 0.0065, 0.05))
-  // hammer, pry bar end, screwdrivers, pliers, tape on its clip, short level
-  add(m.surface('pine', { color: '#d9b98a' }), at(cyl(0.012, 0.015, 0.2, 14), -0.12, 0.24, 0.035, 0.12, 0, 0.2)); add(P('#55585a', 0.4, 0.9), at(cyl(0.013, 0.013, 0.05, 14, 'x', 0.003), -0.165, 0.335, 0.046, 0.12, 0, 0.2), at(box(0.055, 0.02, 0.014, { bevel: 0.004 }), -0.11, 0.35, 0.046, 0.12, 0, 0.42), at(box(0.026, 0.13, 0.007, { bevel: 0.002 }), 0.16, 0.245, 0.03, 0.1, 0, -0.14))
-  add(P('#c9a227', 0.35), at(cyl(0.012, 0.014, 0.085, 10, 'y', 0.004), -0.048, 0.19, D / 2 + 0.01, 0.05), at(softBox(0.07, 0.066, 0.034, 0.012), 0.146, 0.205, D / 2 + 0.034)); add(P('#1d1e20', 0.45), at(cyl(0.011, 0.012, 0.1, 10, 'y', 0.004), 0.03, 0.205, -D / 2 - 0.008, -0.08), at(cyl(0.0085, 0.0085, 0.09, 10), -0.15, 0.185, -D / 2 - 0.006, -0.05), at(box(0.05, 0.05, 0.002, { bevel: 0 }), 0.146, 0.205, D / 2 + 0.052))
-  add(P('#a5301f', 0.5), ...[-1, 1].map((s) => tube([[0.052 + s * 0.006, 0.12, D / 2 + 0.012], [0.052 + s * 0.022, 0.17, D / 2 + 0.014], [0.052 + s * 0.016, 0.225, D / 2 + 0.012]], 0.0062, { radial: 8, seg: 10 }))); add(P('#c7b23c', 0.5), at(box(0.23, 0.044, 0.02, { bevel: 0.003 }), 0.05, 0.235, -0.04, 0, 0, 0.5))
-  return g
-}
 
 // ---- before ----------------------------------------------------------------------------------------
 
@@ -408,7 +395,7 @@ function hauling(stage: Stage) {
     yard.leaves(stage, 900, 55, on, from(55, 57)); yard.chips(stage, 2600, 56, on, { long: 0.26, rot: 0.3, ...from(55, 57) }); const q3 = rng(57), rest = new yard.Yard(stage, from); rest.pile(Array.from({ length: 9 }, (_, i): yard.Piece => { const l = 0.18 + 0.5 * q3(), w = q3() < 0.5 ? 0.138 : 0.036; return { l, w, t: w > 0.1 ? 0.03 : 0.036, x: (q3() - 0.5) * 0.8, z: (q3() - 0.5) * 0.6, yaw: q3() * 3.14, flip: q3() < 0.5, make: () => yard.wood({ l, w, t: w > 0.1 ? 0.03 : 0.036, seed: 800 + i, ends: ['split', q3() < 0.5 ? 'cut' : 'split'], face: i % 3 ? 'paint' : 'grey' }), from: 55, to: 57 } }), c, (x, z) => over(c[0] + x, c[2] + z)).build() }
   // tools: only what the hour needs
   lay(stage, demo.recipSaw(stage), [5.3, GROUND + 0.04, -9.35], [0, 2.4, 0], 43, 48); lay(stage, demo.sledge(stage), [3.35, GROUND + 0.032, -8.35], [Math.PI / 2, 0, 1.1], 39, 46)
-  lay(stage, toolBag(stage), [0.75, GROUND, -8.35], 0.5, 38, 49); lay(stage, job.ladder(stage, 2.1), [2.75, GROUND + 0.01, -7.35], 1.2, 48, 52)
+  lay(stage, job.toolBag(stage), [0.75, GROUND, -8.35], 0.5, 38, 49); lay(stage, job.ladder(stage, 2.1), [2.75, GROUND + 0.01, -7.35], 1.2, 48, 52)
   const saw = demo.recipSaw(stage); lay(stage, saw, [3.0, GROUND + 0.05, -6.75], [0, 0.8, 0], 51, 54); lay(stage, demo.pryBar(stage), [5.25, SLAB + 0.012, -5.3], [Math.PI / 2, 0, 0.6], 52, 55)
   // Digging out the footings: earth still caked on what was below ground, the one by the container snapped in two on the way out. Crumbs of concrete round them, from fist size down.
   for (const o of OUT) { const G = yard.footing(stage, { ...o.c, fine: o.c === OUT[0].c ? 30 : 25, stones: 560 }, o.r); lay(stage, G, [o.x, GROUND + soilAt(o.x, o.z, o.a)[0] + 0.012 - o.sink, o.z], 0, o.a, o.b) }
@@ -914,7 +901,7 @@ function site(stage: Stage, L: Look) {
   pileOf(stage, L.board, { l: 3.2, w: 0.14, t: 0.0254, cols: 8, rows: 8 }, [8.9, GROUND, -9.2], 0.95, 74, Array.from({ length: 10 }, (_, i): [number, number] => [80 + i, 6 * (i + 1)]).concat([[91, 62], [93, 64]]))
   // ---- layout
   lay(stage, install.tripod(stage, 1.25), [2.35, G, -10.45], 0.3, 58, 59); lay(stage, demo.sledge(stage), [0.15, G + 0.032, -10.55], [Math.PI / 2, 0, 1.3], 57, 58)
-  lay(stage, toolBag(stage), [4.6, G, -9.9], 0.5, 57, 64)
+  lay(stage, job.toolBag(stage), [4.6, G, -9.9], 0.5, 57, 64)
   // ---- digging
   const dig = (x: number, z: number, a: number, b: number) => lay(stage, out.holeDigger({ wood: pine, steel: m.surface('galvanized') }).group(stage), [x + 0.05, GROUND - 0.42, z + 0.04], [0.1, 0.5, -0.13], a, b); dig(FOOT[1][0], FOOT[1][1], 59, 60); dig(FOOT[0][0], FOOT[0][1], 60, 61)
   lay(stage, demo.shovel(stage), [FOOT[1][0] + SPOIL[1][0] - 0.05, GROUND + 0.02, FOOT[1][1] + SPOIL[1][1]], [0.2, 0.7, 0.14], 59, 61); lay(stage, demo.shovel(stage), [FOOT[0][0] + SPOIL[0][0], GROUND + 0.02, FOOT[0][1] + SPOIL[0][1]], [-0.22, 0.2, 0.12], 60, 61)
@@ -932,7 +919,7 @@ function site(stage: Stage, L: Look) {
   lay(stage, job.ladder(stage, 2.1), [2.35, G, -9.15], 0.1, 65, 69); lay(stage, job.ladder(stage, 2.1), [5.35, G, -9.2], -0.15, 66, 77); lay(stage, job.ladder(stage, 2.1), [2.9, G, -5.75], Math.PI + 0.1, 68, 75)
   { const h = job.sawhorses(stage, 1.7, null), b = 0.78; h.add(stage.mesh(at(box(3.2, 0.038, 0.235, { bevel: 0.002 }), 0.15, b + 0.019, 0.06), L.pt)); const s = circularSaw(stage); s.position.set(-0.35, b + 0.04, 0.03); s.rotation.y = 0.15; h.add(s); lay(stage, h, [7.7, G, -9.75], 0.45, 66, 77); lay(stage, install.offcuts(stage, 1.7, 1.2, { n: 0, seed: 4, dust }), [7.7, G + 0.01, -9.75], 0.45, 67, 80); stage.field(box(0.22, 0.038, 0.235, { bevel: 0.002 }), L.pt, settle(Array.from({ length: 7 }, (_, i): Stick => ({ l: 0.22, w: 0.235, t: 0.038, x: 6.9 + 0.35 * Math.sin(i * 2.3), z: -9.35 + 0.3 * Math.cos(i * 1.7), yaw: i * 1.9, in: 67 + i, out: 80 }))).map((q) => ({ ...q, p: [q.p[0], G + q.p[1], q.p[2]] as V3 })), { uvJitter: [2, 0.5] }) }
   lay(stage, install.carton(stage, 0.42, 0.24, 0.3, { open: true }), [4.35, SLAB + 0.004, -5.75], 0.3, 67, 74)
-  lay(stage, toolBag(stage), [1.75, G, -8.0], 0.9, 65, 78)
+  lay(stage, job.toolBag(stage), [1.75, G, -8.0], 0.9, 65, 78)
   // a sheet of plywood to walk on over the open joists
   const J = FRAME + 0.0015; for (const [x, z, q, a, b] of [[3.35, -7.35, 0, 75, 78], [4.6, -8.05, 0, 78, 80], [2.28, -8.67, 0, 80, 88]]) lay(stage, stage.mesh(box(2.42, 0.018, 0.61, { bevel: 0.001 }), m.surface('subfloor')), [x, J + 0.009, z], q, a, b)
   lay(stage, job.drill(stage), [3.0, J + 0.018, -7.3], 0.7, 75, 77); lay(stage, install.level(stage, 0.6), [3.85, J + 0.018, -7.45], 0.2, 75, 77); lay(stage, install.nailer(stage), [2.6, J + 0.018, -7.25], 1.0, 76, 78)
@@ -948,7 +935,7 @@ function site(stage: Stage, L: Look) {
   lay(stage, circularSaw(stage), [X0 + 0.75, Y, -7.2], 1.5, 90, 92); lay(stage, install.level(stage, 1.8), [1.9, Y, -8.3], 0.06, 91, 94)
   // ---- railing in its boxes, cable for the lights
   const long = (x: number, z: number, q: number, a: number, b: number, y = Y) => lay(stage, install.carton(stage, 2.3, 0.14, 0.32), [x, y, z], q, a, b); long(3.4, -5.6, 0.05, 94, 101); long(3.45, -5.98, 0.02, 94, 100); long(3.42, -5.66, 0.0, 94, 99, Y + 0.142); lay(stage, install.carton(stage, 0.5, 0.4, 0.42, { open: true }), [5.2, Y, -5.75], 0.4, 96, 105)
-  lay(stage, job.drill(stage), [4.35, Y, -8.15], 2.2, 95, 98); lay(stage, job.drill(stage), [2.35, Y, -8.0], 0.4, 98, 103); lay(stage, toolBag(stage), [2.0, Y, -6.6], 0.3, 95, 104); lay(stage, install.level(stage, 0.6), [3.6, Y, -8.3], 0.3, 99, 103)
+  lay(stage, job.drill(stage), [4.35, Y, -8.15], 2.2, 95, 98); lay(stage, job.drill(stage), [2.35, Y, -8.0], 0.4, 98, 103); lay(stage, job.toolBag(stage), [2.0, Y, -6.6], 0.3, 95, 104); lay(stage, install.level(stage, 0.6), [3.6, Y, -8.3], 0.3, 99, 103)
   if (L.kit.lights) lay(stage, install.pipeCoil(stage, '#151617', 0.15, 6), [4.4, Y, -6.9], 0, 97, 104)
   // ---- stone for underneath
   const G2 = GROUND - 0.01; lay(stage, stage.mesh(out.mound(1.05, 0.62, 5), L.gravel), [-0.75, G2, -10.35], 0.4, 92, 96); lay(stage, stage.mesh(out.mound(0.6, 0.22, 6), L.gravel), [-0.75, G2, -10.35], 0.4, 96, 97); lay(stage, demo.shovel(stage), [-0.35, GROUND + 0.3, -10.75], [0.15, 0.3, -0.24], 92, 96)

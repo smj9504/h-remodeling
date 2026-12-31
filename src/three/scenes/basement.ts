@@ -11,6 +11,7 @@ import { glowLayer, Parts, wash } from '../kit/furniture'
 import { PlanarReflection } from '../kit/bath'
 import * as demo from '../kit/demolition'
 import * as fit from '../kit/install'
+import { waterfall } from '../kit/cabinetry'
 import * as low from '../kit/basement'
 import * as below from '../kit/cellar'
 import * as old from '../kit/neglect'
@@ -184,6 +185,7 @@ function shell({ m, stage, M, frames }: Kit) {
   const web = extrude(I, W + 0.2); web.rotateY(Math.PI / 2); st.add(primer, at(metricUV(web, 'x'), 0, JOIST - 0.2, BEAM))
   for (const x of POSTS) st.add(primer, at(cyl(0.0445, 0.0445, JOIST - 0.212, 32), x, (JOIST - 0.2) / 2, BEAM), at(box(0.2, 0.012, 0.13), x, JOIST - 0.206, BEAM), at(box(0.2, 0.012, 0.2), x, 0.006, BEAM), at(cyl(0.011, 0.011, 0.03, 6), x - 0.075, 0.02, BEAM + 0.07), at(cyl(0.011, 0.011, 0.03, 6), x + 0.075, 0.02, BEAM - 0.07))
   stage.add(st.group(stage), { out: [0.85, 0.851] })
+  const foot = new Parts(); for (const x of POSTS) foot.add(M.void, at(box(0.22, 0.0006, 0.22, { bevel: 0 }), x, FF + 0.0004, BEAM)).add(primer, at(box(0.2, 0.007, 0.2, { bevel: 0.001 }), x, 0.0165, BEAM)); stage.add(foot.group(stage), on(95, 101)) // the planks are cut round the plate, until the oak covers it
 }
 
 /** Ducts, pipes, wiring, water heater and furnace. They stay; the new walls and soffits swallow them. */
@@ -249,7 +251,7 @@ function services({ m, stage, M }: Kit) {
   for (const [x, z] of BULBS) early.add(nm, tube([[x + 0.03, JOIST - 0.0248, -0.585], [x + 0.03, JOIST - 0.018, -0.66], [x + 0.028, JOIST - 0.006, -0.74], [x + 0.012, JOIST - 0.007, (z - 0.7) / 2], [x, JOIST - 0.01, z + 0.05]], 0.0048, { radial: 6, seg: 26 }))
   stage.add(early.group(stage), on(0, 62))
   for (let i = 0; i < 7; i++) p.add(i % 3 === 1 ? ye : nm, tube([[-4.21, 1.8, 2.7345 + Math.floor(i / 2) * 0.04 + (i % 2) * 0.011], [-4.21, 2.25, 2.72 + i * 0.03], [-4.15, 2.48, 2.7 + i * 0.045], [-3.9, 2.49, 2.2 - i * 0.03]], 0.005, { radial: 5, seg: 16 }))
-  stage.add(p.group(stage), { out: [HIDE, HIDE + 0.001] })
+  stage.add(p.group(stage), on(0, 99)) // seen through the open doorway until the door is hung
   // Two bare bulbs on porcelain sockets
   const s = new Parts(), bulb = m.copy(m.plain({ color: '#fff2dc', emissive: '#ffcf94', emissiveIntensity: 30 }))
   for (const [x, z] of BULBS) s.add(m.plain({ color: '#e8e4d8', rough: 0.3 }), at(lathe([[0, 0], [0.055, 0], [0.055, -0.014], [0.03, -0.024], [0.026, -0.05], [0, -0.05]], 32), x, JOIST, z)).add(bulb, at(lathe([...Array.from({ length: 12 }, (_, i): V2 => [0.0295 * Math.sin(i * 0.205), -0.0885 - 0.0295 * Math.cos(i * 0.205)]), [0.0168, -0.061], [0.014, -0.05], [0, -0.05]], 32, 1.4), x, JOIST, z))
@@ -543,7 +545,7 @@ function openSlab({ m, stage }: Kit) {
   show(low.pour(stage, TRENCH, wetMix, 1), O, O, 55, 57); show(low.pour(stage, TRENCH, m.surface('concreteNew', { color: '#c3c5c5', rough: 0.95 }), 1), O, O, 57, 62); show(low.pour(stage, TRENCH, m.surface('concreteNew', { color: '#dfdeda' }), 1), O, O, 62)
   // before the new floor: patching compound feathered over the joint between the old slab and the patch
   const skim = m.surface('plaster', { color: '#b7b5ae', normal: 0.6 }); TRENCH.forEach((q, i) => { const b = TRENCH[(i + 1) % TRENCH.length], l = Math.hypot(b[0] - q[0], b[1] - q[1]), w = low.stain(stage, l + 0.16, 0.2, skim, { seed: i + 40, uv: [i, 0], lift: 0.0011, cover: 0.62, fine: 0.4 }); show(w, [(q[0] + b[0]) / 2, 0.0013, (q[1] + b[1]) / 2], [-Math.PI / 2, 0, -Math.atan2(b[1] - q[1], b[0] - q[0])], PREP) })
-  show(low.sacks(stage, 8), [-0.95, 0, 0.1], [0, 0.3, 0], 53, 55); show(low.sacks(stage, 2, 2, { open: true }), [-0.95, 0, 0.1], [0, 0.3, 0], 55, 56); show(low.mixTub(stage, wetMix), [-1.7, 0, 0.45], [0, 1.2, 0], 55, 56); show(low.trowels(stage), [-2.25, 0.004, -0.35], [0, 1.1, 0], 55, 57)
+  show(low.sacks(stage, 8), [-0.95, 0, 0.1], [0, 0.3, 0], 53, 55); show(low.sacks(stage, 2, 2, { open: true }), [-0.95, 0, 0.1], [0, 0.3, 0], 55, 56); show(low.mixTub(stage, m.surface('concreteNew', { color: '#74787a', rough: 0.5 })), [-1.7, 0, 0.45], [0, 1.2, 0], 55, 56); show(low.trowels(stage), [-2.25, 0.004, -0.35], [0, 1.1, 0], 55, 57)
   show(stage.mesh(box(1.1, 0.089, 0.038, { bevel: 0.002 }), m.surface('pineOld')), [-2.72, 0.047, 0.95], [0, 0.08, 0], 55, 56); show(job.shopVac(stage), [-1.5, 0, -1.6], [0, 2.2, 0], 55, 57)
 }
 
@@ -562,7 +564,7 @@ function build(k: Kit) {
     const paint = sub(W.paint, i, 0.55), done = skin(stage, panel(f.w, f.h, ops, 0.0024), M.paint); f.g.add(done); stage.show(done, paint[1])
     if (f === frames.e) continue // behind every camera: only its block and its paint light the room
     fit.rollOn(stage, { ...f, h: LOW }, M.paint, { steps: true, openings: f === frames.w && !gym ? BREAST : ops, in: paint, from: f === frames.n ? 'right' : 'left' })
-    const outer = f !== frames.bar && f !== frames.nib, wip = { coveredAt: outer ? BOARDED : hide }
+    const outer = f !== frames.bar && f !== frames.nib, wip = { coveredAt: outer ? BOARDED : f === frames.bar ? pic(99) : hide }
     // every wall is nailed up flat on the floor and raised with its plates; the bar wall starts a board's thickness back from the corner
     const raised = pic(f === frames.n ? 60 : f === frames.nib ? 63 : 61)
     if (f === frames.bar) { const g = new THREE.Group(); g.position.x = BACK; f.g.add(g); studs(stage, { g, w: f.w - BACK, h: JOIST - 0.003 }, { openings: ops.map(([a, b, c, d]) => [a - BACK, b, c - BACK, d] as Opening), in: [pic(62), pic(62) + 0.0005], ...LUMBER, ...wip }) }
@@ -592,10 +594,10 @@ function build(k: Kit) {
   stage.add(nw.group(stage), on(58), frames.n.g)
   for (const [x0, y0, x1, y1] of [WIN, DOOR]) { const pw0 = x1 - x0 + 0.1, ph = y1 - y0 + 0.08, q = demo.polyWall(stage, pw0, ph, x0); q.position.set(x0 - 0.05, Math.max(0, y0 - 0.05), 0.004); frames.n.g.add(q); const tape = stage.mesh(merge([...[0.02, pw0 - 0.02].map((x) => at(box(0.048, ph, 0.001, { bevel: 0 }), x, ph / 2, 0.006)), at(box(pw0, 0.048, 0.001, { bevel: 0 }), pw0 / 2, 0.022, 0.0064)]), m.plain({ color: '#2f6fc4', rough: 0.75 })); q.add(tape); stage.show(q, pic(84), pic(89)) }
   const tr = (g: THREE.BufferGeometry, f: THREE.Group, i: number) => stage.add(stage.mesh(g, M.trim), { in: part(W.trim, i, 8, 0.4) }, f)
-  const nj = new Parts().add(M.trim, jamb(WIN, 0.2), jamb(DOOR, 0.2)); stage.add(nj.group(stage), on(97), frames.n.g)
+  const nj = new Parts().add(M.trim, jamb(WIN, 0.2), jamb(DOOR, 0.2)); stage.add(nj.group(stage), on(97), frames.n.g); stage.add(new Parts().add(M.pine, jamb(WIN, 0.2)).group(stage), on(82, 97), frames.n.g) // the wooden buck, until the white liner covers it
   tr(merge([casing(WIN), casing(DOOR)]), frames.n.g, 0); tr(trimRun(8.3, PROFILES.base, FF, [DOOR]), frames.n.g, 3)
   tr(merge([casing(mdoor), jamb(mdoor, 0.115)]), frames.bar.g, 1); const past: Opening = [0, 0, mdoor[2], mdoor[3]]; tr(trimRun(3.55, PROFILES.base, FF, gym ? [past] : [past, [1.18, 0, 3.55, 1]]), frames.bar.g, 5) // the short piece left of the door belongs to the run round the corner
-  tr(trimRun(7.6, PROFILES.base, FF, gym ? [] : [[-0.1, 0, 1.92, 1], [3.45, 0, 7.6, 1]]), frames.w.g, 4)
+  stage.add(stage.mesh(trimRun(7.6, PROFILES.base, FF, gym ? [] : [[-0.1, 0, 1.92, 1], [3.45, 0, 7.6, 1]]), M.trim), on(102), frames.w.g) // with the cabinets it runs between
   // east wall to the foot of the stairs, then the stair wall and round its end
   const run = (path: [number, number][]) => crownRun(path, FF, PROFILES.base.slice(1))
   stage.add(stage.mesh(merge([run([[R[3], R[2]], [R[3], R[5]], [ST.x0, R[5]]]), run([[ST.x0 - 0.06, ST.z], [ST.x1, ST.z], [ST.x1, MECH], [ST.x1 - mdoor[0] + 0.0755, MECH]])]), M.trim), { in: part(W.trim, 6, 8, 0.4) })
@@ -613,8 +615,10 @@ function build(k: Kit) {
   const spots: V3[] = [...[-2.55, 0.05, 2.65].flatMap((x) => [-2.6, -0.75].map((z) => [x, HIGH, z] as V3)), ...[-3.2, -2.2, -1.2, -0.2].map((z) => [-3.5, LOW, z] as V3), [-3.3, LOW, 1.55], [-2.2, LOW, 1.55], [-1.05, LOW, 1.55], [-0.2, LOW, 1.75], [1.0, LOW, 1.75], [2.2, LOW, 1.75], [3.5, LOW, 1.75]]
   cans(k, spots)
   // holes cut in the board for them, a tail of cable hanging out of each until the trims go in
-  stage.field(at(new THREE.CircleGeometry(0.076, 28), 0, 0, 0, Math.PI / 2) as THREE.BufferGeometry, m.plain({ color: '#0d0c0b', rough: 1 }), spots.map((p, i) => ({ p: [p[0], p[1] - 0.0034, p[2]] as V3, in: part([pic(75.5), pic(78)], i, spots.length, 0.3) })), { castShadow: false, out: on(0, 99).out })
-  stage.field(tube([[0, 0.02, 0], [0.012, -0.07, 0.005], [-0.012, -0.13, 0.012], [0.01, -0.18, 0]], 0.004, { radial: 7 }), m.plain({ color: '#e3b92e', rough: 0.55 }), spots.map((p, i) => ({ p: [...p] as V3, r: [0, i * 1.7, 0] as V3, in: part([pic(67), pic(70)], i, spots.length, 0.3) })), { out: on(0, 99).out })
+  const cutAt = (i: number) => part([pic(75.5), pic(78)], i, spots.length, 0.3)
+  for (const [r, dx, dy, color] of [[0.076, 0, 0.0034, '#d9d5ca'], [0.066, 0.009, 0.0038, '#1d1c1b']] as const) stage.field(at(new THREE.CircleGeometry(r, 28), 0, 0, 0, Math.PI / 2) as THREE.BufferGeometry, m.plain({ color, rough: 1 }), spots.map((p, i) => ({ p: [p[0] + dx, p[1] - dy, p[2]] as V3, in: cutAt(i) })), { castShadow: false, out: on(0, 99).out })
+  const tails: V3[][] = [[[0, 0.02, 0], [0.012, -0.07, 0.005], [-0.012, -0.13, 0.012], [0.01, -0.18, 0]], [[0, 0.02, 0], [0.02, -0.05, 0.01], [0.03, -0.1, -0.01]], [[0, 0.02, 0], [-0.015, -0.1, 0.01], [0.01, -0.2, -0.015], [0.035, -0.27, 0.01], [0.02, -0.31, 0.03]], [[0, 0.02, 0], [0.03, -0.08, 0], [0.055, -0.12, 0.02], [0.05, -0.07, 0.045], [0.02, -0.03, 0.05]]]
+  tails.forEach((q, k) => { for (const tray of [true, false]) stage.field(tube(q, 0.004, { radial: 7, seg: 20 }), m.plain({ color: tray ? '#e7e5dc' : '#d8b236', rough: 0.55 }), spots.flatMap((p, i) => (i % 4 === k && i < 6 === tray ? [{ p: [...p] as V3, r: [0, i * 1.7, 0] as V3, in: cutAt(i) }] : [])), { out: on(0, 99).out }) })
   const ring = extrude(circle(0.092, 40), 0.006, { holes: [circle(0.072, 40)] }); ring.rotateX(Math.PI / 2)
   const lens = new THREE.CircleGeometry(0.073, 32); lens.rotateX(Math.PI / 2)
   stage.field(ring, m.plain({ color: '#f6f5f1', rough: 0.4 }), spots.map((p) => ({ p: [p[0], p[1] - 0.003, p[2]] as V3 })), { ...on(99), castShadow: false })
@@ -626,7 +630,6 @@ function build(k: Kit) {
   for (const x of [-2.75, 0.55]) { reg.add(grille, at(box(0.34, 0.006, 0.14, { bevel: 0.002 }), x, LOW - 0.0054, 0.42)); for (let i = 0; i < 6; i++) reg.add(slot, at(box(0.28, 0.0016, 0.007, { bevel: 0 }), x, LOW - 0.0088, 0.42 + (i - 2.5) * 0.017)) }
   reg.add(grille, at(lathe([[0, -0.041], [0.03, -0.041], [0.056, -0.036], [0.066, -0.02], [0.066, -0.0035]], 36), -1.25, HIGH, -1.7)).add(slot, at(cyl(0.0035, 0.0035, 0.002, 10), -1.21, HIGH - 0.0395, -1.7))
   stage.add(reg.group(stage), on(100))
-  const wp = new Parts().add(sw1, at(plate('switch'), 3.02, 1.2, 0.003), at(plate('switch'), 3.095, 1.2, 0.003), at(plate(), 3.05, 0.38, 0.003)); stage.add(wp.group(stage), on(102), frames.w.g)
   if (!gym) { const bp = new Parts().add(sw1, at(plate(), 1.74, 1.13, 0.012), at(plate(), 2.62, 1.13, 0.012)); stage.add(bp.group(stage), on(111), frames.bar.g) }
 
   // Oak wraps on the steel: beam box and columns with a plain base and cap
@@ -646,8 +649,8 @@ function cans({ m, stage, M }: Kit, spots: V3[]) {
       const j = Math.floor((x - jx(0)) / 0.4064), c = (jx(j) + jx(j + 1)) / 2, west = x < c || x < -2, near = west ? j : j + 1, s = west ? 1 : -1, bx = jx(near) + s * 0.0425, g = new THREE.Group()
       g.add(stage.mesh(merge([at(below.flatPlate(0.444, 0.2, [x - c, 0, 0.078]), c, JOIST - 0.0003, z), at(box(0.045, 0.05, 0.105, { bevel: 0.002 }), bx, 2.545, z + 0.17), at(cyl(0.008, 0.008, 0.012, 12, 'z'), bx, 2.55, z + 0.112)]), M.zinc), run([[bx, 2.55, z + 0.1], [bx + s * 0.01, 2.535, z + 0.06], [x, 2.52, z + 0.03], [x, 2.505, z]], wh, 0.004)); put(g, 66 + i * 0.25); return
     }
-    const west = x < -3.8, l = west ? (z < -3 ? [-3.419, -3.119] : z < -2 ? [-2.471, -1.899] : z < -1 ? [-1.251, -0.679] : [-0.281, 0.059]) : [-3.5, -3.1, -2.4, -2.0, -0.4, 0, 0.8, 1.2, 2.0, 2.4, 3.2, 3.7].filter((q) => Math.abs(q - x) < 0.32).map((q) => q + (q < x ? 0.019 : -0.019)), c = west ? z : x, back = west && z > -0.2, f = back ? -1 : 1
-    const g = stage.mesh(below.canFrame(l[1] - l[0], f * ((l[0] + l[1]) / 2 - c)), M.zinc, [x, y + 0.004, z], [0, west ? (back ? Math.PI / 2 : -Math.PI / 2) : 0, 0]); put(g, 66 + i * 0.25)
+    const west = x < -3.4, l = west ? (z < -3 ? [-3.419, -3.119] : z < -2 ? [-2.471, -1.899] : z < -1 ? [-1.251, -0.679] : [-0.281, 0.059]) : [-3.5, -3.1, -2.4, -2.0, -0.4, 0, 0.8, 1.2, 2.0, 2.4, 3.2, 3.7].filter((q) => Math.abs(q - x) < 0.32).map((q) => q + (q < x ? 0.019 : -0.019)), c = west ? z : x, w = l.length > 1 ? l : [c - 0.184, c + 0.184], back = west && z > -0.2, f = back ? -1 : 1
+    const g = stage.mesh(below.canFrame(w[1] - w[0], f * ((w[0] + w[1]) / 2 - c)), M.zinc, [x, y + 0.004, z], [0, west ? (back ? Math.PI / 2 : -Math.PI / 2) : 0, 0]); put(g, 66 + i * 0.25)
   })
   // tray circuits: along the wall through bored holes, then down one joist each, stapled, with a loop left at every box
   const st: THREE.BufferGeometry[] = [], hole: FieldItem[] = [], zw = -3.8, yb = 2.6
@@ -673,10 +676,10 @@ const BACK = 0.0135
 const BREAST: Opening[] = [[4.47, 0, 6.43, LOW]]
 /** R-13 batts cut to every bay: full height, under the window and over the headers */
 function fill({ m, stage }: Kit, f: Fr, ops: Opening[], when: Win) {
-  const tw = 0.038, top = JOIST - 0.08, it: FieldItem[] = [], q: number[] = [f.w - tw / 2]; for (let x = tw / 2; x < f.w - tw / 2; x += 0.4064) q.push(x)
-  const bays = (xs: number[], a: number, b: number, y0: number, y1: number) => { const l = xs.filter((x) => x > a - 0.03 && x < b + 0.03).sort((p, r) => p - r); for (let i = 1; i < l.length; i++) { const w = l[i] - l[i - 1] - tw; if (w > 0.05 && y1 - y0 > 0.1) { const c = (l[i] + l[i - 1]) / 2, t = lerp(when[0], when[1], c / f.w); it.push({ p: [c, (y0 + y1) / 2, -0.0575], s: [w / 0.36, (y1 - y0) / 1.2, 1], in: [t, t], out: [BOARDED, BOARDED] }) } } }
+  const tw = 0.038, top = JOIST - 0.08, hand = rng(23), it: FieldItem[] = [], q: number[] = [f.w - tw / 2]; for (let x = tw / 2; x < f.w - tw / 2; x += 0.4064) q.push(x)
+  const bays = (xs: number[], a: number, b: number, y0: number, y1: number) => { const l = xs.filter((x) => x > a - 0.03 && x < b + 0.03).sort((p, r) => p - r); for (let i = 1; i < l.length; i++) { const w = l[i] - l[i - 1] - tw; if (w > 0.05 && y1 - y0 > 0.1) { const c = (l[i] + l[i - 1]) / 2, t = lerp(when[0], when[1], c / f.w); it.push({ p: [c, (y0 + y1) / 2, -0.0575], s: [w / 0.36, (y1 - y0) / 1.2, 0.85 + 0.35 * hand()], in: [t, t], out: [BOARDED, BOARDED] }) } } }
   let x = tw / 2; for (const o of [...ops].sort((a, b) => a[0] - b[0])) { bays([...q.filter((v) => !ops.some((p) => v > p[0] - tw && v < p[2] + tw)), o[0] - tw / 2, x], x, o[0] - tw / 2, tw, top); const c = [...q, o[0] - tw / 2, o[2] + tw / 2]; bays(c, o[0] - tw / 2, o[2] + tw / 2, o[3] + 0.14, top); if (o[1] > 0.2) bays(c, o[0] - tw / 2, o[2] + tw / 2, tw, o[1] - tw); x = o[2] + tw / 2 } bays([...q, x], x, f.w, tw, top)
-  stage.field(box(0.36, 1.2, 0.082, { bevel: 0.02, grain: 'y' }), m.surface('fiberglass'), it, { uvJitter: [0.8, 0.8] }, f.g)
+  stage.field(softBox(0.37, 1.2, 0.09, 0.034, 3, 'y'), m.surface('fiberglass', { cA: '#f0c0c4', cB: '#dd9fa8', scale: 0.6 }), it, { uvJitter: [0.8, 0.8] }, f.g)
 }
 /** Half-inch rigid foam glued to the block, seams taped, so the studs never touch the masonry */
 function foam({ m, stage }: Kit, f: Fr, ops: Opening[], a: number) {
@@ -721,7 +724,7 @@ function roughIn({ m, stage, frames }: Kit, gym: boolean) {
   const shell = merge([at(box(0.058, 0.095, 0.004), 0, 0, -0.035), ...[-1, 1].map((q) => at(box(0.004, 0.095, 0.07), q * 0.027, 0, 0)), ...[-1, 1].map((q) => at(box(0.058, 0.004, 0.07), 0, q * 0.046, 0))])
   const open = [[box(0.05, 0.088, 0.0005, { bevel: 0 }), m.plain({ color: '#0f1720', rough: 0.9 })], [merge([-1, 1].flatMap((q) => [at(box(0.004, 0.096, 0.003), q * 0.027, 0, 0.0008), at(box(0.058, 0.004, 0.003), 0, q * 0.046, 0.0008)])), blue], [merge([tube([[-0.012, 0.03, 0.002], [-0.014, 0, 0.014], [0.004, -0.02, 0.012], [0.012, 0.004, 0.006]], 0.0017, { radial: 6 }), tube([[0.01, 0.032, 0.002], [0.014, 0.006, 0.012], [-0.006, -0.028, 0.01]], 0.0017, { radial: 6 })]), m.plain({ color: '#e9e7e0', rough: 0.5 })]] as [THREE.BufferGeometry, LitMaterial][]
   /** `d`: how far in front of the wall its face lies */
-  const boxes = (f: Fr, l: V2[], a: number, plates: number, d = 0) => { stage.field(shell, blue, l.map(([x, y], i) => ({ p: [x, y, d - 0.03] as V3, in: on(a + i * 0.4).in })), { out: d ? on(0, plates).out : [hide, hide] }, f.g); for (const [g, mat] of open) stage.field(g, mat, l.map(([x, y]) => ({ p: [x, y, d + 0.0028] as V3 })), { ...on(d ? 79 : 78, plates), castShadow: false }, f.g) }
+  const boxes = (f: Fr, l: V2[], a: number, plates: number, d = 0, from = a + l.length * 0.4) => { stage.field(shell, blue, l.map(([x, y], i) => ({ p: [x, y, d - 0.03] as V3, in: on(a + i * 0.4).in })), { out: d ? on(0, plates).out : [hide, hide] }, f.g); for (const [g, mat] of open) stage.field(g, mat, l.map(([x, y]) => ({ p: [x, y, d + 0.0028] as V3 })), { ...on(from, plates), castShadow: false }, f.g) }
   // Up from the box and along the side of the stud, stapled close to the box and then every few feet; along the wall through drilled holes at knee height
   const drop = (f: Fr, x: number, y: number, side: 1 | -1, a: number, color?: string) => { const c = by(x, side), e = x + side * 0.0245, h = z + 0.024; put(demo.cable(stage, [[[c, y + 0.045, z + 0.014], [c - side * 0.008, y + 0.1, z + 0.018], [e, y + 0.19, h], [e, y + 0.4, h], [e, 1.5, h], [e, up - 0.3, h], [e, up, z]]], { color, staples: [y + 0.22, 1.05, 1.75, up - 0.16].filter((v) => v > y + 0.2).map((v) => [e, v, h] as V3) }), f, a) }
   const along = (f: Fr, xa: number, xb: number, y0: number, y: number, a: number) => { const p: V3[] = [[xa, y0 + 0.045, z + 0.014], [xa + 0.012, y - 0.03, z + 0.008], [xa + 0.07, y, z]], c = Math.round((xb - xa) / 0.2); for (let i = 1; i < c; i++) p.push([xa + 0.07 + ((xb - xa - 0.14) * i) / c, y + (i % 2 ? -0.012 : 0.008), z]); p.push([xb - 0.07, y, z], [xb - 0.012, y - 0.03, z + 0.008], [xb, y0 + 0.045, z + 0.014]); put(demo.cable(stage, [p]), f, a) }
@@ -730,10 +733,11 @@ function roughIn({ m, stage, frames }: Kit, gym: boolean) {
   boxes(n, [[0.6, 0.38], [by(stud(9), -1), 0.38], [4.905, 1.15], [4.98, 1.15]], 66, 102); stage.field(box(0.3676, 0.038, 0.0888, { bevel: 0, grain: 'x' }), m.surface('pine'), [{ p: [(stud(1) + stud(2)) / 2, 0.3125, -0.0575] }], { ...on(65.6), out: [BOARDED, BOARDED] }, n.g)
   along(n, 0.6, by(stud(9), -1), 0.38, 0.56, 67.4); drop(n, stud(9), 0.38, -1, 68, '#e7e5dc'); put(demo.cable(stage, [[[4.905, 1.2, z + 0.014], [4.925, 1.34, z], [4.925, up, z]], [[4.98, 1.2, z + 0.014], [4.96, 1.34, z + 0.01], [4.94, up, z + 0.01]]]), n, 67.4); plates(n, 0.6, 3.6, 0.56, 69.4)
   // Fireplace wall: outlets either side, and a box high on the front of the chimney framing for the television
-  const L = stud(10), Q = stud(17); boxes(w, [[by(L, 1), 0.38], [by(Q, 1), 0.38]], 66.4, 100); drop(w, L, 0.38, 1, 68.3, '#e7e5dc'); along(w, by(L, 1), by(Q, 1), 0.38, 0.56, 67.7); plates(w, 4.1, 7.0, 0.56, 69.4)
+  const L = stud(10), Q = stud(17); boxes(w, [[by(L, 1), 0.38], [by(Q, 1), 0.38]], 66.4, 102); drop(w, L, 0.38, 1, 68.3, '#e7e5dc'); along(w, by(L, 1), by(Q, 1), 0.38, 0.56, 67.7); plates(w, 4.1, 7.0, 0.56, 69.4)
   if (!gym) { const x = 5.261, e = x + 0.0245; boxes(w, [[by(x, 1), 1.38]], 67, 101.85, 0.27); boxes(w, [[by(x, 1), 1.38]], 101.85, 109.5, 0.2985); put(demo.cable(stage, [[[by(x, 1), 1.425, 0.23], [e + 0.012, 1.5, 0.228], [e, 1.6, 0.225], [e, 1.9, 0.225], [e, 2.1, 0.21], [e, 2.17, 0.1], [e, 2.32, -0.03], [e, up, z]]], { color: '#e7e5dc', staples: [[e, 1.62, 0.225], [e, 2.0, 0.22]] }), w, 68.6) }
   const A = BACK + stud(3), B = BACK + stud(8); boxes(bar, [[by(A, 1), 0.45], [by(B, -1), 0.45]], 67, 102); drop(bar, A, 0.45, 1, 68.6); along(bar, by(A, 1), by(B, -1), 0.45, 0.62, 68.2); plates(bar, 1.3, 3.2, 0.62, 69.4, BACK)
   if (gym) return
+  boxes(bar, [[1.74, 1.13], [2.62, 1.13]], 107, 111, 0.0092, 107) // brought out flush with the tile, which is cut round them
   put(demo.drain(stage, [[[2.22, 0.34, z], [2.22, up, z]], [[2.22, 0.46, z], [2.22, 0.46, 0.07]]], { r: 0.03, joints: [[2.22, 0.46, z], [2.22, 1.5, z]] }), bar, 67, 103)
   ;[2.11, 2.33].forEach((x, i) => { const top: V3[] = [[x, up - 0.03, -1.35], [x, up - 0.03, z], [x, 0.54, z], [x, 0.54, 0.012]]; put(stage.mesh(merge([pipe([[x, up - 0.03, 1.36 - i * 0.06], ...top.slice(1)], 0.0085, 0.06, 14), ...[0.9, 1.7].map((y) => at(box(0.03, 0.012, 0.022, { bevel: 0.002 }), x, y, z - 0.006))]), m.plain({ color: i ? '#2a63b5' : '#c23a2c', rough: 0.4 })), bar, 67.5 + i * 0.5, 74); put(stage.mesh(merge([pipe([[x, 0.54, z], [x, 0.54, 0.012]], 0.0085, 0.02, 14)]), m.plain({ color: i ? '#2a63b5' : '#c23a2c', rough: 0.4 })), bar, 74, 103); const v = demo.stopValve(stage); v.position.set(x, 0.54, -0.002); put(v, bar, 69, 103) })
 }
@@ -841,13 +845,15 @@ function stairs({ m, stage, M, frames }: Kit) {
 // ---- crews and materials passing through ------------------------------------------------------------
 
 function jobsite({ stage, m }: Kit) {
+  const kit = (size: number) => scan(stage, 'toolbox-blue', { size }) ?? job.toolBag(stage)
   const show = (o: THREE.Object3D, pos: V3, ry: number, a: number, b: number, rx = 0, rz = 0) => { o.position.set(...pos); o.rotation.set(rx, ry, rz); stage.group.add(o); stage.show(o, pic(a), pic(b)) }, wood = m.surface('pine'), foamed = m.surface('drywall', { color: '#97b2c0', normal: 0.12, rough: 0.8 }), bare = m.surface('drywall', { color: '#cbc8bf' })
   show(job.workLight(stage), [2.9, 0, -2.9], -1.05, 42, 89); show(job.workLight(stage, 1.7), [-0.5, 0, 1.75], -2.1, 42, 58); show(job.workLight(stage, 1.7), [-0.5, 0, 1.75], -1.88, 58, 73.5); show(job.workLight(stage, 1.7), [-0.5, 0, 1.75], -2.54, 73.5, 89); show(job.broom(stage), [-4.02, 0, 0.4], Math.PI / 2, 56, 57.5, 0, 0.12)
   // framing: foam sheets, lumber that gets used up, saw, nailer, level
   for (const [n, a, b] of [[8, 57, 58.5], [4, 58.5, 60]]) show(stage.mesh(merge(Array.from({ length: n }, (_, i) => at(box(2.44, 0.0125, 1.22, { bevel: 0 }), (i % 3) * 0.01, 0.008 + i * 0.013, (i % 2) * 0.012))), foamed), [0.3, 0, 0.2], 0.1, a, b)
-  for (const [rows, a, b] of [[6, 58, 60.5], [4, 60.5, 62], [2, 62, 64], [1, 64, 66]]) show(job.lumberStack(stage, rows, 6), [1.0, 0, 1.75], 0.05, a, b)
-  show(fit.miterSaw(stage), [0.75, 0, -2.75], 0.12, 59, 67); show(fit.offcuts(stage, 1.7, 1.2, { n: 14, seed: 4, wood }), [0.7, 0.001, -2.55], 0, 59.5, 67); show(fit.nailer(stage), [-1.7, 0, -1.7], 0.8, 60, 63); show(fit.nailer(stage), [-1.1, 0, 1.1], 2.3, 63, 66)
-  show(fit.level(stage, 1.2), [-3.3, 0.014, -1.2], 0, 60, 64, Math.PI / 2, 0.42); show(job.toolBag(stage), [-0.3, 0, -2.2], 0.7, 60, 71)
+  for (const [rows, a, b] of [[6, 58, 60.5], [4, 60.5, 62], [2, 62, 64], [1, 64, 66]]) show(job.lumberStack(stage, rows, 6), [1.0, 0, 2.2], 0.05, a, b)
+  show(fit.miterSaw(stage), [0.75, 0, -2.75], 0.12, 59, 67); show(fit.offcuts(stage, 1.7, 1.2, { n: 14, seed: 4, wood }), [0.7, 0.001, -2.55], 0, 59.5, 67); show(fit.nailer(stage), [-1.7, 0, -1.7], 0.8, 60, 63); show(scan(stage, 'work-gloves') ?? fit.nailer(stage), [-1.1, 0.002, 1.1], 2.3, 63, 66)
+  show(fit.level(stage, 1.2), [-3.3, 0.014, -1.2], 0, 60, 64, Math.PI / 2, 0.42); show(kit(1.2), [-0.3, 0.003, -2.2], 0.7, 60, 70)
+  stage.add(job.cord(stage, [[-0.5, 1.5, 1.72], [-0.47, 0.6, 1.71], [-0.45, 0.12, 1.66], [-0.4, 0.0065, 1.55], [-0.28, 0.0062, 1.38], [-0.12, 0.0062, 1.14], [0.1, 0.0062, 0.98], [0.5, 0.0062, 0.93], [0.9, 0.0062, 1.0], [1.4, 0.0062, 0.85], [2.1, 0.0062, 0.94], [2.8, 0.0062, 0.82], [3.4, 0.0062, 0.9]], '#232426'), on(58, 89)) // the work light is plugged in
   // rough-in: ladder, cable, pipe, bench with small parts
   show(job.ladder(stage, 1.8), [-2.3, 0, -0.35], 0.5, 62, 66); show(job.ladder(stage, 1.8), [-3.0, 0, 1.15], 0.3, 66, 71); show(job.sawhorses(stage, 1.7, 'plywood'), [-0.15, 0, -3.15], 0.05, 67, 73); show(job.drill(stage), [0.1, 0.8, -3.05], 0.6, 67, 73)
   show(fit.pipeCoil(stage, '#e3b92e', 0.15, 8), [-1.7, 0, -0.5], 0.3, 66, 69); show(fit.pipeCoil(stage, '#e3b92e', 0.15, 8), [-0.45, 0.8, -3.15], 1.3, 67, 70); show(fit.pipeCoil(stage, '#c23a2c', 0.26, 5), [-1.75, 0, 1.75], 0.8, 67, 69); show(fit.pipeCoil(stage, '#2a63b5', 0.26, 5), [-1.45, 0, 1.15], 2.2, 67, 69)
@@ -865,15 +871,16 @@ function jobsite({ stage, m }: Kit) {
   // mud, sanding dust, paint
   for (const [x, z, a, b, lid] of [[-0.75, -1.3, 79, 84.5, 0], [-0.35, -1.55, 79, 83, 1], [-2.9, 0.5, 80.5, 83, 0]]) show(job.bucket(stage, '#e8e6df', lid ? { lid: true } : { mud: '#e9e6de' }), [x, 0, z], x, a, b)
   show(job.ladder(stage, 1.8), [-1.9, 0, 0.35], 0.4, 79, 83.5); show(job.sawhorses(stage, 1.7, 'plywood'), [-0.15, 0, -3.15], 0.05, 73, 84.5); show(low.mudPan(stage), [-0.3, 0.795, -3.1], 0.5, 79, 84.5)
-  for (const [x, z, w, d] of [[-3.9, -0.6, 0.5, 5.4], [0.1, -3.68, 3.2, 0.36], [-2.4, 2.25, 3.0, 0.4]]) show(demo.dust(stage, w, d, { seed: x + 12, color: '#eeece6', h: 0.004, cover: 0.34 }), [x, 0.001, z], 0, 83, 85); show(job.shopVac(stage), [-1.3, 0, -1.9], 2.4, 83.5, 85.5)
+  for (const [x, z, w, d] of [[-3.9, -0.6, 0.5, 5.4], [0.1, -3.68, 3.2, 0.36], [-2.4, 2.25, 3.0, 0.4]]) show(demo.dust(stage, w, d, { seed: x + 12, color: '#eeece6', h: 0.004, cover: 0.34 }), [x, 0.001, z], 0, 83, 85); show(scan(stage, 'shop-vac', { size: 0.95 }) ?? job.shopVac(stage), [-1.3, 0, -1.9], 2.4, 83.5, 85.5)
   show(fit.dropCloth(stage, 2.6, 1.7, 3), [-2.35, 0.001, -0.75], 0.12, 85, 88.6); show(fit.rollerTray(stage, '#ebe8e2'), [-2.58, 0.01, -0.614], 1.271, 85, 88.6); show(fit.paintCan(stage, '#ebe8e2', 0.14, 0.33), [-2.05, 0.008, -0.45], 0.4, 85, 88.6); show(fit.paintCan(stage, '#f4f3ef'), [-1.7, 0.008, -0.85], 1.4, 85, 87.5); show(job.ladder(stage, 1.8), [-1.95, 0, 1.45], 0.5, 84.5, 87.5)
   // floor prep: a moisture test while the walls are painted, then patching compound and a scraper
-  show(low.moistureTest(stage), [-0.4, 0.0016, -1.15], 0.12, 84, 89); show(job.bucket(stage, '#e8e6df', { mud: '#b7b5ae' }), [-0.55, 0, 1.3], 0, 88, 94); show(low.scraper(stage), [-0.05, 0.001, 0.95], -0.5, 88, 94)
+  show(low.moistureTest(stage), [-0.4, 0.0016, -1.15], 0.12, 84, 89); show(job.bucket(stage, '#e8e6df', { mud: '#b7b5ae' }), [-0.55, 0, 1.3], 0, 89, 94); show(low.scraper(stage), [-0.05, 0.001, 0.95], -0.5, 88, 94)
   // trim and cabinets: paper over the new floor, saw, cartons, white lengths waiting
-  show(job.floorPaper(stage, 4.4, 2.7), [-1.35, FF + 0.0004, -1.35], 0, 99, 108); show(fit.miterSaw(stage), [-0.55, FF, -3.0], 0.05, 97, 101); show(stage.mesh(merge(Array.from({ length: 6 }, (_, i) => at(box(3.0, 0.016, 0.11, { bevel: 0.002 }), (i % 3) * 0.05, 0.009 + Math.floor(i / 2) * 0.017, (i % 2) * 0.115))), m.plain({ color: '#f4f2ec', rough: 0.45 })), [-1.4, FF, -2.2], 0.03, 97, 99.5)
-  show(fit.nailer(stage), [-2.6, FF, -0.4], 0.8, 98, 102); show(fit.caulkGun(stage), [-2.95, FF, -1.2], 0.6, 100, 104); for (const [x, z, a, b] of [[-1.6, 1.75, 100, 103], [-2.75, -3.1, 101, 104], [-2.7, -2.35, 101, 103]]) show(fit.carton(stage, 0.8, 0.72, 0.5, { open: a > 100 }), [x, FF, z], x, a, b)
-  show(low.handTruck(stage), [-1.75, FF, -3.2], 0.5, 101, 103)
-  show(job.toolBag(stage), [-1.7, FF + 0.002, -1.3], 0.4, 100, 107); show(job.drill(stage), [-2.2, FF + 0.002, -0.9], 2.2, 102, 107); show(job.bucket(stage, '#e8e6df', { mud: '#c9c7c1' }), [-2.9, FF + 0.002, -0.55], 0, 99, 103.5); show(job.bucket(stage, '#e8e6df', { mud: '#d9d7d1' }), [-2.6, FF, 1.5], 0, 106.5, 110)
+  show(job.floorPaper(stage, 4.4, 2.7), [-1.35, FF + 0.0004, -1.35], 0, 99, 111); show(job.sawhorses(stage, 1.7, null), [-0.9, FF, -3.05], 0.05, 97, 101); show(stage.mesh(merge(Array.from({ length: 6 }, (_, i) => at(box(3.0, 0.016, 0.11, { bevel: 0.002 }), (i % 3) * 0.05, 0.009 + Math.floor(i / 2) * 0.017, (i % 2) * 0.115))), m.plain({ color: '#f4f2ec', rough: 0.45 })), [-0.9, FF + 0.78, -3.05], 0.05, 97, 101)
+  show(scan(stage, 'work-gloves') ?? fit.nailer(stage), [-2.6, FF + 0.003, -0.4], 0.8, 98, 102); show(fit.caulkGun(stage), [-2.95, FF, -1.2], 0.6, 100, 104);
+  for (const [name, size, q, ry, a, b] of [['box-taped', [1.7, 1.7, 1.25], [-1.6, FF, 1.75], 0.2, 100, 103], ['box-open', [1.45, 1.45, 1.45], [-2.75, FF, -3.15], Math.PI / 2 + 0.15, 101, 104], ['box-fragile', [1.3, 1.6, 1.15], [-2.7, FF + 0.004, -2.25], 0.25, 101, 103]] as [string, V3, V3, number, number, number][]) show(scan(stage, name, { size }) ?? fit.carton(stage, 0.8, 0.72, 0.5, { open: a > 100 }), q, ry, a, b)
+  show(low.handTruck(stage), [-1.9, FF, -3.1], 0.5, 101, 103)
+  show(kit(1.2), [-1.7, FF + 0.005, -1.3], 0.4, 100, 107); show(job.drill(stage), [-2.2, FF + 0.002, -0.9], 2.2, 102, 107); show(job.bucket(stage, '#e8e6df', { mud: '#c9c7c1' }), [-2.9, FF + 0.002, -0.55], 0, 99, 103.5); show(job.bucket(stage, '#e8e6df', { mud: '#d9d7d1' }), [-2.6, FF, 1.5], 0, 106.5, 110)
 }
 
 /** Patio, lawn and woods seen through the slider. */
@@ -893,8 +900,9 @@ function outside({ m, stage }: Kit) {
 
 function mediaWall({ m, stage, M, frames, led, place, glow }: Kit) {
   const g = frames.w.g, xa = 3.4, xb = 7.585, b0 = 4.45, b1 = 6.45, mid = (b0 + b1) / 2, dp = 0.3
-  // Chimney breast in large stone panels with 3 mm reveals, linear fire set in
-  const s = new Parts(), row = [0, 1, 2, 3, 4].map(() => new Parts()), fy0 = 0.36, fy1 = 0.7, fw = 0.78, ys = [FF, fy0, fy1, 1.46, LOW], pc = (x0: number, y0: number, x1: number, y1: number, i: number) => row[(i - 1) >> 1].add(M.stone, at(box(x1 - x0 - 0.003, y1 - y0 - 0.003, 0.02, { bevel: 0.0015, grain: 'x', uv: [i * 0.71, i * 0.37] }), (x0 + x1) / 2, (y0 + y1) / 2, dp - 0.01))
+  // Chimney breast in large stone panels with 3 mm reveals, linear fire set in. `SLAB`: where on the slab each panel is cut, clear of the lines where the pattern folds back
+  const SLAB: V2[] = [[0.71, 0.37], [1.42, 0.74], [0.16, 0.5], [1.94, 0.5], [0.55, 0.95], [1.55, 0.95], [2.65, 2.35], [3.65, 2.35]]
+  const s = new Parts(), row = [0, 1, 2, 3, 4].map(() => new Parts()), fy0 = 0.36, fy1 = 0.7, fw = 0.78, ys = [FF, fy0, fy1, 1.46, LOW], pc = (x0: number, y0: number, x1: number, y1: number, i: number) => row[(i - 1) >> 1].add(M.stone, at(box(x1 - x0 - 0.003, y1 - y0 - 0.003, 0.02, { bevel: 0.0015, grain: 'x', uv: SLAB[i - 1] }), (x0 + x1) / 2, (y0 + y1) / 2, dp - 0.01))
   pc(b0, FF, mid, fy0, 1); pc(mid, FF, b1, fy0, 2); pc(b0, fy0, mid - fw, fy1, 3); pc(mid + fw, fy0, b1, fy1, 4); pc(b0, fy1, mid, 1.46, 5); pc(mid, fy1, b1, 1.46, 6); pc(b0, 1.46, mid, LOW, 7); pc(mid, 1.46, b1, LOW, 8)
   for (const x of [b0 + 0.01, b1 - 0.01]) row[4].add(M.stone, at(box(0.02, LOW - FF, dp - 0.02, { bevel: 0.0015, grain: 'y', uv: [x, 0.4] }), x, (LOW + FF) / 2, (dp - 0.02) / 2))
   row[3].add(M.void, at(box(b1 - b0 - 0.05, LOW - 0.72, 0.004, { bevel: 0 }), mid, (LOW + 0.72) / 2, dp - 0.022))
@@ -910,9 +918,11 @@ function mediaWall({ m, stage, M, frames, led, place, glow }: Kit) {
   const ties: FieldItem[] = [0.019, 0.76, 1.48, LOW - 0.022].flatMap((y) => [b0 + 0.055, b1 - 0.055].map((x) => ({ p: [x, y, 0.085] as V3, r: [0, Math.PI / 2, 0] as V3, s: [0.17, 1, 1] as V3 }))); stage.field(box(1, 0.038, 0.089, { bevel: 0, grain: 'x' }), M.pine, ties, { ...on(65), uvJitter: [2.4, 0.6] }, g)
   const cb = m.surface('plaster', { color: '#aeb0ad', normal: 1.2 }), boardOn = (q: THREE.BufferGeometry[], mat: LitMaterial, a: number, b: number) => { const o = stage.mesh(merge(q), mat); g.add(o); stage.show(o, pic(a), pic(b)) }
   boardOn([at(wall(b1 - b0 - 0.045, LOW - 0.02, 0.0127, [[mid - fw - b0 - 0.0225, fy0 - 0.01, mid + fw - b0 - 0.0225, fy1 - 0.01]]), b0 + 0.0225, 0.01, 0.2655), ...[b0 + 0.029, b1 - 0.029].map((x) => at(box(0.0127, LOW - 0.02, 0.255, { bevel: 0 }), x, LOW / 2, 0.13))], cb, 79, 103)
-  boardOn([1.22, 1.24].slice(0, 1).flatMap((y) => [at(box(b1 - b0 - 0.05, 0.075, 0.0012, { bevel: 0 }), mid, y, 0.2726), at(box(0.075, LOW - y - 0.02, 0.0012, { bevel: 0 }), mid - 0.3, (LOW + y) / 2, 0.2726)]), m.surface('plaster', { color: '#8f918f' }), 81, 101); boardOn([at(box(2 * fw + 0.32, fy1 - fy0 + 0.4, 0.0127, { bevel: 0 }), mid, (fy0 + fy1) / 2, 0.03)], m.surface('plaster', { color: '#6f7171', normal: 1.2 }), 81, 99) // and a back for the firebox to stand against
+  const cbf = new THREE.Group(); cbf.position.set(b0 + 0.0225, 0.01, 0.272); g.add(cbf); const hits = [0.03, 0.42, 0.83, 1.23, 1.64, 1.925].flatMap((x) => Array.from({ length: 11 }, (_, i): V2 => [x + ((i % 3) - 1) * 0.004, 0.08 + i * 0.205])).filter(([x, y]) => !(x > mid - fw - b0 - 0.06 && x < mid + fw - b0 + 0.02 && y > fy0 - 0.05 && y < fy1 + 0.03))
+  fit.mud(stage, { g: cbf, w: b1 - b0 - 0.045, h: LOW - 0.02 }, { rows: [1.21], butts: [[mid - 0.3 - b0 - 0.0225, 1.21, LOW - 0.02]], screws: hits, openings: [[mid - fw - b0 - 0.0225, fy0 - 0.02, mid + fw - b0 - 0.0225, fy1 - 0.02]], coats: [pic(81)], widths: [0.11], tones: ['#9c9e9b'], until: pic(101) })
+  boardOn([at(box(2 * fw + 0.32, fy1 - fy0 + 0.4, 0.0127, { bevel: 0 }), mid, (fy0 + fy1) / 2, 0.03)], m.surface('plaster', { color: '#6f7171', normal: 1.2 }), 81, 99) // and a back for the firebox to stand against
   place(s, on(99), [0, 0, 0], 0, g); row.forEach((q, i) => place(q, on(100 + i * 0.95), [0, 0, 0], 0, g))
-  for (let i = 0; i < 4; i++) for (const [x0, x1] of i === 1 ? [[b0 + 0.03, mid - fw - 0.03], [mid + fw + 0.03, b1 - 0.03]] : [[b0 + 0.03, b1 - 0.03]]) { const bed = fit.mortarBed(stage, x0, ys[i] + 0.012, x1, ys[i] + Math.min(0.5, ys[i + 1] - ys[i] - 0.012), { z: 0.2722, seed: i + 2, color: '#d6d4cf' }); g.add(bed); stage.show(bed, pic(99 + i * 0.95), pic(100 + i * 0.95)) }
+  for (let i = 0; i < 4; i++) for (const [x0, x1] of i === 1 ? [[b0 + 0.03, mid - fw - 0.03], [mid + fw + 0.03, b1 - 0.03]] : [[b0 + 0.03, b1 - 0.03]]) { const bed = fit.mortarBed(stage, x0, ys[i] + 0.012, x1, ys[i] + Math.min(0.5, ys[i + 1] - ys[i] - 0.012), { z: 0.2722, seed: i + 2, color: '#d6d4cf', scale: 2 }); g.add(bed); stage.show(bed, pic(99 + i * 0.95), pic(100 + i * 0.95)) }
   fit.levelClips(stage, g, [[mid, 0.1, 1], [mid, 0.28, 1], [b0 + 0.3, fy0, 0], [b1 - 0.3, fy0, 0], [mid, 0.85, 1], [mid, 1.2, 1], [b0 + 0.3, 1.46, 0], [mid - 0.3, 1.46, 0], [mid + 0.3, 1.46, 0], [b1 - 0.3, 1.46, 0], [mid, 1.7, 1], [mid, 2.05, 1]], { z: dp, at: (_x, y) => pic(100 + 0.95 * (y < 0.3 ? 0 : y < 0.5 ? 1 : y < 1.4 ? 2 : 3)), until: pic(105) })
   fire({ m, stage, place, glow }, g, mid, fy0 + 0.05, fw)
   place(F.television(stage, 1.72).add(M.black, at(softBox(1.05, 0.06, 0.075, 0.02), 0, -0.58, 0.045)), { in: [0.862, 0.885] }, [mid, 1.44, dp], 0, g)
@@ -1015,7 +1025,7 @@ function wetBar({ m, stage, M, frames, led, place, glow, style }: Kit) {
 
 function island({ m, stage, M, place, glow }: Kit) {
   const x0 = -3.42, x1 = -1.41, z0 = 0.42, z1 = 1.02, h = 0.93, cx = (x0 + x1) / 2, L = x1 - x0, p = new Parts(), top = new Parts(), t = 0.04
-  top.add(M.quartz, at(box(L, t, z1 - z0, { bevel: 0.002 }), cx, h - t / 2, (z0 + z1) / 2), at(box(t, h - t - FF, z1 - z0, { bevel: 0.002, grain: 'y' }), x0 + t / 2, (h - t + FF) / 2, (z0 + z1) / 2), at(box(t, h - t - FF, z1 - z0, { bevel: 0.002, grain: 'y' }), x1 - t / 2, (h - t + FF) / 2, (z0 + z1) / 2))
+  const slab = m.copy(M.quartz); slab.name = 'quartzVein'; top.add(slab, at(waterfall(L, z1 - z0, h - FF, t, [2.45, 0.9]), cx, FF, (z0 + z1) / 2))
   p.add(M.cabinet, at(box(L - 2 * t, h - t - FF, z1 - 0.7, { bevel: 0 }), cx, (h - t + FF) / 2, (z1 + 0.68) / 2)).add(M.void, at(box(L - 2 * t, 0.09, 0.02, { bevel: 0 }), cx, 0.055, 0.672))
   place(p, on(104)); place(top, on(107))
   const show = (o: THREE.Object3D, pos: V3, a: number, b: number) => { o.position.set(...pos); stage.group.add(o); stage.show(o, pic(a), pic(b)) }, ply = m.surface('birch')
@@ -1028,13 +1038,13 @@ function island({ m, stage, M, place, glow }: Kit) {
   // Meanwhile the new top is the tile setter's bench: board over the stone, a box of tile, mortar, laser on its stand behind
   const kraft = m.surface('kraft'), tile = m.surface('barTile'), y = h + 0.003; show(stage.mesh(box(1.75, 0.003, 0.46, { bevel: 0 }), kraft), [-2.4, h + 0.0015, 0.74], 107, 111); show(fit.carton(stage, 0.34, 0.13, 0.26, { open: true }), [-2.72, y, 0.8], 107, 110); for (const [mud, a, b] of [['#d6d4cf', 107, 110], ['#8f9698', 110, 111]] as const) { const pail = job.bucket(stage, '#e8e6df', { mud }); pail.scale.setScalar(0.6); show(pail, [-1.68, y, 0.82], a, b) }
   show(stage.mesh(merge(Array.from({ length: 9 }, (_, i) => at(box(0.099, 0.009, 0.099, { bevel: 0.001, uv: [i * 0.1, 0] }), Math.floor(i / 5) * 0.125, 0.005 + (i % 5) * 0.0094, (i % 3) * 0.004, 0, (i % 4) * 0.05))), tile), [-2.3, y, 0.66], 107, 110); const comb = low.tileTools(stage, 'notched'), rubber = low.tileTools(stage, 'grout'); comb.rotation.y = 1.9; rubber.rotation.y = 0.7; show(comb, [-1.98, y, 0.76], 107, 110); show(rubber, [-2.0, y, 0.74], 110, 111); show(stage.mesh(softBox(0.15, 0.045, 0.1, 0.014), m.plain({ color: '#d9b04a', rough: 0.95 })), [-2.35, y + 0.0225, 0.72], 110, 111)
-  show(fit.tripod(stage, 1.15), [-2.55, FF, 1.5], 107, 110); show(fit.laser(stage, [[[ST.x1 - 1.13, 1.217, MECH - 0.0145], [R[0] + 0.004, 1.217, MECH - 0.0145]], [[R[0] + 0.004, 1.217, MECH - 0.015], [R[0] + 0.004, 1.217, 0.6]]]), [0, 0, 0], 107, 110)
+  show(fit.tripod(stage, 1.15), [-2.55, FF, 1.5], 107, 110); show(fit.laser(stage, [[[ST.x1 - 1.036, 1.217, MECH - 0.0145], [R[0] + 0.004, 1.217, MECH - 0.0145]], [[R[0] + 0.004, 1.217, MECH - 0.015], [R[0] + 0.004, 1.217, 0.42]]]), [0, 0, 0], 107, 110)
   const n = Math.floor((L - 2 * t) / 0.042), sl: FieldItem[] = Array.from({ length: n }, (_, i) => ({ p: [x0 + t + (i + 0.5) * ((L - 2 * t) / n), (h - t + 0.1) / 2, 0.67], in: on(104 + (i / n) * 2.4).in }))
   stage.field(box(0.03, h - t - 0.1, 0.022, { bevel: 0.003, grain: 'y' }), M.oak, sl, { uvJitter: [2.4, 0.6] })
   const seat = m.surface('leather', { cA: '#96633c', cB: '#754926', sheen: 0.2 })
   const st = new Parts(), one = F.stool({ seat, frame: M.black }); [cx - 0.61, cx, cx + 0.6].forEach((x, i) => st.put(one, [x, FF, 0.36 + (i % 2) * 0.025], [-0.14, 0.05, 0.19][i])); place(st, { in: part(T.furnish as Win, 5, 10, 0.4) })
   // Pendants under the oak beam
-  const pd = new Parts(), gl = glow('#ffd9ac', 7), hang = [cx - 0.5, cx + 0.5], globe = m.glass({ tint: '#efe9dc', opacity: 0.2, rough: 0.012 }), lampGlass = lathe([[0.0215, 0], [0.0225, -0.012], [0.045, -0.024], [0.078, -0.05], [0.0965, -0.085], [0.1, -0.118], [0.094, -0.148], [0.079, -0.172], [0.077, -0.1735]], 48, 1.4)
+  const pd = new Parts(), gl = Object.assign(glow('#ffd9ac', 7), { name: 'bulb' }), hang = [cx - 0.5, cx + 0.5], globe = m.glass({ tint: '#efe9dc', opacity: 0.2, rough: 0.012 }), lampGlass = lathe([[0.0215, 0], [0.0225, -0.012], [0.045, -0.024], [0.078, -0.05], [0.0965, -0.085], [0.1, -0.118], [0.094, -0.148], [0.079, -0.172], [0.077, -0.1735]], 48, 1.4)
   for (const x of hang) pd.add(M.brass, at(lathe([[0, 0], [0.055, 0], [0.055, -0.006], [0.05, -0.014], [0.012, -0.018], [0.006, -0.03], [0, -0.03]].reverse() as [number, number][], 32, 0.5), x, LOW - 0.121, BEAM), at(cyl(0.0032, 0.0032, 0.32, 8), x, LOW - 0.31, BEAM), at(lathe([[0, 0.03], [0.008, 0.028], [0.016, 0.012], [0.024, 0.004], [0.0245, -0.014], [0.018, -0.016], [0.0165, -0.034], [0, -0.034]].reverse() as [number, number][], 28, 0.5), x, LOW - 0.478, BEAM)).add(gl, at(lathe([[0.0125, 0], [0.013, -0.012], [0.02, -0.028], [0.0285, -0.046], [0.03, -0.06], [0.026, -0.075], [0.014, -0.0865], [0, -0.089]].reverse() as [number, number][], 24, 1.2), x, LOW - 0.512, BEAM)).add(globe, at(lampGlass.clone(), x, LOW - 0.482, BEAM))
   place(pd, on(111)) // hung once the dusty work is over; capped wires until then
   for (const x of hang) { const w = demo.whip(stage); w.rotation.x = Math.PI; show(w, [x, LOW - 0.121, BEAM], 100, 111) }
@@ -1045,7 +1055,7 @@ function island({ m, stage, M, place, glow }: Kit) {
 function living(k: Kit) {
   const { m, stage, M, place, glow } = k, W = T.furnish as Win, win = (i: number): Win => part(W, i, 10, 0.4)
   const linen = m.surface('linen', { color: '#c0b6a5', scale: 1.4, sheen: 0.2 }), boucle = m.surface('boucle', { color: '#d9d0c1', sheen: 0.3, scale: 0.7, normal: 0.75 }), clayware = F.glaze(stage)
-  place(new Parts().add(m.surface('rugTrellis'), box(3.3, 0.014, 2.6, { bevel: 0.004, grain: 'z' })), { in: win(0) }, [-1.5, FF + 0.007, -1.72])
+  place(new Parts().add(m.surface('rugTrellis'), box(3.24, 0.014, 2.54, { bevel: 0.004, grain: 'z' })).add(m.surface('linen', { color: '#a89c8a' }), ...[-1, 1].flatMap((s) => [at(box(3.3, 0.015, 0.03, { bevel: 0.003 }), 0, 0.0005, s * 1.285), at(box(0.03, 0.015, 2.54, { bevel: 0.003 }), s * 1.635, 0.0005, 0)])), { in: win(0) }, [-1.5, FF + 0.007, -1.72])
   // Sofa under the window with the chaise at the near end, two swivel chairs opposite
   const sofa = { len: 2.95, chaise: 1.78, press: 0.021 }, SX = -2.35, SZ = -3.45
   place(F.weave(F.sectional(stage, { ...sofa, fabric: linen, leg: M.black }), 0.42, linen), { in: win(1) }, [SX, FF, SZ])

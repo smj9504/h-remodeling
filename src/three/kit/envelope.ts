@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { at, box, cyl, extrude, merge, metricUV, molding, plane, wall, type V3 } from './geo'
+import { at, box, cyl, extrude, merge, metricUV, molding, plane, rng, wall, type V3 } from './geo'
 import { stagger, type FieldItem, type Stage } from '../engine/stage'
 import type { LitMaterial } from '../engine/materials'
 import { mud } from './install'
@@ -120,8 +120,8 @@ export function drywallSheets(stage: Stage, frame: { g: THREE.Group; w: number; 
     const bw = x1 - x0 - 0.0025, cut = ops.map((q) => [Math.max(0, q[0] - x0), Math.max(0, q[1] - y0), Math.min(bw, q[2] - x0), Math.min(y1 - y0, q[3] - y0)] as Opening).filter((q) => q[2] - q[0] > 0.01 && q[3] - q[1] > 0.01)
     const mesh = stage.mesh(wallWithEdges(bw, y1 - y0, T.drywall, cut), m, [x0 + 0.0012, y0, -T.drywall / 2 - 0.0008]); g.add(mesh); stage.show(mesh, from[i], until)
   })
-  const when: Win[] = []
-  for (let x = T.studW / 2; x < w; x += 0.4064) for (let i = 0; i < 2 * Math.round(half / 0.3); i++) { const y = 0.05 + (i * (h - 0.1)) / (2 * Math.round(half / 0.3) - 1), k = boards.findIndex((q) => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]); if (k < 0 || ops.some((q) => x > q[0] - 0.03 && x < q[2] + 0.03 && y > q[1] - 0.03 && y < q[3] + 0.03)) continue; screws.push([x, y]); when.push([from[k], from[k]]) }
+  const when: Win[] = [], hand = rng(17)
+  for (let x = T.studW / 2; x < w; x += 0.4064) for (let i = 0; i < 2 * Math.round(half / 0.3); i++) { const y = 0.05 + (i * (h - 0.1)) / (2 * Math.round(half / 0.3) - 1), k = boards.findIndex((q) => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]); if (k < 0 || ops.some((q) => x > q[0] - 0.03 && x < q[2] + 0.03 && y > q[1] - 0.03 && y < q[3] + 0.03)) continue; screws.push([x + (hand() - 0.5) * 0.016, y + (hand() - 0.5) * 0.05]); when.push([from[k], from[k]]) }
   stage.field(cyl(0.0042, 0.0042, 0.0009, 10, 'z'), stage.mats.plain({ color: '#2d2c2b', rough: 0.6, metal: 0.4 }), screws.map(([x, y], i) => ({ p: [x, y, -0.0008] as V3, in: when[i], out: [until, until] as Win })), { castShadow: false }, g)
   if (!o.material) mud(stage, frame, { openings: ops, rows: [half], butts, screws, coats: [a + (b - a) * 0.6, a + (b - a) * 0.76, a + (b - a) * 0.92], until })
 }

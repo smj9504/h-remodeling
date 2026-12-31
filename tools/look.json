@@ -21,7 +21,8 @@
   "bark"
  ],
  "cap": {
-  "diffuser": 0.72
+  "diffuser": 0.72,
+  "bulb": 5
  },
  "satin": [
   "brushed",
@@ -423,8 +424,8 @@
    0.006
   ],
   "kraft": [
-   16,
-   0.0035
+   6,
+   0.008
   ],
   "sack": [
    16,

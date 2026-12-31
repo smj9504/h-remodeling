@@ -214,7 +214,7 @@ export function slabSaw(s: Stage): THREE.Group {
 /** Two-wheeled hand truck standing upright, plate toward +z */
 export function handTruck(s: Stage): THREE.Group {
   const g = new THREE.Group(); g.add(s.mesh(merge([...[-0.17, 0.17].map((x) => pipe([[x, 0.012, 0], [x, 1.05, 0], [x, 1.25, -0.09], [x * 0.4, 1.3, -0.12]], 0.014, 0.09)), ...[0.25, 0.55, 0.85, 1.05].map((y) => at(box(0.34, 0.03, 0.012), 0, y, 0)), at(box(0.37, 0.007, 0.225), 0, 0.012, 0.095), at(box(0.34, 0.06, 0.008), 0, 0.04, 0.002), ...[-0.17, 0.17].map((x) => at(extrude([[0, 0], [0.09, 0], [0, 0.09]], 0.006), x, 0.014, 0.008, 0, -Math.PI / 2)), at(cyl(0.009, 0.009, 0.46, 12, 'x'), 0, 0.12, -0.12), ...[-0.15, 0.15].map((x) => tube([[x, 0.3, 0], [x, 0.12, -0.12]], 0.008, { straight: true, seg: 1 }))]), s.mats.plain({ color: '#8f2a22', rough: 0.5, metal: 0.3 })))
-  g.add(s.mesh(merge([-0.24, 0.24].map((x) => at(cyl(0.12, 0.12, 0.05, 30, 'x', 0.016), x, 0.12, -0.12))), s.mats.plain({ color: '#1d1d1e', rough: 0.75 }))); return g
+  g.add(s.mesh(merge([-0.24, 0.24].map((x) => at(cyl(0.12, 0.12, 0.05, 30, 'x', 0.016), x, 0.12, -0.12))), s.mats.plain({ color: '#1d1d1e', rough: 0.75 })), s.mesh(merge([-0.24, 0.24].map((x) => at(cyl(0.05, 0.05, 0.054, 24, 'x', 0.002), x, 0.12, -0.12))), s.mats.plain({ color: '#b9bdbf', rough: 0.45, metal: 0.6 }))); return g
 }
 /** Paper sacks of concrete mix, stacked crosswise: flat stitched ends, wrinkles, a printed band. `open`: the top one slit, grey powder at the cut. */
 export function sacks(s: Stage, n = 6, seed = 2, o: { open?: boolean } = {}): THREE.Group {
@@ -233,7 +233,11 @@ export function mixTub(s: Stage, mix?: LitMaterial): THREE.Group {
   const g = new THREE.Group(), ringAt = (w: number, l: number, y: number, n = 120): V3[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832, c = Math.cos(a), d = Math.sin(a), q = (Math.abs(c) ** 6 + Math.abs(d) ** 6) ** (-1 / 6); return [c * q * w, y, d * q * l] }), R = [ringAt(0.4, 0.25, 0), ringAt(0.46, 0.31, 0.2), ringAt(0.49, 0.34, 0.2), ringAt(0.455, 0.305, 0.195), ringAt(0.395, 0.245, 0.006)], pos: number[] = []
   for (let j = 0; j < 4; j++) for (let i = 0; i < 120; i++) { const a = R[j][i], b = R[j][(i + 1) % 120], c = R[j + 1][(i + 1) % 120], d = R[j + 1][i]; pos.push(...a, ...d, ...c, ...a, ...c, ...b) } for (let i = 1; i < 119; i++) pos.push(...R[4][0], ...R[4][i + 1], ...R[4][i])
   const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.computeVertexNormals(); g.add(s.mesh(metricUV(q), s.mats.plain({ color: '#232527', rough: 0.55 })))
-  if (mix) { const n = field2(3); g.add(s.mesh(sheet(40, 28, (u, v) => { const x = (u - 0.5) * 0.86, z = (v - 0.5) * 0.56; return [[x, 0.1 + 0.05 * n(x * 5, z * 5, 3) + 0.05 * x, z], [x, z]] }, true), mix)) } return g
+  if (mix) {
+    // turned over with a hoe: folds and lumps, the stones of the mix standing in it, a wet film up the sides
+    const n = field2(3), r = rng(31), top = (x: number, z: number) => 0.09 + 0.07 * n(x * 3.4, z * 3.4, 2) + 0.05 * x + 0.02 * (1 - Math.abs(2 * n(x * 8 + 3, z * 14, 2) - 1)) + 0.011 * n(x * 34, z * 34, 2) + 0.004 * n(x * 110, z * 110, 2)
+    g.add(s.mesh(sheet(150, 100, (u, v) => { const x = (u - 0.5) * 0.88, z = (v - 0.5) * 0.57; return [[x, top(x, z), z], [x, z]] }, true), mix), ...crushed(s, Array.from({ length: 420 }, () => { const x = (r() - 0.5) * 0.8, z = (r() - 0.5) * 0.5; return [x, top(x, z) - 0.006 * (0.4 + 1.1 * r()), z] as V3 }), ['#8d9091', '#7e8182', '#9a9b98', '#85837c'], [0.004, 0.012], 14))
+  } return g
 }
 /** Steel finishing trowel and wooden float, side by side */
 export function trowels(s: Stage): THREE.Group {

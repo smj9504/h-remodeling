@@ -16,9 +16,9 @@ type Frame = { g: THREE.Object3D; w: number; h: number }
 // ---- swipes: mud and paint --------------------------------------------------------------------------
 
 /** One pull of a knife or roller: a strip from a to b with slightly uneven edges and ends, in the plane of the wall. */
-function swipe([x0, y0]: V2, [x1, y1]: V2, w: number, seed: number, rough = 0.006): Geo {
-  const r = rng(Math.round(seed * 97) + 3), L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(3, Math.round(L / 0.05)), ux = (x1 - x0) / L, uy = (y1 - y0) / L, pos: number[] = [], idx: number[] = [], ph = [r() * 6, r() * 6, r() * 6, r() * 6]
-  for (let i = 0; i <= n; i++) { const t = (i / n) * L; for (const [k, s] of [[0, -1], [1, 1]] as const) { const e = w / 2 + rough * (Math.sin(t * 9 + ph[k]) + 0.7 * Math.sin(t * 31 + ph[k + 2]) + (r() - 0.5)), end = (i === 0 ? -1 : i === n ? 1 : 0) * rough * r() * 2; pos.push(x0 + ux * (t + end) - uy * s * e, y0 + uy * (t + end) + ux * s * e, 0) } if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3) }
+function swipe([x0, y0]: V2, [x1, y1]: V2, w: number, seed: number, rough = 0.006, /** Rounded, tapering ends: a dab over a screw */ dab = false): Geo {
+  const r = rng(Math.round(seed * 97) + 3), L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(dab ? 14 : 3, Math.round(L / 0.05)), ux = (x1 - x0) / L, uy = (y1 - y0) / L, pos: number[] = [], idx: number[] = [], ph = [r() * 6, r() * 6, r() * 6, r() * 6]
+  for (let i = 0; i <= n; i++) { const t = (i / n) * L; for (const [k, s] of [[0, -1], [1, 1]] as const) { const e = (w / 2 + rough * (Math.sin(t * 9 + ph[k]) + 0.7 * Math.sin(t * 31 + ph[k + 2]) + (r() - 0.5))) * (dab ? Math.sqrt(1 - 0.86 * Math.abs((2 * i) / n - 1) ** 5) : 1), end = (i === 0 ? -1 : i === n ? 1 : 0) * rough * r() * 2; pos.push(x0 + ux * (t + end) - uy * s * e, y0 + uy * (t + end) + ux * s * e, 0) } if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.flatMap((_, i) => (i % 3 === 0 ? [pos[i], pos[i + 1]] : []))), 2)); return g
 }
 /** The parts of a line that do not cross an opening */
@@ -33,13 +33,22 @@ const colAt = (ops: Opening[], x: number): V2[] => ops.filter((q) => x > q[0] - 
 export function mud(s: Stage, f: Frame, o: { openings?: Opening[]; rows: number[]; butts: [number, number, number][]; screws: V2[]; coats: number[]; until?: number; /** Width and colour of each coat: one narrow grey one for cement board */ widths?: number[]; tones?: string[] }) {
   const ops = o.openings ?? [], until = o.until ?? 9, tone = o.tones ?? ['#d9d4c8', '#e8e4da', '#f1eee7']
   o.coats.forEach((t, k) => {
-    const w = (o.widths ?? [0.09, 0.19, 0.29])[k], z = 0.0004 + 0.0004 * k, g: Geo[] = [], end = o.coats[k + 1] ?? until, r = rng(k + 7)
+    const z = 0.0004 + 0.0004 * k, end = o.coats[k + 1] ?? until
+    // twice: a wider pass half as strong in colour, then the coat itself, so the mud feathers out into the board
+    for (const thin of o.tones ? [0] : [0.03, 0]) {
+    const w = (o.widths ?? [0.09, 0.19, 0.29])[k] + thin, g: Geo[] = [], q = rng(11)
     for (const y of o.rows) for (const [a, b] of clear(f.w, rowAt(ops, y))) for (let x = a; x < b - 0.02; x += 1.1) g.push(swipe([x, y], [Math.min(b, x + 1.16), y], w, x + y + k))
     for (const [x, y0, y1] of o.butts) for (const [a, b] of clear(f.h, colAt(ops, x))) { const p = Math.max(a, y0), q = Math.min(b, y1); if (q - p > 0.05) g.push(swipe([x, p], [x, q], w * 1.15, x + k)) }
     // corners and ceiling line, half a knife wide on this side
     for (const x of [w / 4, f.w - w / 4]) for (const [a, b] of clear(f.h, colAt(ops, x))) g.push(swipe([x, a], [x, b], w / 2, x + k * 2)); for (const [a, b] of clear(f.w, rowAt(ops, f.h - 0.02))) g.push(swipe([a, f.h - w / 4], [b, f.h - w / 4], w / 2, 3 + k))
-    for (const [x, y] of o.screws) { const l = 0.035 + 0.02 * k + r() * 0.02; g.push(swipe([x, Math.max(0.016, y - l)], [x, y + l], 0.032 + 0.016 * k, x * 3 + y, 0.002)) }
-    const m = s.mesh(merge(g), s.mats.surface('plaster', { color: tone[k], rough: k ? 1 : 0.75, normal: 0.5 }), [0, 0, z]); m.castShadow = false; f.g.add(m); s.show(m, t, end)
+    // screws: every spot keeps its place and character from coat to coat; now and then two are covered in one pull
+    for (let i = 0; i < o.screws.length; i++) {
+      const [x, y] = o.screws[i], nx = o.screws[i + 1], a = (q() - 0.5) * 0.3, l = (0.045 + 0.022 * k) * (0.6 + q()) + thin * 0.4, sw = (0.04 + 0.02 * k) * (0.7 + 0.7 * q()) + thin * 0.7, dx = (q() - 0.5) * 0.02
+      if (q() < 0.3 && nx && Math.abs(nx[0] - x) < 0.03 && nx[1] > y && nx[1] - y < 0.36) { g.push(swipe([x + dx, Math.max(0.016, y - l)], [nx[0] - dx, nx[1] + l], sw, x * 3 + y, 0.006, true)); i++; continue }
+      g.push(swipe([x + dx - Math.sin(a) * l, Math.max(0.016, y - Math.cos(a) * l)], [x + dx + Math.sin(a) * l, y + Math.cos(a) * l], sw, x * 3 + y, 0.005, true))
+    }
+    const m = s.mesh(merge(g), s.mats.surface('plaster', { color: thin ? ['#d2cdc2', '#dad6cb', '#dfdbd1'][k] : tone[k], rough: k ? 1 : 0.75, normal: 0.5 }), [0, 0, z - (thin ? 0.0002 : 0)]); m.castShadow = false; f.g.add(m); s.show(m, t, end)
+    }
   })
 }
 
@@ -67,10 +76,10 @@ export function levelClips(s: Stage, parent: THREE.Object3D, pts: [number, numbe
   return s.field(wedge, s.mats.plain({ color: o.color ?? '#d43b2c', rough: 0.42 }), pts.map(([x, y, k]) => { const q = o.at(x, y); return { p: [x, y, o.z] as V3, r: [0, 0, k ? 0 : Math.PI / 2] as V3, in: [q, q] as V2, out: [o.until, o.until] as V2 } }), {}, parent)
 }
 /** Freshly combed mortar waiting for the next tiles: a ragged patch of ridges, flat on the wall or floor plane. */
-export function mortarBed(s: Stage, x0: number, y0: number, x1: number, y1: number, o: { z?: number; color?: string; seed?: number } = {}): THREE.Mesh {
+export function mortarBed(s: Stage, x0: number, y0: number, x1: number, y1: number, o: { z?: number; color?: string; seed?: number; /** Coarser trowel for big stone */ scale?: number } = {}): THREE.Mesh {
   const r = rng(o.seed ?? 1), n = 40, p: V2[] = [], rag = (a: number, b: number) => a + (b - a) * (0.4 + r()), k = 0.02
   for (let i = 0; i < n; i++) p.push([x0 + ((x1 - x0) * i) / n, y0 + rag(0, k)]); for (let i = 0; i < n; i++) p.push([x1 - rag(0, k), y0 + ((y1 - y0) * i) / n]); for (let i = 0; i < n; i++) p.push([x1 - ((x1 - x0) * i) / n, y1 - rag(0, k)]); for (let i = 0; i < n; i++) p.push([x0 + rag(0, k), y1 - ((y1 - y0) * i) / n])
-  const g = metricUV(extrude(p, 0.004, { bevel: 0 })), m = s.mesh(g, s.mats.surface('mortarComb', { color: o.color ?? '#ffffff' }), [0, 0, (o.z ?? 0) + 0.002]); m.castShadow = false; return m
+  const g = metricUV(extrude(p, 0.004, { bevel: 0 })), m = s.mesh(g, s.mats.surface('mortarComb', { color: o.color ?? '#ffffff', scale: o.scale }), [0, 0, (o.z ?? 0) + 0.002]); m.castShadow = false; return m
 }
 
 // ---- cabinets and stone -----------------------------------------------------------------------------
@@ -126,7 +135,7 @@ export function miterSaw(s: Stage): THREE.Group {
 }
 /** Pail of paint, lid off, drips down the side */
 export function paintCan(s: Stage, color: string, r = 0.083, h = 0.19): THREE.Group {
-  const g = new THREE.Group(), q = rng(5); g.add(s.mesh(lathe([[0, 0], [r, 0], [r, 0.004], [r - 0.002, 0.008], [r - 0.002, h - 0.008], [r + 0.002, h - 0.002], [r, h], [r - 0.008, h - 0.004], [r - 0.006, 0.006], [0, 0.006]], 40), s.mats.surface('brushed', { color: '#b9bdc0', rough: 1.4 })), s.mesh(at(cyl(r - 0.007, r - 0.007, 0.002, 36), 0, h * 0.72, 0), s.mats.plain({ color, rough: 0.18 }))); g.add(s.mesh(merge(Array.from({ length: 5 }, (_, i) => { const a = 0.6 + i * 0.16 + q() * 0.05, l = 0.03 + q() * 0.09; return at(softBox(0.012 + q() * 0.008, l, 0.003, 0.0014), Math.cos(a) * r, h - l / 2, Math.sin(a) * r, 0, -a + Math.PI / 2) })), s.mats.plain({ color, rough: 0.3 })))
+  const g = new THREE.Group(), q = rng(5); g.add(s.mesh(lathe([[0, 0], [r, 0], [r, 0.004], [r - 0.002, 0.008], [r - 0.002, h - 0.008], [r + 0.002, h - 0.002], [r, h], [r - 0.008, h - 0.004], [r - 0.006, 0.006], [0, 0.006]], 40), s.mats.surface('brushed', { color: '#b9bdc0', rough: 1.4 })), s.mesh(at(cyl(r - 0.007, r - 0.007, 0.002, 36), 0, h * 0.72, 0), s.mats.plain({ color, rough: 0.18 }))); g.add(s.mesh(merge(Array.from({ length: 6 }, () => { const a = 0.35 + q() * 1.5, l = (0.02 + q() * 0.09) * (h / 0.19), v = 0.005 + q() * 0.004, c = cyl(v, v * 0.6, l, 10), e = new THREE.IcosahedronGeometry(v * 0.95, 2) as Geo; c.scale(1, 1, 0.4); e.scale(1, 1.2, 0.5); return merge([at(c, Math.cos(a) * r, h - l / 2, Math.sin(a) * r, 0, -a + Math.PI / 2), at(metricUV(e), Math.cos(a) * r, h - l, Math.sin(a) * r, 0, -a + Math.PI / 2)]) })), s.mats.plain({ color, rough: 0.3 })))
   g.add(s.mesh(tube([[-r, h - 0.03, 0], [-r * 0.9, h * 0.5, r * 0.8], [0, h * 0.32, r * 1.15], [r * 0.9, h * 0.5, r * 0.8], [r, h - 0.03, 0]], 0.0016, { radial: 6, seg: 24 }), s.mats.plain({ color: '#8b8f92', rough: 0.4, metal: 1 }))); return g
 }
 /** Roller on a pole, resting in its tray of paint. Pole leans toward +z. */
@@ -154,7 +163,7 @@ export function wetSaw(s: Stage, tile?: LitMaterial): THREE.Group {
 }
 export function caulkGun(s: Stage): THREE.Group { const g = new THREE.Group(); g.add(s.mesh(merge([at(cyl(0.024, 0.024, 0.22, 22, 'x', 0.002), 0, 0.03, 0), at(cyl(0.004, 0.009, 0.07, 12, 'x'), 0.145, 0.03, 0)]), s.mats.plain({ color: '#eeeeea', rough: 0.4 })), s.mesh(merge([at(box(0.24, 0.004, 0.02), 0, 0.004, 0), at(cyl(0.028, 0.028, 0.006, 22, 'x'), -0.115, 0.03, 0), at(cyl(0.004, 0.004, 0.26, 8, 'x'), -0.23, 0.03, 0), at(softBox(0.1, 0.022, 0.03, 0.006), -0.17, -0.0 + 0.012, 0.03, 0, 0.6)]), s.mats.plain({ color: '#a32a22', rough: 0.45, metal: 0.3 }))); return g }
 /** Brad nailer lying on its side, magazine toward +x */
-export function nailer(s: Stage): THREE.Group { const g = new THREE.Group(); g.add(s.mesh(merge([at(softBox(0.09, 0.075, 0.2, 0.022), 0, 0.04, 0), at(softBox(0.17, 0.045, 0.05, 0.015), 0.11, 0.035, -0.05)]), s.mats.plain({ color: '#6c8f2c', rough: 0.42 })), s.mesh(merge([at(box(0.02, 0.03, 0.09), 0, 0.03, 0.13), at(box(0.2, 0.025, 0.03), 0.1, 0.03, 0.12, 0, 0.35), at(softBox(0.06, 0.05, 0.06, 0.012), 0.2, 0.035, -0.06)]), s.mats.plain({ color: '#1f2123', rough: 0.5 }))); return g }
+export function nailer(s: Stage): THREE.Group { const g = new THREE.Group(); g.add(s.mesh(merge([at(softBox(0.09, 0.075, 0.2, 0.022), 0, 0.04, 0), at(softBox(0.17, 0.045, 0.05, 0.015), 0.11, 0.035, -0.05)]), s.mats.plain({ color: '#3d4648', rough: 0.6 })), s.mesh(merge([at(box(0.02, 0.03, 0.09), 0, 0.03, 0.13), at(box(0.2, 0.025, 0.03), 0.1, 0.03, 0.12, 0, 0.35), at(softBox(0.06, 0.05, 0.06, 0.012), 0.2, 0.035, -0.06)]), s.mats.plain({ color: '#1f2123', rough: 0.5 }))); return g }
 /** Coil of plastic water pipe */
 export function pipeCoil(s: Stage, color: string, r = 0.3, n = 7): THREE.Mesh { const q = rng(9), p: V3[] = []; for (let i = 0; i <= n * 20; i++) { const a = (i / 20) * 6.283, l = Math.floor(i / 20); p.push([Math.cos(a) * (r + 0.02 * Math.sin(l * 2.4) + 0.006 * q()), 0.012 + 0.016 * (l % 4) + 0.004 * q(), Math.sin(a) * (r + 0.02 * Math.sin(l * 2.4))]) } p.push([r * 1.5, 0.012, r * 0.4]); return s.mesh(tube(p, 0.0085, { radial: 8, seg: n * 44 }), s.mats.plain({ color, rough: 0.4 })) }
 /** Offcuts, sawdust and other small leftovers of clean work, scattered by hand. Much less than a tear-out. */
