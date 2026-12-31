@@ -83,6 +83,35 @@ test('with reduced motion the picture changes without a fade', async ({ browser 
   expect(await fin(page).locator('[data-layer=cabinets-navy]').evaluate((e) => getComputedStyle(e.parentElement!).transitionDuration)).toBe('0s')
 })
 
+/** Looking around */
+const wide = (page: Page) => fin(page).locator('.around canvas'), yaw = async (page: Page) => Number(await wide(page).getAttribute('data-yaw'))
+test('the kitchen can be looked around in: drag, buttons and arrow keys turn it, and the wide pictures come only when asked for', async ({ page }) => {
+  const got: string[] = []; page.on('request', (r) => { if (r.url().includes('kitchen-around')) got.push(r.url()) }); await open(page); await page.waitForTimeout(400); expect(got).toEqual([])
+  await fin(page).getByRole('button', { name: 'Look around' }).click(); await expect(wide(page)).toHaveAttribute('data-shown', /cabinets-white/); await expect(fin(page).getByText('Drag to look around')).toBeVisible(); await expect.poll(() => yaw(page)).toBe(0)
+  await wide(page).scrollIntoViewIfNeeded(); const b = (await wide(page).boundingBox())!, y = b.y + b.height * 0.35; await page.mouse.move(b.x + b.width * 0.25, y); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.75, y, { steps: 8 }); await page.waitForTimeout(150); await page.mouse.up()
+  const after = await yaw(page); expect(after).toBeLessThan(-30); expect(after).toBeGreaterThan(-60); await expect(fin(page).getByText('Drag to look around')).toHaveCount(0)
+  await fin(page).getByRole('button', { name: 'Turn right' }).click(); await expect.poll(() => yaw(page)).toBe(after + 30); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await expect.poll(() => yaw(page)).toBe(after - 30)
+  for (const n of ['Turn left', 'Turn right', 'Back to still view']) { const q = (await fin(page).getByRole('button', { name: n }).boundingBox())!; expect(Math.min(q.width, q.height)).toBeGreaterThanOrEqual(44) }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); await fin(page).getByRole('button', { name: 'Back to still view' }).click(); await expect(wide(page)).toHaveCount(0); expect(await layers(page)).toEqual(START)
+})
+test('looking around: a material changes the whole room at once, the view stays where it is, and the still picture has it too', async ({ page }) => {
+  let go = () => {}; const held = new Promise<void>((ok) => { go = ok }); await page.route('**/kitchen-around/cabinets-green-*.webp*', async (r) => { await held; await r.continue() })
+  await open(page); await fin(page).getByRole('button', { name: 'Look around' }).click(); await expect(wide(page)).toHaveAttribute('data-shown', /cabinets-white/); await fin(page).getByRole('button', { name: 'Turn left' }).click(); await expect.poll(() => yaw(page)).toBeLessThan(-20); await page.waitForTimeout(600); const was = await yaw(page), before = await wide(page).screenshot()
+  await radio(page, 'Deep green').check(); await expect(fin(page).locator('.fin-picture')).toHaveAttribute('aria-busy', 'true'); await page.waitForTimeout(400); expect(await wide(page).getAttribute('data-shown')).toContain('cabinets-white')
+  go(); await expect(wide(page)).toHaveAttribute('data-shown', /cabinets-green/); await expect(fin(page).locator('.fin-picture')).toHaveAttribute('aria-busy', 'false'); await page.waitForTimeout(600); expect(await yaw(page)).toBe(was); expect((await wide(page).screenshot()).equals(before)).toBe(false)
+  await fin(page).getByRole('button', { name: 'Back to still view' }).click(); await expect.poll(() => layers(page)).toContain('cabinets-green')
+})
+test('looking around: a wide picture that fails says so and can be tried again; without WebGL the still picture stays', async ({ page, browser }) => {
+  let bad = true; await page.route('**/kitchen-around/floor-oak-*.webp*', (r) => (bad ? r.abort() : r.continue())); await open(page); await fin(page).getByRole('button', { name: 'Look around' }).click(); await expect(fin(page).getByRole('alert')).toContainText('did not load'); expect(await layers(page)).toEqual(START)
+  bad = false; await fin(page).getByRole('button', { name: 'Try again' }).click(); await expect(wide(page)).toHaveAttribute('data-shown', /floor-oak/); await expect(fin(page).getByRole('alert')).toHaveCount(0)
+  const plain = await (await browser.newContext({ baseURL: 'http://localhost:3457' })).newPage(); await plain.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, k: string, ...rest: unknown[]) { return k === 'webgl2' ? null : (get as (...a: unknown[]) => unknown).call(this, k, ...rest) } as typeof get })
+  await open(plain); await fin(plain).getByRole('button', { name: 'Look around' }).click(); await expect(wide(plain)).toHaveCount(0); await expect(fin(plain).getByRole('button', { name: 'Look around' })).toHaveCount(0); expect(await layers(plain)).toEqual(START); await plain.context().close()
+})
+test('looking around with reduced motion: a step is a cut, not a turn', async ({ browser }) => {
+  const page = await (await browser.newContext({ reducedMotion: 'reduce', baseURL: 'http://localhost:3457' })).newPage(); await open(page); await fin(page).getByRole('button', { name: 'Look around' }).click(); await expect(wide(page)).toHaveAttribute('data-shown', /cabinets-white/); expect(await yaw(page)).toBe(0)
+  await fin(page).getByRole('button', { name: 'Turn right' }).click(); await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); expect(await yaw(page)).toBe(30); await page.context().close()
+})
+
 /** The bathroom: things change their shape there, and one pick can change several of them */
 const bath = (picks: Record<string, string>) => stackOf('bathroom', { ...starting('bathroom'), ...picks }).slice(1).sort()
 test('the home page has both rooms, each with its own picks and its own price link', async ({ page }) => {

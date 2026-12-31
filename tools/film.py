@@ -28,13 +28,18 @@ def grade(x, ex, P):
     # A lamp or a window glows; a whole sky must not, or everything dark in front of it turns blue
     open_sky = float(((small[..., 2] > 1.6 / ex) & (small[..., 2] > 2 * small[..., 0])).mean()); u = min(1, max(0, (open_sky - .01) / .06)); k = .2 * (1 - .9 * u * u * (3 - 2 * u))
     x = x + k * ((glow[y0][:, x0] * (1 - fx) + glow[y0][:, x1] * fx) * (1 - fy) + (glow[y1][:, x0] * (1 - fx) + glow[y1][:, x1] * fx) * fy)
-    v, u = np.mgrid[0:H, 0:W]; q = np.hypot(((u + .5) / W - .5) * min(W / H, 1.8) / 1.6, (v + .5) / H - .5) * 1.25; t = np.clip((q - .25) / .7, 0, 1); x *= (1 - .2 * t * t * (3 - 2 * t))[..., None]
+    v, u = np.mgrid[0:H, 0:W]; q = np.hypot(((u + .5) / W - .5) * min(W / H, 1.8) / 1.6, (v + .5) / H - .5) * 1.25; t = np.clip((q - .25) / .7, 0, 1); x *= (1 - .2 * P.get('vignette', 1) * t * t * (3 - 2 * t))[..., None]
     R = np.array([[.6274, .3293, .0433], [.0691, .9195, .0113], [.0164, .0880, .8956]]); Ri = np.array([[1.6605, -.5876, -.0728], [-.1246, 1.1329, -.0083], [-.0182, -.1006, 1.1187]])
     AI = np.array([[.856627153315983, .0951212405381588, .0482516061458583], [.137318972929847, .761241990602591, .101439036467562], [.11189821299995, .0767994186031903, .811302368396859]]); AO = np.array([[1.1271005818144368, -.11060664309660323, -.016493938717834573], [-.1413297634984383, 1.157823702216272, -.016493938717834257], [-.14132976349843826, -.11060664309660294, 1.2519364065950405]])
     x = np.maximum((x * ex * np.array(white)) @ R.T, 0) @ AI.T; x = np.clip((np.log2(np.maximum(x, 1e-10)) + 12.47393) / 16.5, 0, 1); x2 = x * x; x4 = x2 * x2; x = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232
     x = np.maximum(x, 0) ** contrast; l = (x @ (.2126, .7152, .0722))[..., None]; x = l + (x - l) * colour; x = np.clip(np.maximum(x @ AO.T, 0) ** 2.2 @ Ri.T, 0, 1); x = np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
     return x
 
+
+def opening(x, around):
+    """The part of a picture to look around in that is seen first: it sets the exposure, as it does for a flat picture. `around`: {left, right, fov} in degrees"""
+    if not around: return x
+    W = x.shape[1]; half = math.degrees(math.atan(math.tan(math.radians(around['fov']) / 2) * 4 / 3)); at = lambda d: round((around['left'] + d) / (around['left'] + around['right']) * W); return x[:, max(0, at(-half)):at(half)]
 
 def crisp(x, P, seed=0):
     """What a phone does last: a little sharpening, and the fine grain of its sensor, stronger in the shade"""

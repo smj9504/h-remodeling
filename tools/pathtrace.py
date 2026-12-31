@@ -10,6 +10,9 @@ ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out')
 for k, d in dict(w=1600, h=1200, spp=96, threads=0, exposure=1.0).items(): ap.add_argument('--' + k, type=type(d), default=d)
 ap.add_argument('--look', default=''); ap.add_argument('--bal', default=''); ap.add_argument('--assets', default='.assets'); ap.add_argument('--straight', action='store_true'); ap.add_argument('--fast', action='store_true', help='for moving pictures: fewer bounces, no rounded edges'); ap.add_argument('--layers', action='store_true', help='light and surfaces separately, see layers()'); ap.add_argument('--remix', action='store_true'); ap.add_argument('--save', action='store_true'); ap.add_argument('--film', action='store_true', help='src and out are folders: render every moment of a strip as it arrives')
 ap.add_argument('--picks', action='store_true', help='src and out are folders: render the same still with other materials as each file arrives, and measure where each part (slot) of the room shows. For tools/layers.py and tools/shapes.py')
+ap.add_argument('--pieces', action='store_true', help='with --picks, for a room whose things keep their shape: <part>-<option> is rendered only around where that part shows in `base`, the rest is taken from there')
+ap.add_argument('--turn', default='', help='left,right in degrees: a picture to look around in. It shows everything between so far left and right of where the camera looks, wrapped around it like a cylinder')
+ap.add_argument('--cam', default='', help='x,y,z,x,y,z,fov: another camera, for a try-out: position, look-at, field of view from top to bottom')
 ap.add_argument('--dim', default='', help='with --picks: names, separated by commas, that are rendered a second time without the LED strips')
 a = ap.parse_args()
 # Photographic look: scanned materials and a photographed sky (tools/look.json). Without it, only the scene's own surfaces are used.
@@ -339,11 +342,18 @@ def build():
         for d in ([f] if f else [Vector((0, 0, -1)), Vector((0, 0, 1))] if abs((B - A).normalized().z) < 0.9 else [Vector((1, 0, 0)), Vector((-1, 0, 0))]):
             o = bpy.data.objects.new('led', l); X = (B - A).normalized(); Z = -(d - X * d.dot(X)).normalized(); Y = Z.cross(X); o.matrix_world = Matrix.Translation((A + B) / 2) @ Matrix((X, Y, Z)).transposed().to_4x4(); o.visible_camera = False; sc.collection.objects.link(o)
 
-    C = H['camera']; cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 24; cam.angle_y = math.radians(C['fov']); cam.clip_start = 0.03; cam.clip_end = 500
+    C = H['camera']
+    if a.cam: q = [float(v) for v in a.cam.split(',')]; C |= dict(pos=q[:3], look=q[3:6], fov=q[6], blur=0)
+    cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 24; cam.angle_y = math.radians(C['fov']); cam.clip_start = 0.03; cam.clip_end = 500
     co.location = zup(C['pos']); co.rotation_euler = (zup(C['look']) - zup(C['pos'])).to_track_quat('-Z', 'Y').to_euler()
     if a.straight:
         # Architectural photographs keep verticals vertical: level the camera and shift the lens instead of tilting it
         f = (zup(C['look']) - zup(C['pos'])).normalized(); flat = Vector((f.x, f.y, 0)); co.rotation_euler = flat.to_track_quat('-Z', 'Y').to_euler(); cam.shift_y = (f.z / flat.length) * cam.lens / cam.sensor_height
+    if a.turn:
+        # What a level camera with a shifted lens sees from top to bottom, carried on around it: verticals stay upright and straight, and the page can lay it out flat again
+        l, r = (math.radians(float(v)) for v in a.turn.split(',')); f = (zup(C['look']) - zup(C['pos'])).normalized(); flat = Vector((f.x, f.y, 0)); up = f.z / flat.length; t = math.tan(math.radians(C['fov']) / 2)
+        flat.rotate(Matrix.Rotation((l - r) / 2, 3, 'Z')); co.rotation_euler = flat.to_track_quat('-Z', 'Y').to_euler(); cam.type = 'PANO'; cam.panorama_type = 'CENTRAL_CYLINDRICAL'; cam.central_cylindrical_radius = 1; C['blur'] = 0
+        cam.central_cylindrical_range_u_min, cam.central_cylindrical_range_u_max, cam.central_cylindrical_range_v_min, cam.central_cylindrical_range_v_max = -(l + r) / 2, (l + r) / 2, up - t, up + t
     if C['blur'] > 0.02: cam.dof.use_dof = True; cam.dof.focus_distance = C['focus']; cam.dof.aperture_fstop = (cam.lens / 1000) / (0.022 * C['blur'])
 
 
@@ -450,6 +460,16 @@ def strips_off():
                 for n in s.material.node_tree.nodes:
                     if n.type == 'BSDF_PRINCIPLED': n.inputs['Emission Strength'].default_value = 0
                     if n.name == 'full': n.outputs[0].default_value = 0
+def piece(name):
+    """Render only the box around the part this picture is about, with some room for the noise filter. Returns what puts the result into the first picture"""
+    r = sc.render; r.use_border = False; f = a.out + '/base.npz'; k = name.split('-')[0]; whole = lambda x, n: x
+    if not a.pieces or name == 'base' or not os.path.exists(f): return whole
+    B = np.load(f); on = B[k] > 0 if k in B.files and k != 'light' else None
+    if on is None or not on.any(): return whole
+    m = max(16, a.h // 20); y, x = np.flatnonzero(on.any(1)), np.flatnonzero(on.any(0)); y0, y1, x0, x1 = max(0, y[0] - m), min(a.h, y[-1] + 1 + m), max(0, x[0] - m), min(a.w, x[-1] + 1 + m)
+    r.use_border, r.use_crop_to_border, r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = True, False, x0 / a.w, x1 / a.w, 1 - y1 / a.h, 1 - y0 / a.h; print(f'{name}: {(y1 - y0) * (x1 - x0) / a.w / a.h:.0%} of the picture', flush=True)
+    def fill(x, n): o = B[n].copy(); o[y0 + 2:y1 - 2, x0 + 2:x1 - 2] = x[y0 + 2:y1 - 2, x0 + 2:x1 - 2]; return o
+    return fill
 if a.picks:
     # tools/stills.mjs writes <src>/<name>.bin; light as it falls and the share of every slot go to <out>/<name>.npz. All pictures use the same noise, so they differ only where the materials do.
     import time; os.makedirs(a.out, exist_ok=True); wait = time.time()
@@ -458,9 +478,9 @@ if a.picks:
         if not F:
             if os.path.exists(a.src + '/end') or time.time() - wait > 900: break
             time.sleep(.3); continue
-        f = f'{a.src}/{F[0]}'; t = time.time(); load(f); os.remove(f); build(); q = f'{a.out}/{F[0][:-4]}'; t1 = time.time(); light_ = layers if a.layers else raw; x = np.minimum(light_(q), 6e4).astype(np.float16); more = {}
+        f = f'{a.src}/{F[0]}'; t = time.time(); load(f); os.remove(f); build(); q = f'{a.out}/{F[0][:-4]}'; t1 = time.time(); fill = piece(F[0][:-4]); light_ = layers if a.layers else raw; x = fill(np.minimum(light_(q), 6e4).astype(np.float16), 'light'); more = {}
         if F[0][:-4] in a.dim.split(','): strips_off(); more['dim'] = np.minimum(light_(q), 6e4).astype(np.float16)
-        t2 = time.time(); np.savez(q + '.part.npz', light=x, **more, exposure=C['exposure'] * a.exposure, **cover()); os.replace(q + '.part.npz', q + '.npz'); wait = time.time(); print(f'layer {F[0][:-4]} {t1 - t:.1f}s + {t2 - t1:.1f}s + {wait - t2:.1f}s', flush=True)
+        t2 = time.time(); np.savez(q + '.part.npz', light=x, **more, exposure=C['exposure'] * a.exposure, **{k: fill(v, k) for k, v in cover().items()}); os.replace(q + '.part.npz', q + '.npz'); wait = time.time(); print(f'layer {F[0][:-4]} {t1 - t:.1f}s + {t2 - t1:.1f}s + {wait - t2:.1f}s', flush=True)
     sys.exit()
 if a.film:
     # A strip arrives moment by moment (tools/film.mjs writes <src>/NNN.bin); raw light goes to <out>/NNN.npy, to be developed by tools/film.py

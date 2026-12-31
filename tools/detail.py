@@ -7,7 +7,7 @@ Reads plan.json and raw/*.npz, writes detail/<name>.npy. What is there already s
 import argparse, gc, hashlib, json, os, time
 import cv2, numpy as np
 from PIL import Image
-from film import crisp, expose, grade, settings
+from film import crisp, expose, grade, opening, settings
 
 G = lambda x, s: cv2.GaussianBlur(x, (0, 0), s)
 lab = lambda x: cv2.cvtColor(np.clip(x, 0, 1).astype(np.float32), cv2.COLOR_RGB2LAB)
@@ -53,7 +53,7 @@ def widen(net):
             for q in m.parameters(recurse=False): q.data = q.data.float()
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('dir'); ap.add_argument('names', nargs='*'); ap.add_argument('--model', default=os.environ.get('KLEIN', 'black-forest-labs/FLUX.2-klein-4B')); ap.add_argument('--w', type=int, default=0, help='width the model works at; 0 = as rendered'); ap.add_argument('--seed', type=int, default=3); ap.add_argument('--look', default=f'{HERE}/look.json')
-    a = ap.parse_args(); C = json.load(open(f'{HERE}/finishes.json')); P = json.load(open(f'{a.dir}/plan.json')); R = C['rooms'][P['room']]; LIGHT = settings(json.load(open(a.look)), [[P['room'], 1]]) | {'grain': 0}; t0 = time.time(); say = lambda m: print(f'{time.time() - t0:7.0f}s {m}', flush=True)
+    a = ap.parse_args(); C = json.load(open(f'{HERE}/finishes.json')); P = json.load(open(f'{a.dir}/plan.json')); R = C['rooms'][P['room']]; LIGHT = settings(json.load(open(a.look)), [[P['room'], 1]]) | {'grain': 0} | ({'vignette': 0} if P.get('around') else {}); t0 = time.time(); say = lambda m: print(f'{time.time() - t0:7.0f}s {m}', flush=True)
     out = f'{a.dir}/detail'; os.makedirs(out, exist_ok=True); picks = P['picks']; first = next(iter(picks))
     # Only what is in the picture: told of an oak vanity, the model builds one into an empty room
     there = lambda q, k: q.get(R.get('of', {}).get(k, k)) != 'none'; words = lambda n: C['first'].replace('…', R['room'].replace('…', ', '.join(R[k][v] for k, v in picks[n].items() if k != 'of' and there(picks[n], k) and v in R.get(k, {}))))
@@ -67,7 +67,7 @@ def main():
             if not len(v): return 0, most
             m = W // 16; lo, hi = max(0, int(v[0]) - m), min(most, int(v[-1]) + m); more = max(0, min(most, round(least)) - (hi - lo)); lo = max(0, min(lo - more // 2, most - (hi - lo) - more)); return lo, max(hi, min(most, lo + round(least)))
         on = q[s] > .03; x0, x1 = reach(np.flatnonzero(on.any(0)), W * .48, W); return *reach(np.flatnonzero(on.any(1)), (x1 - x0) * .6, H), x0, x1
-    names = [n for n in picks if (not a.names or n in a.names) and not done(n)]; q = np.load(f'{a.dir}/raw/{first}.npz'); full = q['light'].shape[1]; ex = expose(q['light'].astype(np.float32), float(q['exposure']), LIGHT['mean'], LIGHT['mean'], LIGHT)
+    names = [n for n in picks if (not a.names or n in a.names) and not done(n)]; q = np.load(f'{a.dir}/raw/{first}.npz'); full = q['light'].shape[1]; ex = expose(opening(q['light'].astype(np.float32), P.get('around')), float(q['exposure']), LIGHT['mean'], LIGHT['mean'], LIGHT)
     if not names: return say('nothing to do')
     import torch; from diffusers import Flux2KleinPipeline; slow = not torch.cuda.is_available() and not any(k in open('/proc/cpuinfo').read() for k in ('avx512_bf16', 'amx_bf16'))
     def photograph(p, d, said):

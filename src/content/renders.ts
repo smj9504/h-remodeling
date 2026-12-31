@@ -1,8 +1,9 @@
 import data from './render-manifest.json'
 
 /** Written by tools/manifest.mjs. Frames are cached forever, so `v` changes with every render. */
-interface Layered { v: string; w: number; h: number; widths: number[]; blur: string; samples: Record<string, string> }
-interface Manifest { v?: string; frames: Record<string, number>; images: Record<string, { w: number; h: number; blur: string }>; rooms?: Record<string, Layered> }
+interface Pictures { v: string; w: number; h: number; widths: number[]; blur: string }
+interface Layered extends Pictures { samples: Record<string, string> }
+interface Manifest { v?: string; frames: Record<string, number>; images: Record<string, { w: number; h: number; blur: string }>; rooms?: Record<string, Layered>; /** the wide pictures of rooms to look around in */ around?: Record<string, Pictures> }
 export const RENDERS = data as Manifest
 const q = RENDERS.v ? `?v=${RENDERS.v}` : ''
 export type FrameSet = 'wide' | 'tall'
@@ -16,6 +17,8 @@ export function image(name: string) { const m = RENDERS.images[name]; return m &
 /** The base picture of "Try your finishes" and its see-through layers ("cabinets-navy"), all the same size. Undefined until the room has been rendered. */
 export function layers(room: string) {
   const m = RENDERS.rooms?.[room]; if (!m) return
-  const url = (name: string, w: number) => `/renders/finishes/${room}/${name}-${w}.webp?v=${m.v}`
-  return { width: m.w, height: m.h, blur: m.blur, sample: (name: string) => m.samples[name], picture: (name: string) => ({ src: url(name, m.widths[0]), srcSet: m.widths.map((w) => `${url(name, w)} ${w}w`).join(', ') }) }
+  return { width: m.w, height: m.h, blur: m.blur, sample: (name: string) => m.samples[name], picture: files(room, m) }
 }
+const files = (dir: string, m: Pictures) => (name: string) => { const url = (w: number) => `/renders/finishes/${dir}/${name}-${w}.webp?v=${m.v}`; return { src: url(m.widths[0]), srcSet: m.widths.map((w) => `${url(w)} ${w}w`).join(', ') } }
+/** The same pictures and layers, wide enough to look around in (AROUND in finishes.ts). Undefined for a room without them. */
+export function wideLayers(room: string) { const m = RENDERS.around?.[room]; return m && { width: m.w, height: m.h, picture: files(`${room}-around`, m) } }

@@ -64,6 +64,12 @@ export const STACKS: Partial<Record<RoomId, Stack>> = {
 }
 
 export type RoomId = keyof typeof FINISHES
+/**
+ * Rooms a visitor can look around in, by dragging the picture. One wide picture per material instead of a flat one (`node tools/stills.mjs finishes <room> --around`), all from this spot:
+ * where they stand and what they look at first, in metres; the field of view from top to bottom and how far the pictures reach to the left and to the right of that, in degrees. The two ends of a full turn meet on a bare wall.
+ */
+export interface Spot { pos: readonly [number, number, number]; look: readonly [number, number, number]; fov: number; left: number; right: number }
+export const AROUND: Partial<Record<RoomId, Spot>> = { kitchen: { pos: [-0.1, 1.5, 2.75], look: [-1.4, 1.15, -0.75], fov: 60, left: 226, right: 134 } }
 type PartOf<R extends RoomId> = (typeof FINISHES)[R][number]
 /** For the 3D scenes: one entry for every material of every part, so that none can be forgotten */
 export type PickTable<R extends RoomId, Look> = { [P in PartOf<R> as P['id']]: Record<P['options'][number]['id'], Partial<Look>> }

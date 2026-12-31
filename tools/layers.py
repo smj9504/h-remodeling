@@ -9,14 +9,14 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 from detail import Detail
-from film import crisp, expose, grade, settings
+from film import crisp, expose, grade, opening, settings
 
 ap = argparse.ArgumentParser(); ap.add_argument('plan'); ap.add_argument('raw'); ap.add_argument('out'); ap.add_argument('--check', default=''); ap.add_argument('--look', default='tools/look.json'); ap.add_argument('--detail', default='', help='folder written by tools/detail.py'); ap.add_argument('--quality', type=int, default=90); ap.add_argument('--under', type=float, default=2.5, help='how many pixels a layer goes on under the one above it')
-a = ap.parse_args(); P = json.load(open(a.plan)); LIGHT = settings(json.load(open(a.look)), [[P['room'], 1]]) | {'grain': 0}; ids = [p['id'] for p in P['parts']]
+a = ap.parse_args(); P = json.load(open(a.plan)); LIGHT = settings(json.load(open(a.look)), [[P['room'], 1]]) | {'grain': 0} | ({'vignette': 0} if P.get('around') else {}); ids = [p['id'] for p in P['parts']]
 raw = lambda n: np.load(f'{a.raw}/{n}.npz')
 B = raw('base'); light = B['light'].astype(np.float32)
 # One exposure for the whole room, that of the base picture: left to themselves the dark materials would come out as bright as the light ones
-ex = expose(light, float(B['exposure']), LIGHT['mean'], LIGHT['mean'], LIGHT); print('exposure', round(ex, 3), flush=True)
+ex = expose(opening(light, P.get('around')), float(B['exposure']), LIGHT['mean'], LIGHT['mean'], LIGHT); print('exposure', round(ex, 3), flush=True)
 H, W = light.shape[:2]; more = Detail(a.detail, 'base')
 
 def fit(x, w):
@@ -48,7 +48,7 @@ def picture(q, pick, white=True):
     x = more.on(crisp(grade(q['light'].astype(np.float32), ex, LIGHT), LIGHT), [(f'{k}-{o}', q[k].astype(np.float32)) for k, o in pick.items()])
     return np.clip(to_screen(to_light(x) * wb ** (1 - ramp(x.max(-1, keepdims=True), .9, 1))), 0, 1).astype(np.float32) if white else x
 # Like the exposure: one white balance for all layers, that of the base picture
-wb = whites(picture(B, {}, white=False)); print('white balance', wb.round(3), flush=True)
+wb = whites(opening(picture(B, {}, white=False), P.get('around'))); print('white balance', wb.round(3), flush=True)
 pics = {'base': picture(B, {})}; share = {'base': {k: B[k].astype(np.float32) for k in ids}}
 for p in P['parts']:
     for o in p['options'][1:]: n = f"{p['id']}-{o}"; q = raw(n); pics[n] = picture(q, {p['id']: o}); share[n] = {p['id']: q[p['id']].astype(np.float32)}

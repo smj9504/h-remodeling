@@ -5,6 +5,7 @@
  * The pictures of "Try your finishes": one base picture per room and a see-through layer per material (src/content/finishes.ts).
  *   node tools/stills.mjs finishes kitchen [--w 1600] [--spp 96] [--check]
  *   --check also renders a few whole rooms and puts them next to the same room made of layers, in .shots/finishes
+ *   --around makes the wide pictures of a room to look around in (AROUND in src/content/finishes.ts), as sharp as flat ones of the width --w
  *   --only base,check-dark renders just those, for a first look, and cuts nothing
  *   A room whose things change their shape (the bathroom) is rendered bare and with one thing at a time, and cut by tools/shapes.py.
  *   Before they are cut into layers the pictures get the fine detail of a photograph (tools/detail.py); --no-detail leaves that out, --dw 1024 is the width it is looked for at.
@@ -54,8 +55,11 @@ function shapes(parts, S, R, stackOf, starting, partsBehind, room) {
   return { jobs, dim, slots, plan: { layers, like, start: stackOf(room, starting(room)), checks } }
 }
 async function finishes(room) {
-  const R = ROOMS[room], { FINISHES, STACKS } = await load('src/content/finishes.ts'), { partsBehind, stackOf, starting } = await load('src/lib/finishes.ts'), parts = FINISHES[room]; if (!R || !parts) throw new Error('no such room: ' + room)
-  const w = +(a.w ?? R.w), h = Math.round((w * R.h) / R.w), spp = +(a.spp ?? 96), dir = `.assets/finishes/${room}-${w}-${spp}`, inbox = dir + '/in', raw = dir + '/raw', detail = dir + '/detail', t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${room}: ${m}`)
+  const R = ROOMS[room], { FINISHES, STACKS, AROUND } = await load('src/content/finishes.ts'), { partsBehind, stackOf, starting } = await load('src/lib/finishes.ts'), parts = FINISHES[room]; if (!R || !parts) throw new Error('no such room: ' + room)
+  const spot = a.around ? AROUND[room] : null; if (a.around && !spot) throw new Error('no spot to look around from in the ' + room)
+  // A wide picture has the pixels of a flat one in its middle, and goes on in that measure
+  const flat = +(a.w ?? R.w), rad = Math.PI / 180, wide = (v) => Math.round(((spot.left + spot.right) * rad * v * R.h) / R.w / (2 * Math.tan((spot.fov / 2) * rad)) / 16) * 16, size = (v) => (spot ? wide(v) : v)
+  const w = size(flat), h = Math.round((flat * R.h) / R.w), spp = +(a.spp ?? 96), name = spot ? room + '-around' : room, dir = `.assets/finishes/${name}-${flat}-${spp}`, inbox = dir + '/in', raw = dir + '/raw', detail = dir + '/detail', t0 = Date.now(), log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)}s ${name}: ${m}`)
   const S = STACKS[room] && shapes(parts, STACKS[room], R, stackOf, starting, partsBehind, room), start = Object.fromEntries(parts.map((p) => [p.id, p.options[0].id])), jobs = S ? S.jobs : { base: start, ...Object.fromEntries(parts.flatMap((p) => p.options.slice(1).map((o) => [`${p.id}-${o.id}`, { ...start, [p.id]: o.id }]))), ...(a.check ? Object.fromEntries(Object.entries(R.checks).map(([k, v]) => ['check-' + k, v])) : {}) }
   if (a.force) await Promise.all([raw, detail].map((d) => rm(d, { recursive: true, force: true })))
   await rm(inbox, { recursive: true, force: true }); await mkdir(inbox, { recursive: true }); await mkdir(raw, { recursive: true })
@@ -63,7 +67,7 @@ async function finishes(room) {
   const only = a.only && String(a.only).split(','), todo = Object.entries(jobs).filter(([n]) => (!only || only.includes(n)) && !existsSync(`${raw}/${n}.npz`)); log(`${todo.length} of ${Object.keys(jobs).length} pictures to render`)
   for (const [n] of todo) await rm(`${detail}/${n}.npy`, { force: true })
   if (todo.length) {
-    const tracer = py(python, ['tools/pathtrace.py', inbox, raw, '--picks', '--layers', '--w', w, '--h', h, '--spp', spp, '--look', 'tools/look.json', '--straight', ...(S ? ['--dim', S.dim.join(',')] : [])]), { page, close } = await openStudio({ only: [room], w: 320, h: 240, quality: 'high', tex: +(a.tex ?? 1) })
+    const tracer = py(python, ['tools/pathtrace.py', inbox, raw, '--picks', '--layers', '--w', w, '--h', h, '--spp', spp, '--look', 'tools/look.json', '--straight', ...(spot ? [`--cam=${[...spot.pos, ...spot.look, spot.fov]}`, `--turn=${spot.left},${spot.right}`] : []), ...(S ? ['--dim', S.dim.join(',')] : ['--pieces'])]), { page, close } = await openStudio({ only: [room], w: 320, h: 240, quality: 'high', tex: +(a.tex ?? 1) })
     try {
       for (const [n, pick] of todo) {
         while (!tracer.dead && (await readdir(inbox)).length >= 2) await new Promise((k) => setTimeout(k, 200)); if (tracer.dead) throw tracer.dead
@@ -73,12 +77,12 @@ async function finishes(room) {
     } finally { await close(); await writeFile(inbox + '/end', '') }
     await tracer.done
   }
-  await writeFile(dir + '/plan.json', JSON.stringify({ room, picks: Object.fromEntries(Object.entries(jobs).filter(([n]) => !n.startsWith('check-'))), slots: S?.slots ?? Object.fromEntries(parts.flatMap((p) => p.options.slice(1).map((o) => [`${p.id}-${o.id}`, p.id]))), parts: parts.map((p) => ({ id: p.id, options: p.options.map((o) => o.id), bare: p.options.filter((o) => o.bare).map((o) => o.id) })), widths: w === R.w ? R.widths : [w], checks: a.check ? R.checks : {}, ...S?.plan }))
+  await writeFile(dir + '/plan.json', JSON.stringify({ room, ...(spot ? { around: { left: spot.left, right: spot.right, fov: spot.fov } } : {}), picks: Object.fromEntries(Object.entries(jobs).filter(([n]) => !n.startsWith('check-'))), slots: S?.slots ?? Object.fromEntries(parts.flatMap((p) => p.options.slice(1).map((o) => [`${p.id}-${o.id}`, p.id]))), parts: parts.map((p) => ({ id: p.id, options: p.options.map((o) => o.id), bare: p.options.filter((o) => o.bare).map((o) => o.id) })), widths: flat === R.w ? R.widths.map(size) : [w], checks: a.check ? R.checks : {}, ...S?.plan }))
   if (only) { log('done, nothing cut'); return }
-  const fine = a['no-detail'] ? [] : ['--detail', detail]; if (fine.length) await py(process.env.PHOTO_PYTHON ?? python, ['tools/detail.py', dir, '--w', +(a.dw ?? 1024)]).done
-  if (S) { const to = `${out}/finishes/${room}`; await rm(to, { recursive: true, force: true }); await py(process.env.PHOTO_PYTHON ?? python, ['tools/shapes.py', dir + '/plan.json', raw, to, ...fine, ...(a.check ? ['--check', `.shots/finishes/${room}`] : [])]).done; log('done'); return }
-  const to = `${out}/finishes/${room}`; await rm(to, { recursive: true, force: true })
-  await py(process.env.PHOTO_PYTHON ?? python, ['tools/layers.py', dir + '/plan.json', raw, to, ...fine, ...(a.check ? ['--check', `.shots/finishes/${room}`] : [])]).done; log('done')
+  const fine = a['no-detail'] ? [] : ['--detail', detail]; if (fine.length) await py(process.env.PHOTO_PYTHON ?? python, ['tools/detail.py', dir, '--w', size(+(a.dw ?? 1024))]).done
+  if (S) { const to = `${out}/finishes/${name}`; await rm(to, { recursive: true, force: true }); await py(process.env.PHOTO_PYTHON ?? python, ['tools/shapes.py', dir + '/plan.json', raw, to, ...fine, ...(a.check ? ['--check', `.shots/finishes/${name}`] : [])]).done; log('done'); return }
+  const to = `${out}/finishes/${name}`; await rm(to, { recursive: true, force: true })
+  await py(process.env.PHOTO_PYTHON ?? python, ['tools/layers.py', dir + '/plan.json', raw, to, ...fine, ...(a.check ? ['--check', `.shots/finishes/${name}`] : [])]).done; log('done')
 }
 
 await mkdir(out, { recursive: true })
