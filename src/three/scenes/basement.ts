@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Stage } from '../engine/stage'
 import type { BuildContext, Lamp, SceneDef, SceneInstance } from '../engine/types'
 import { lerp, seg, smooth, stagger, type FieldItem, type PartTiming } from '../engine/stage'
 import type { LitMaterial } from '../engine/materials'
@@ -11,12 +12,17 @@ import { glowLayer, Parts, wash } from '../kit/furniture'
 import { PlanarReflection } from '../kit/bath'
 import * as demo from '../kit/demolition'
 import * as fit from '../kit/install'
+import * as fin from '../kit/fitout'
 import { waterfall } from '../kit/cabinetry'
 import * as low from '../kit/basement'
+import { field2 } from '../kit/basement'
 import * as below from '../kit/cellar'
+import * as mudwork from '../kit/finishing'
+import * as gear from '../kit/paintgear'
 import * as old from '../kit/neglect'
 import { hasScan, scan, scanHeight } from '../kit/scans'
 import * as ware from '../kit/cellarware'
+import * as bench from '../kit/bench'
 import { CameraPath, type CamKey } from '../engine/camera-path'
 import { PLAN, REAR_SUN } from './house-plan'
 
@@ -25,6 +31,8 @@ const R = PLAN.basement.room, WIN = PLAN.basement.north.windows[0], DOOR = PLAN.
 const FF = 0.012, LOW = 2.22, HIGH = 2.46, JOIST = 2.5, DECK = 2.735
 /** Steel beam line, column spots, partition in front of the mechanical room */
 const BEAM = 0.8, POSTS = [2.6, -1.15], MECH = 2.45
+/** Where film and planks are cut round the base plates of the columns */
+const POST_CUTS = POSTS.map((x): Opening => [x - 0.111, BEAM - 0.111, x + 0.111, BEAM + 0.111])
 /** Stairs climb west along the south wall: first riser, top riser, inner face, width */
 const ST = { x0: 3, x1: -0.6, z: 2.85, rise: 0.19, run: 3.6 / 14, n: 14 }
 const WELL: Opening = [ST.x1 - R[0], ST.z - R[2], 2.6 - R[0], R[5] - R[2]]
@@ -114,46 +122,58 @@ function shell({ m, stage, M, frames }: Kit) {
   // Slab: the old surface, sawn open for the drains (see openSlab); a clean one takes over under the planks
   const clean = skin(stage, plane(W + 2 * L, D + 2 * L, 'y', { seg: [1, 1] }), m.surface('concrete', { color: '#f1efec', k: [0.15, 0.25, 0, 0] })); stage.show(stage.add(clean), T.floor[1])
   // forty years of wear are painted into it corner by corner, the same at every stage; round the trench it is laid again with what the saw and the digging leave behind
-  const old = m.surface('slabOld', { vertexColors: true }), dry = m.surface('slabOld', { vertexColors: true, k: [0.25, 0, 0, 0] }), AREA: Opening = [-4.35, -1.9, -0.7, 4], n = low.field2(23), paths = CRACKS.map((c, i) => below.crackPath(c.at, i + 3))
+  const old = m.surface('slabOld', { vertexColors: true }), dry = m.surface('slabOld', { vertexColors: true, k: [0.5, 0, 0, 0] }), AREA: Opening = [-4.35, -1.9, -0.7, 4], n = low.field2(23), paths = CRACKS.map((c, i) => below.crackPath(c.at, i + 3))
   const wear = below.slabWear({ walls: [-4.265, -3.915, 4.265, 3.915], cracks: paths, rust: [...POSTS.map((x) => [x, BEAM, 0.1, 1] as [number, number, number, number]), [-2.02, 3.12, 0.25, 0]], patches: POSTS.map((x) => [x, BEAM, 0.215] as V3), oil: [[1.15, -2.45, 0.16], [0.35, 1.2, 0.1]] })
-  const faded = (x: number, z: number) => wear(x, z).map((v) => 1 + (v - 1) * 0.4) as V3, laid = (r: Opening, step: number, by: (x: number, z: number) => V3, holes: Opening[], a: number, b: number, mat = old) => stage.show(stage.add(skin(stage, below.slabGrid(r, step, by, holes), mat, [0, 0.001, 0])), a, b)
-  laid([-4.35, -4, 4.35, 4], 0.06, wear, [AREA], -1, pic(PREP)); laid([-4.35, -4, 4.35, 4], 0.09, faded, [AREA], pic(PREP), T.floor[1], dry)
+  const laid = (r: Opening, step: number, by: (x: number, z: number) => V3, holes: Opening[], a: number, b: number, mat = old) => stage.show(stage.add(skin(stage, below.slabGrid(r, step, by, holes), mat, [0, 0.001, 0])), a, b)
+  laid([-4.35, -4, 4.35, 4], 0.06, wear, [AREA], -1, pic(PREP));
   /** `wet`: slurry thrown up by the blade, `pale`: the same dried to powder, `mud`: clay trodden about where it is piled, `site`: dust over all of it, scuffed by boots, `film`: grey-brown over old stains and all once earth is dug, `spot`: powder left where the pieces lay */
+  // slurry of the wet saw: a band along every cut, the wheels of the saw through it, dried to a skin a day later. In 47 only two cuts are made
+  const CUTS = TRENCH.map(([x, z], i) => [x, z, ...TRENCH[(i + 1) % TRENCH.length]]), TRACKS = [[-2.536, 2.9, -2.536, -1.15], [-2.994, 2.9, -2.994, -1.1], [-3.096, 2.8, -3.096, -1.1], [-3.554, 2.75, -3.554, -1.0], [-2.6, 1.514, -0.6, 1.514], [-2.45, 1.056, -0.5, 1.1], [-1.114, 1.5, -1.114, 3.3], [-0.656, 1.5, -0.656, 3.3], [-3.1, -1.164, -1.9, -1.2], [-3.1, -0.71, -1.9, -0.74]], cutWet = low.slurry({ cuts: CUTS, wheels: TRACKS, wet: 1 }), cutDry = low.slurry({ cuts: CUTS, wheels: TRACKS, wet: 0 }), sawnWet = low.slurry({ cuts: [[-3.14, -1.2, -2.42, -1.2], [-2.5, 0.35, -2.5, 2.76]], wheels: [[-2.536, 2.9, -2.536, 0.75], [-2.994, 2.9, -2.994, 0.75]], wet: 1, wide: 0.85 })
   const seen = new Map<number, V3>(), worn = (x: number, z: number): V3 => { const k = Math.round(x * 1e4) * 1e6 + Math.round(z * 1e4); let c = seen.get(k); if (!c) seen.set(k, (c = wear(x, z))); return [...c] }
   const mess = (wet: number, pale: number, mud: number, site = pale, film = 0, spot = 0) => (x: number, z: number): V3 => {
     const c = worn(x, z), by = (k: V3, w: number, f: () => number) => { const t = w > 0 ? w * f() : 0; if (t > 0) k.forEach((v, i) => (c[i] = c[i] * (1 - t * 0.55) + (c[i] * 0.45 + 0.55) * v * t * 0.55 + c[i] * (v - 1) * t * 0.45)) }
     const d = Math.min(...OPEN.map(([a, b, e, f]) => Math.hypot(Math.max(a - x, 0, x - e), Math.max(b - z, 0, z - f)))), e = d + 0.24 * (n(x * 3.1, z * 3.1, 4) - 0.5), g = ss(0, 0.7, Math.min(-0.7 - x, z + 1.9))
-    by([0.8, 0.82, 0.84], wet * ss(0.2, 0.05, e), () => 1)
+    by([0.8, 0.82, 0.84], wet > 0.9 ? 0 : wet * ss(0.2, 0.05, e), () => 1)
     by([1.27, 1.265, 1.24], d < 1.6 ? pale : 0, () => Math.max(ss(0.36, 0.1, e) * (0.5 + 0.7 * n(x * 11, z * 11 + 5, 3)), 0.75 * ss(1.45, 0.1, e) * ss(0.22, 0.6, n(x * 5 + 8, z * 5, 4))))
     by([1.42, 1.42, 1.4], d < 0.15 ? Math.min(1, pale * 1.6) : 0, () => ss(0.075, 0.03, d + 0.13 * (n(x * 13 + 2, z * 13, 3) - 0.42)) * (0.55 + 0.45 * n(x * 45, z * 45, 2)))
     by([0.8, 0.8, 0.79], pale * 0.5 * ss(0.22, 0.27, e) * ss(0.36, 0.29, e), () => 1)
     by([0.93, 0.885, 0.815], g * film, () => 0.7 + 0.5 * n(x * 2.3 + 11, z * 2.3, 4))
     if (g * site > 0) { const foot = n(x * 7.5 + 3, z * 7.5, 3); by([1.17, 1.165, 1.14], g * site, () => ss(0.34, 0.66, n(x * 1.5 + 60, z * 1.5, 4))); by([0.8, 0.79, 0.77], g * site * ss(0.56, 0.68, foot) * ss(2.2, 0.4, d), () => 1); by([1.15, 1.15, 1.13], g * site * ss(0.4, 0.3, foot) * ss(1.6, 0.2, d), () => 1) }
     by([0.66, 0.55, 0.46], mud, () => Math.max(ss(1.3, 0.6, Math.hypot(x + 3.85, (z + 1.4) * 0.62) + 0.7 * (n(x * 4 + 20, z * 4, 4) - 0.5)), e < 0.42 ? ss(0.42, 0.03, e) * ss(0.3, 0.52, n(x * 8 + 40, z * 8, 4)) * (x < -3 ? 1 : 0.85) : 0, ss(0.16, 0.01, d) * 0.7))
+    if (wet > 0) return (wet > 0.9 ? sawnWet : wet > 0.4 ? cutWet : cutDry)(c, x, z)
     if (spot && x < -2.6 && z > -1.2 && z < 2) by([1.5, 1.49, 1.44], spot, () => ss(1.12, 0.55, Math.hypot((x + 3.62) / 0.62, (z - 0.42) / 0.95) + 0.9 * (n(x * 5 + 70, z * 5, 4) - 0.5)))
     return c
   }
-  const dig = mess(0, 0.85, 0.95, 0.75, 0.95, 1), first = mess(1, 0.2, 0, 0.35), sawn = (x: number, z: number) => { const d = Math.min(Math.hypot(Math.max(-3.14 - x, 0, x + 2.42), z + 1.2), Math.hypot(x + 2.5, Math.max(0.35 - z, 0, z - 2.76))), t = 0.4 * ss(0.11, 0.03, d + 0.06 * (n(x * 9, z * 9, 3) - 0.5)); return first(x, z).map((v) => v * (1 - t)) as V3 }
-  for (const [a, b, holes, by] of [[0, 47, [], wear], [47, 48, [], sawn], [48, 49, [[-3.06, -1.2, -2.5, 0.45]], mess(0.45, 0.85, 0)], [49, 50, [OPEN[0]], mess(0.3, 1, 0)], [50, 57, OPEN, dig], [57, PREP, OPEN, mess(0, 0.3, 0.1, 0.4)]] as [number, number, Opening[], (x: number, z: number) => V3][]) laid(AREA, a > 47 && b < PREP ? 0.026 : 0.036, by, holes, a ? pic(a) : -1, pic(b))
-  laid(AREA, 0.06, faded, OPEN, pic(PREP), T.floor[1], dry)
+  const dig = mess(0, 0.85, 0.95, 0.75, 0.95, 1), sawn = mess(1, 0.2, 0, 0.35)
+  for (const [a, b, holes, by] of [[0, 47, [], wear], [47, 48, [], sawn], [48, 49, [[-3.06, -1.2, -2.5, 0.45]], mess(0.45, 0.85, 0)], [49, 50, [OPEN[0]], mess(0.3, 1, 0)], [50, 57, OPEN, dig], [57, PREP, OPEN, mess(0, 0.3, 0.1, 0.4)]] as [number, number, Opening[], (x: number, z: number) => V3][]) laid(AREA, a > 46 && b < 51 ? 0.013 : a > 47 && b < PREP ? 0.026 : 0.036, by, holes, a ? pic(a) : -1, pic(b))
+  // vacuumed, then mopped: the same slab with all its marks, a little paler at every step
+  const CLEAN: [number, number][] = [[PREP, 0.86], [86, 0.76], [88, 0.66], [89, 0.54]], last = mess(0, 0.3, 0.1, 0.4), less = (by: (x: number, z: number) => V3, k: number) => (x: number, z: number) => by(x, z).map((v) => 1 + (v - 1) * k) as V3
+  CLEAN.forEach(([a, k], i) => { const b = CLEAN[i + 1] ? pic(CLEAN[i + 1][0]) : T.floor[1], mat = a < 89 ? old : dry; laid([-4.35, -4, 4.35, 4], 0.06, less(wear, k), [AREA], pic(a), b, mat); laid(AREA, 0.036, less(last, k), OPEN, pic(a), b, mat) })
   // printed over it: soles that stood in the slurry, later in the clay, and one track of the barrow
-  const level = (by: (x: number, z: number) => V3) => { const [a, b, c, d] = AREA, sx = (c - a) / Math.round((c - a) / 0.026), sz = (d - b) / Math.round((d - b) / 0.026), K = new Map<number, V3>(), q = (i: number, j: number) => { const k = i * 1000 + j; let v = K.get(k); if (!v) K.set(k, (v = by(a + i * sx, b + j * sz))); return v }; return (x: number, z: number): V3 => { const u = (x - a) / sx, v = (z - b) / sz, i = Math.floor(u), j = Math.floor(v), A = q(i, j), B = q(i + 1, j), C = q(i, j + 1), E = q(i + 1, j + 1); return A.map((w, k) => lerp(lerp(w, B[k], u - i), lerp(C[k], E[k], u - i), v - j)) as V3 } } // as the painted grid shows it, or the prints would have a border
-  const PALE: V3 = [1.3, 1.3, 1.27], DARK: V3 = [0.74, 0.73, 0.71], track = (l: below.Mark[], by: (x: number, z: number) => V3, a: number, b: number) => stage.show(stage.add(below.prints(stage, l, level(by), old, a > 49 ? TRENCH : TRUNK)), pic(a), pic(b))
+  const level = (by: (x: number, z: number) => V3, st = 0.026) => { const [a, b, c, d] = AREA, sx = (c - a) / Math.round((c - a) / st), sz = (d - b) / Math.round((d - b) / st), K = new Map<number, V3>(), q = (i: number, j: number) => { const k = i * 1000 + j; let v = K.get(k); if (!v) K.set(k, (v = by(a + i * sx, b + j * sz))); return v }; return (x: number, z: number): V3 => { const u = (x - a) / sx, v = (z - b) / sz, i = Math.floor(u), j = Math.floor(v), A = q(i, j), B = q(i + 1, j), C = q(i, j + 1), E = q(i + 1, j + 1); return A.map((w, k) => lerp(lerp(w, B[k], u - i), lerp(C[k], E[k], u - i), v - j)) as V3 } } // as the painted grid shows it, or the prints would have a border
+  const PALE: V3 = [1.3, 1.3, 1.27], DARK: V3 = [0.74, 0.73, 0.71], track = (l: below.Mark[], by: (x: number, z: number) => V3, a: number, b: number) => stage.show(stage.add(below.prints(stage, l, level(by, b < 51 ? 0.013 : 0.026), old, a > 49 ? TRENCH : TRUNK)), pic(a), pic(b))
   const early = [...below.walk([[-2.15, -1.5], [-2.2, -0.2], [-2.05, 0.9], [-1.5, 1.3]], DARK, 1, 0.9, 0.5), ...below.walk([[-3.2, 1.9], [-3.24, 1.1], [-3.12, 0.95]], DARK, 2, 0.8, 0.6), ...below.walk([[-2.3, 0.5], [-1.7, 0.1], [-1.1, 0.4], [-0.9, 1.3]], PALE, 3, 1, 0.3)]
   track(early, mess(0.45, 0.85, 0), 48, 49); track(early, mess(0.3, 1, 0), 49, 50)
   const CAKED: V3 = [0.5, 0.39, 0.3], way: V2[] = [[-2.95, -1.72], [-2.45, -1.5], [-2.05, -1.05], [-1.82, -0.5], [-1.62, 0.02], [-1.3, 0.24]]
   track([...below.walk([[-2.2, 1.3], [-2.25, 0.2], [-2.2, -0.9], [-2.7, -1.5], [-3.1, -1.75]], CAKED, 4, 0.8, 1.1), ...below.walk([[-2.35, -0.3], [-1.8, 0.35], [-1.2, 0.5], [-0.85, 1.3]], CAKED, 5, 1, 0.3), ...below.walk([[-1.9, 1.35], [-2.3, 0.9], [-2.28, 0.1]], PALE, 6, 0.9, 0.5), ...below.walk([[-3.2, 2.5], [-3.2, 1.6], [-3.16, 1.15]], CAKED, 7, 0.9, 0.9), ...below.walk([[-2.1, 2.3], [-1.75, 2.6], [-1.8, 3.1]], CAKED, 8, 0.9, 0.4)], dig, 50, 57)
   stage.show(stage.add(below.tyre(stage, way, CAKED, level(dig), old, { from: 1.05, to: 0.35 })), pic(50), pic(57))
+  // cement wiped over the edge of the old slab when the trench is closed, and what fell off the shovel between tub and trench: wet, drying, pale
+  const SPILT: V3[] = [[-2.31, 0.62, 0.05], [-2.2, 0.5, 0.022], [-2.24, 0.74, 0.016], [-1.98, 0.86, 0.03], [-1.2, 0.72, 0.028], [-1.34, 0.98, 0.014], [-2.4, 0.2, 0.018], [-2.12, 0.02, 0.012], [-1.62, -0.06, 0.02], [-2.38, 0.95, 0.03], [-1.05, 0.55, 0.012]]
+  for (const [a, b, by, floor, much] of [[55, 56, [0.33, 0.355, 0.395], dig, 1], [56, 57, [0.44, 0.49, 0.57], dig, 1], [57, 78, [0.66, 0.72, 0.82], mess(0, 0.3, 0.1, 0.4), 0.9]] as [number, number, V3, (x: number, z: number) => V3, number][]) stage.show(stage.add(low.wiped(stage, TRENCH, level(floor), old, by, { drops: SPILT, seed: 61, much })), pic(a), pic(b))
   // while the first length is out, its ragged end stands beyond the square cut of the grid
   const tongue = low.floorShape([...SNAP.map(([x]): V2 => [x, 0.45]), ...[...SNAP].reverse()]), tp = tongue.attributes.position, dusty = mess(0.45, 0.85, 0); tongue.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: tp.count }, (_, i) => dusty(tp.getX(i), tp.getZ(i))).flat(), 3)); stage.show(stage.add(skin(stage, tongue, old, [0, 0.001, 0])), pic(48), pic(49))
   // Cracks, the sawn joint under the beam and the rings round the column footings: open until the floor is prepared, then pressed full of mortar
-  const flat = (g: THREE.BufferGeometry, mat: LitMaterial, y: number, a: number, b: number) => { const q = stage.mesh(g, mat, [0, y, 0]); q.castShadow = false; stage.show(stage.add(q), a ? pic(a) : -1, b === PREP + 1 ? T.floor[1] : pic(b)) }, gap = m.plain({ color: '#2b2722', rough: 0.95 }), mortar = m.surface('concrete', { color: '#dedbd3', k: [0.1, 0, 0, 0] })
+  const flat = (g: THREE.BufferGeometry, mat: LitMaterial, y: number, a: number, b: number) => { const q = stage.mesh(g, mat, [0, y, 0]); q.castShadow = false; stage.show(stage.add(q), a ? pic(a) : -1, pic(b)) }, gap = m.plain({ color: '#2b2722', rough: 0.95 }), FILLED = 89
   const joint = (x0: number, x1: number) => { const p = below.crackPath([[x0, BEAM], [x1, BEAM]], 9).map(([x]) => [x, BEAM] as V2); return below.ribbon(p, (q, e) => 0.0021 + 0.004 * Math.max(0, n(q * 18, e * 3, 2) - 0.72) * 3) }, collar = (x: number) => below.ribbon(Array.from({ length: 49 }, (_, i) => [x + 0.215 * Math.cos((i / 48) * 6.2832), BEAM + 0.215 * Math.sin((i / 48) * 6.2832)] as V2), (q, e) => 0.0014 + 0.002 * n(q * 20, e, 2))
-  paths.forEach((c, i) => { flat(below.crack(c, i), gap, 0.0014, 0, CRACKS[i].until ?? PREP); if (!CRACKS[i].until) flat(below.ribbon(c, (q, e) => 0.003 + 0.006 * n(q * 9, e * 4, 3)), mortar, 0.0016, PREP, PREP + 1) })
-  flat(merge([joint(-4.26, -3.06), joint(-2.5, POSTS[1] - 0.215), joint(POSTS[1] + 0.215, POSTS[0] - 0.215), joint(POSTS[0] + 0.215, 4.26), ...POSTS.map(collar)]), gap, 0.0014, 0, PREP); flat(joint(-3.06, -2.5), gap, 0.0014, 0, 47)
+  paths.forEach((c, i) => { flat(below.crack(c, i), gap, 0.0014, 0, CRACKS[i].until ?? FILLED) })
+  flat(merge([joint(-4.26, -3.06), joint(-2.5, POSTS[1] - 0.215), joint(POSTS[1] + 0.215, POSTS[0] - 0.215), joint(POSTS[0] + 0.215, 4.26), ...POSTS.map(collar)]), gap, 0.0014, 0, FILLED); flat(joint(-3.06, -2.5), gap, 0.0014, 0, 47)
+  // floor prep: patching compound pulled over the saw cuts of the old trench, a day later pressed into cracks, joint and rings; it dries paler than the slab but never hides it
+  const seams = TRENCH.map((q, i): [V2, V2] => [q, TRENCH[(i + 1) % TRENCH.length]]).filter(([a, b]) => Math.max(a[1], b[1]) <= 2.7), beam = (x0: number, x1: number) => ({ at: [[x0, BEAM], [x1, BEAM]] as V2[], w: 0.011 })
+  mudwork.skimmed(stage, [-3.4, -1.55, -0.75, 2.45], 0.0022, pic(88), pic(89), { bands: seams, lines: [], damp: 0.9 })
+  mudwork.skimmed(stage, [-4.15, -3.8, 4.15, 3.78], 0.0022, pic(89), T.floor[1], { bands: seams, lines: [...paths.filter((_, i) => !CRACKS[i].until).map((at) => ({ at, w: 0.0075 })), beam(-4.15, -3.06), beam(-2.5, POSTS[1] - 0.215), beam(POSTS[1] + 0.215, POSTS[0] - 0.215), beam(POSTS[0] + 0.215, 4.15), ...POSTS.map((x) => ({ at: Array.from({ length: 33 }, (_, i) => [x + 0.215 * Math.cos((i / 32) * 6.2832), BEAM + 0.215 * Math.sin((i / 32) * 6.2832)] as V2), w: 0.009 }))], damp: 0.25 })
   // Paint dripped in front of the workbench over the years, and a few drops where somebody carried a can past
   const dr = rng(77), DROP = ['#d9d5c9', '#e6e3da', '#c9c4b4', '#7f8f9a', '#8c3a2c', '#d9d5c9'], drops = Array.from({ length: 92 }, (_, i) => { const k = i < 78, x = k ? -3.38 + 0.62 * dr() ** 1.5 : -2.2 + 5 * dr(), z = k ? -0.75 + (dr() + dr() + dr() - 1.5) * 0.75 : -2.9 + 2.2 * dr(), q = 0.0007 + 0.0052 * dr() ** 3; return { p: [x, 0.0017, z] as V3, r: [0, dr() * 6, 0] as V3, s: [q * (1 + 0.6 * dr()), 1, q] as V3, color: DROP[Math.floor(dr() * 6)] } }).filter((q) => q.p[0] < -3.08 || q.p[0] > -2.48 || q.p[2] < -1.22), disc = metricUV(new THREE.CircleGeometry(1, 11).rotateX(-Math.PI / 2))
-  stage.field(disc, m.surface('plaster', { rough: 0.6 }), drops.map((q) => ({ ...q, out: on(0, PREP).out })), { castShadow: false })
+  stage.field(disc, m.surface('plaster', { rough: 0.6 }), drops.map((q) => ({ ...q, out: on(0, FILLED).out })), { castShadow: false })
   // Subfloor above with the stairwell cut out, and a light-tight cap over everything
   const hole: Opening = [WELL[0] + L, WELL[1] + L, WELL[2] + L, WELL[3] + L]
   const deck = skin(stage, lid(R[0] - L, R[2] - L, R[3] + L, R[5] + L, [hole]), m.surface('subfloor', { color: '#a58a66' }), [0, DECK, 0]); stage.add(deck)
@@ -177,15 +197,14 @@ function shell({ m, stage, M, frames }: Kit) {
   hd.add(M.joist, at(box(0.038, rim, d + 0.1, { grain: 'z' }), x1 - 0.02, ry, cz), at(box(0.038, rim, d + 0.1, { grain: 'z' }), 2.62, ry, cz))
   for (const s of [-1, 1]) hd.add(M.joist, at(box(W + 0.2, rim, 0.038, { grain: 'x' }), 0, ry, s * 3.9), at(box(0.038, rim, D + 0.2, { grain: 'z' }), s * 4.25, ry, 0), at(box(W + 0.2, 0.038, 0.14, { grain: 'x' }), 0, JOIST - 0.02, s * 3.9), at(box(0.14, 0.038, D + 0.2, { grain: 'z' }), s * 4.25, JOIST - 0.02, 0))
   const X: FieldItem[] = []
-  for (let i = 0; i < 20; i++) for (const q of [-1.5, 1.85]) for (const s of [1, -1]) X.push({ p: [R[0] + 0.06 + (i + 0.5) * sp + (q > 0 ? 0.04 : 0), ry, q + s * 0.022], r: [0, 0, s * 0.5] })
+  for (let i = 0; i < 20; i++) for (const q of [-1.5, 1.85]) for (const s of [1, -1]) X.push({ p: [R[0] + 0.06 + (i + 0.5) * sp + (q > 0 ? 0.04 : 0), ry, q + s * 0.022], r: [0, 0, s * 0.5], ...(q < 0 && [5, 7, 13].includes(i) ? on(0, 59) : {}) }) // knocked out of the bays the new drains need
   stage.field(box(0.42, 0.06, 0.018), M.joist, X, { uvJitter: [2, 0.5] })
   stage.add(hd.group(stage))
   // Steel: W8 beam and pipe columns in old grey paint
   const st = new Parts(), primer = m.plain({ color: '#5b5f60', rough: 0.55, metal: 0.25 }), I: [number, number][] = [[-0.065, 0], [0.065, 0], [0.065, 0.013], [0.005, 0.013], [0.005, 0.187], [0.065, 0.187], [0.065, 0.2], [-0.065, 0.2], [-0.065, 0.187], [-0.005, 0.187], [-0.005, 0.013], [-0.065, 0.013]]
   const web = extrude(I, W + 0.2); web.rotateY(Math.PI / 2); st.add(primer, at(metricUV(web, 'x'), 0, JOIST - 0.2, BEAM))
-  for (const x of POSTS) st.add(primer, at(cyl(0.0445, 0.0445, JOIST - 0.212, 32), x, (JOIST - 0.2) / 2, BEAM), at(box(0.2, 0.012, 0.13), x, JOIST - 0.206, BEAM), at(box(0.2, 0.012, 0.2), x, 0.006, BEAM), at(cyl(0.011, 0.011, 0.03, 6), x - 0.075, 0.02, BEAM + 0.07), at(cyl(0.011, 0.011, 0.03, 6), x + 0.075, 0.02, BEAM - 0.07))
+  for (const x of POSTS) st.add(primer, at(cyl(0.0445, 0.0445, JOIST - 0.212, 32), x, (JOIST - 0.2) / 2, BEAM), at(box(0.2, 0.012, 0.13), x, JOIST - 0.206, BEAM), at(box(0.2, 0.012, 0.2), x, 0.006, BEAM), at(fin.anchorNuts(), x, 0.012, BEAM))
   stage.add(st.group(stage), { out: [0.85, 0.851] })
-  const foot = new Parts(); for (const x of POSTS) foot.add(M.void, at(box(0.22, 0.0006, 0.22, { bevel: 0 }), x, FF + 0.0004, BEAM)).add(primer, at(box(0.2, 0.007, 0.2, { bevel: 0.001 }), x, 0.0165, BEAM)); stage.add(foot.group(stage), on(95, 101)) // the planks are cut round the plate, until the oak covers it
 }
 
 /** Ducts, pipes, wiring, water heater and furnace. They stay; the new walls and soffits swallow them. */
@@ -215,12 +234,15 @@ function services({ m, stage, M }: Kit) {
   below.dwv(p, V, [[0.18, 2.73, zs], [0.18, my(0.18), zs], [-4.205, my(-4.205), zs], [-4.205, 0, zs]], 0.045); for (const i of [1, 4, 7, 10]) below.hanger(p, strap, [joist(i), my(joist(i)), zs], 0.045, 'x', JOIST)
   // clean-out at the foot of the stack, a coupling at eye height and the clamp that holds it to the block
   const cx = -4.205; p.add(M.pvc, at(cyl(0.0525, 0.0525, 0.17, 24, 'y', 0.002), cx, 0.45, zs), at(cyl(0.034, 0.034, 0.014, 24, 'x', 0.002), cx + 0.047, 0.45, zs), at(cyl(0.0527, 0.0527, 0.11, 24, 'y', 0.002), cx, 1.52, zs)).add(M.iron, at(box(0.004, 0.02, 0.02), cx + 0.0535, 0.45, zs)).add(M.primer, at(cyl(0.0457, 0.0457, 0.21, 24), cx, 0.45, zs), at(cyl(0.0457, 0.0457, 0.15, 24), cx, 1.52, zs)).add(strap, at(cyl(0.0465, 0.0465, 0.024, 24), cx, 1.95, zs), at(box(0.003, 0.024, 0.15, { bevel: 0 }), -4.253, 1.95, zs), ...[-1, 1].map((q) => at(box(0.012, 0.024, 0.01), -4.253, 1.95, zs + q * 0.055)))
+  { const n = field2(31), ring = stage.mesh(metricUV(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2)), m.surface('concrete', { color: '#c9c6bf', k: [0.1, 0, 0, 0] })), P = ring.geometry.attributes.position; for (let i = 1; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), r = 0.098 + 0.03 * (n(Math.cos(a) * 2 + 5, Math.sin(a) * 2 + 5, 3) - 0.5); P.setXYZ(i, Math.cos(a) * r, 0, Math.sin(a) * r) } ring.position.set(cx, 0.0024, zs); ring.castShadow = false; stage.show(stage.add(ring), pic(57)) } // mortar packed round the stack where it goes into the slab
   below.dwv(low, V, [[ax, 2.73, -0.5], [ax, 2.44, -0.5], [ax, ay(-3.42), -3.42], [ax - 0.25, my(ax - 0.25), zs]], 0.041); below.wye(low, V, [ax - 0.25, my(ax - 0.25), zs], [-1, 0, 0], [1, 0, 1], 0.045, 0.041); for (const z of [-0.95, -2.0, -3.02]) below.hanger(low, strap, [ax, ay(z), z], 0.041, 'z', 2.57, [1])
   below.dwv(low, V, [[-2.05, 2.73, -1.05], [-2.05, 2.32, -1.05], [-1.84, 2.32, -1.05], [-1.84, 2.446, -1.05], [-1.295, 2.436, -1.3], [-1.295, 2.412, -2.4], [ax, ay(-2.78), -2.78]], 0.027); below.wye(low, V, [ax, ay(-2.78), -2.78], [0, 0, 1], [-1, 0, 1], 0.041, 0.027); below.hanger(low, strap, [-1.295, 2.424, -1.85], 0.027, 'z', 2.57, [1])
   below.dwv(low, V, [[1.35, 2.73, -2.05], [1.35, 2.452, -2.05], [ax + 0.24, 2.409, -2.05], [ax, ay(-2.29), -2.29]], 0.027); below.wye(low, V, [ax, ay(-2.29), -2.29], [0, 0, 1], [1, 0, 1], 0.041, 0.027); for (const i of [9, 12]) below.hanger(low, strap, [joist(i), 2.452 - fall * (1.35 - joist(i)), -2.05], 0.027, 'x', JOIST)
-  // The low branches would hang through the new tray, so the plumber moves them up into the joist bays
-  for (const [x, z, r] of [[-0.95, -0.5, 0.041], [-2.05, -1.05, 0.03], [0.05, -2.3, 0.03]]) { const X = bay(x), Y = 2.645 - fall * (z - zs); below.dwv(high, V, [[X, 2.73, z], [X, 2.645, z], [X, Y, zs], [X, my(X), zs]], r); below.wye(high, V, [X, my(X), zs], [1, 0, 0], [0, 1, 0], 0.045, r) }
-  stage.add(low.group(stage), on(0, 64)); stage.add(high.group(stage), { ...on(64), out: [HIDE, HIDE + 0.001] })
+  // The low branches would hang through the new tray, so before anything is framed the plumber takes them down and runs each fixture through its own joist bay to the wall, where the soffit will hide the main. New pipe hangs on straps from the subfloor
+  const pitch = (z: number) => 2.645 - fall * (-0.5 - z), reach = 1.35
+  for (const [X, z, r, trap] of [[-0.913, -0.5, 0.041, 0], [-1.715, -1.05, 0.03, 1], [reach, -2.05, 0.03, 0]]) { below.dwv(high, V, [[X, 2.73, z], ...(trap ? [[X, 2.57, z], [X, 2.57, z - 0.16], [X, pitch(z - 0.16), z - 0.16]] as V3[] : [[X, pitch(z), z]] as V3[]), [X, pitch(zs), zs], [X, my(X), zs]], r); below.wye(high, V, [X, my(X), zs], [1, 0, 0], [0, 1, 0], 0.045, r); for (let q = z - 0.45; q > zs + 0.25; q -= 1.1) below.hanger(high, strap, [X, pitch(q), q], r, 'z', DECK - 0.002) }
+  below.dwv(high, V, [[reach + 0.16, my(reach + 0.16), zs], [0.1, my(0.1), zs]], 0.045); below.wye(high, V, [0.18, my(0.18), zs], [1, 0, 0], [0, 1, 0], 0.045); below.hanger(high, strap, [joist(12), my(joist(12)), zs], 0.045, 'x', JOIST)
+  stage.add(low.group(stage), on(0, 59)); stage.add(high.group(stage), { ...on(59), out: [HIDE, HIDE + 0.001] })
 
   // Water heater, furnace and panel in the south-west corner
   const wx = -2.02, wz = 3.12, old = { ...M, zinc: m.surface('galvanized', { color: '#b4b0a6' }), copper: m.surface('brushed', { color: '#86583f', rough: 1.5 }) }
@@ -254,11 +276,18 @@ function services({ m, stage, M }: Kit) {
   stage.add(p.group(stage), on(0, 99)) // seen through the open doorway until the door is hung
   // Two bare bulbs on porcelain sockets
   const s = new Parts(), bulb = m.copy(m.plain({ color: '#fff2dc', emissive: '#ffcf94', emissiveIntensity: 30 }))
-  for (const [x, z] of BULBS) s.add(m.plain({ color: '#e8e4d8', rough: 0.3 }), at(lathe([[0, 0], [0.055, 0], [0.055, -0.014], [0.03, -0.024], [0.026, -0.05], [0, -0.05]], 32), x, JOIST, z)).add(bulb, at(lathe([...Array.from({ length: 12 }, (_, i): V2 => [0.0295 * Math.sin(i * 0.205), -0.0885 - 0.0295 * Math.cos(i * 0.205)]), [0.0168, -0.061], [0.014, -0.05], [0, -0.05]], 32, 1.4), x, JOIST, z))
-  stage.tween((p) => { bulb.emissiveIntensity = p < pic(42) ? 30 : p < 0.5 ? 12 : 0.4 })
-  stage.add(s.group(stage), { out: [0.54, 0.56] })
+  const socket = () => BULBS.map(([x, z]) => at(lathe([[0, -0.05], [0.026, -0.05], [0.03, -0.024], [0.055, -0.014], [0.055, 0], [0, 0]], 32), x, JOIST, z)), brown = new Parts().add(m.plain({ color: '#7d6047', rough: 0.4 }), ...socket()), china = new Parts().add(m.plain({ color: '#e8e4d8', rough: 0.3 }), ...socket())
+  stage.add(brown.group(stage), on(0, 47)); stage.add(china.group(stage), on(47, DARK)) // the old brown sockets go with the old wiring
+  for (const [x, z] of BULBS) s.add(bulb, at(lathe([...Array.from({ length: 12 }, (_, i): V2 => [0.0295 * Math.sin(i * 0.205), -0.0885 - 0.0295 * Math.cos(i * 0.205)]), [0.0168, -0.061], [0.014, -0.05], [0, -0.05]], 32, 1.4), x, JOIST, z))
+  stage.tween((p) => { bulb.emissiveIntensity = p < pic(42) ? 30 : 12 })
+  // each is screwed to a piece of two-by-four between the joists. When the old cable goes it hangs on a new one, stapled along the joist and over the beam, and stays up until the ceiling is closed
+  stage.add(s.group(stage), on(0, DARK)); const hung = new Parts(), feed = new Parts()
+  for (const [x, z] of BULBS) { const j = Math.floor((x - joist(0)) / 0.4064), xa = joist(j) + 0.0245, h = JOIST + 0.036, c = (joist(j) + joist(j + 1)) / 2; hung.add(M.pine, at(box(0.366, 0.038, 0.0889, { bevel: 0.002, grain: 'x', uv: [x, z] }), c, JOIST + 0.0192, z)); feed.add(nm, tube([[x - 0.03, JOIST - 0.004, z + 0.012], [x - 0.052, JOIST - 0.007, z + 0.035], [x - 0.07, JOIST - 0.002, z + 0.075], [xa + 0.03, JOIST + 0.018, z + 0.16], [xa, h, z + 0.27], ...[0.7, 1.2, 1.7, 2.2, 2.7, 3.1].map((q, i): V3 => [xa, h + (i % 2 ? -0.006 : 0.004), z + q])], 0.0048, { radial: 8, seg: 120 })).add(M.steel, ...[0.3, 0.7, 1.2, 1.7].map((q) => at(box(0.0025, 0.015, 0.004, { bevel: 0 }), xa + 0.0045, h, z + q))) }
+  stage.add(hung.group(stage), on(57, DARK)); stage.add(feed.group(stage), on(62, DARK))
 }
 const BULBS: [number, number][] = [[1.4, -0.95], [-2.26, -1.4]]
+/** The picture from which the bare bulbs are gone: the first ceiling board goes up */
+const DARK = 73
 
 // ---- before -----------------------------------------------------------------------------------------
 
@@ -359,8 +388,13 @@ function lumber(k: Kit) {
     // along the stairs: the old hi-fi, the television, more cartons
     ['hifi-rack', [-0.3, 0, 2.42], Math.PI - 0.12, 39], ['speaker-floor', [0.32, 0, 2.5], Math.PI + 0.15, 39], [c(5), [0.95, 0, 2.38], 0.15, 38], [c(2), [0.97, ON, 2.4], -0.2, 38], ['tv-1980s', [1.62, 0, 2.42], Math.PI - 0.3, 39], ['box-open', [1.63, ON, 2.44], 0.25, 38, 0.9], [c(0), [0.32, 0.615, 2.5], 0.3, 38, 0.9], ['lamp-table', [-0.12, 0.98, 2.5], 0, 38, 0.85],
     ['carpet-cleaner', [-1.02, 0, 2.3], Math.PI + 0.5, 39], ['shop-vac', [-2.85, 0, 2.14], 1.9, 39, 0.95], ['laundry-basket', [-1.3, 0, 2.95], 0.4, 38], ['rug-rolled', [2.84, 0, 2.62], 0.03, 38, 1.05],
-    // on the way out: one stack by the door, then nothing
-    ...Array.from({ length: 12 }, (_, i): Thing => [c(i * 5 + Math.floor(i / 3)), [-0.62 + Math.floor(i / 3) * 0.6 + (i % 3) * 0.02, i % 3 ? ON : 0, i < 9 ? -3.02 + (i % 2) * 0.03 : -2.44], [0.1, -0.08, 0.2, -0.15][i % 4], [[38, 38, 38, 39, 39, 39, 39, 40, 40, 39, 40, 40][i], [43, 43, 42, 43, 42, 41, 42, 41, 41, 42, 41, 41][i]]]),
+    // on the way out: one stack by the door, then everything that still closes, big under small, until the truck takes the last of it
+    ...Array.from({ length: 3 }, (_, i): Thing => [c(i * 5), [-0.62 + i * 0.02, i ? ON : 0, -3.02 + (i % 2) * 0.03], [0.1, -0.08, 0.2][i], [38, 39]]),
+    ['box-low', [-0.36, 0, -3.04], 0.07, [39, 42], 1, 0, 0, '#e6dac8'], ['box-tied', [-0.42, ON, -3.02], W - 0.16, [39, 42], 0.86, 0, 0, '#cfc0ab'], ['box-shipped', [-0.33, ON, -3.05], 0.24, [39, 41], [0.74, 0.8, 0.78], 0, 0, '#f1e6d6'],
+    ['box-taped', [0.31, 0, -2.98], -0.12, [39, 41], [1.22, 1.08, 1.16], 0, 0, '#c2ae92'], ['box-shipped', [0.28, ON, -2.96], Math.PI + 0.13, [39, 40], 1.02, 0, 0, '#d2c1aa'],
+    ['box-tied', [0.98, 0, -2.94], W + 0.1, [39, 40], [1.18, 1.1, 1.12], 0, 0, '#ddd0bb'], ['box-open', [0.95, ON, -2.92], 0.3, [39, 40], 0.78, 0, 0, '#d9ccb9'],
+    // what stands on the hand truck, a load for every trip
+    ...([['box-tied', W, 0.387, [39, 40], [0.96, 0.98, 1], '#c9b497'], ['box-shipped', 0.04, 0.4, [39, 40], [0.9, 0.86, 0.94], '#e2d3bd'], ['box-taped', -0.08, 0.36, [39, 40], [0.62, 0.52, 0.66], '#d3bb98'], ['box-tied', W + 0.02, 0.44, [40, 41], [1.18, 1.1, 1.12], '#ddd0bb'], ['box-shipped', Math.PI - 0.06, 0.42, [40, 41], 1.02, '#d2c1aa'], ['box-taped', -0.03, 0.48, [41, 42], [1.22, 1.08, 1.16], '#c2ae92'], ['box-shipped', 0.1, 0.42, [41, 42], [0.74, 0.8, 0.78], '#f1e6d6'], ['box-low', 0.02, 0.476, [42, 43], 1, '#e6dac8'], ['box-tied', W - 0.09, 0.44, [42, 43], 0.86, '#cfc0ab']] as [string, number, number, [number, number], number | V3, string][]).map(([name, turn, deep, when, size, tint], i): Thing => [name, [-1.15 + 0.343 * (0.018 + deep / 2), [0, 3, 5, 7].includes(i) ? 0.0157 : ON, -3.05 + 0.939 * (0.018 + deep / 2)], 0.35 + turn, when, size, 0, 0, tint]),
   ])
 }
 /** Webs between the joists and in the corners, and all that lies along the walls and round whatever has stood there for years. Gone when the room has been emptied and swept. */
@@ -480,15 +514,22 @@ function openSlab({ m, stage }: Kit) {
   show(low.kerf(stage, TRENCH), O, O, 48, 50)
   // once it is open, all that is left of the cuts are the ends run past the corners
   const over = TRENCH.flatMap((q, i) => [TRENCH[(i + 9) % 10], TRENCH[(i + 1) % 10]].flatMap((b) => { const l = Math.hypot(q[0] - b[0], q[1] - b[1]), u = [(q[0] - b[0]) / l, (q[1] - b[1]) / l], x = q[0] + u[0] * 0.04, z = q[1] + u[1] * 0.04; return low.inside(TRENCH, x, z) ? [] : [at(box(u[0] ? 0.08 : 0.0045, 0.001, u[0] ? 0.0045 : 0.08, { bevel: 0 }), x, 0.0014, z)] })), ends = stage.mesh(merge(over), m.plain({ color: '#1d1b19', rough: 0.95 })); ends.castShadow = false; show(ends, O, O, 50, 57)
-  show(low.slabSaw(stage), [-2.5, 0, 0.35], O, 47, 48); show(job.cord(stage, [[-2.73, 0.45, 0.44], [-2.6, 0.5, 0.85], [-2.2, 0.02, 1.35], [-1.6, 0.007, 1.5], [-0.4, 0.007, 1.35], [1.2, 0.007, 1.3]], '#191a1b'), O, O, 47, 48); show(low.slabSaw(stage), [-1.35, 0, 1.95], [0, 0.5, 0], 48, 49)
+  show(low.floorSaw(stage, { hose: [[0.04, 0.2, 0.62], [0.09, 0.03, 0.85], [0.2, 0.0098, 0.98], [0.5, 0.0098, 1.06], [0.9, 0.0098, 1.08], [1.4, 0.0098, 1.0], [2.8, 0.0098, 1.15]], cable: [[-0.25, 0.3, 0.78], [-0.12, 0.0053, 1.0], [0.2, 0.0053, 1.2], [0.9, 0.0053, 1.16], [2.1, 0.0053, 1.0], [3.7, 0.0053, 0.95]] }), [-2.5, 0, 0.35], O, 47, 48)
+  show(low.floorSaw(stage, { up: true, hose: [[0.03, 0.22, 0.7], [0.12, 0.03, 0.92], [0.3, 0.0098, 1.0], [0.8, 0.0098, 0.95], [1.9, 0.0098, 0.7]], cable: [[-0.3, 0.3, 0.82], [-0.34, 0.0053, 1.02], [-0.1, 0.0053, 1.2], [0.7, 0.0053, 1.15], [1.9, 0.0053, 0.85]] }), [-1.35, 0, 1.95], [0, 0.5, 0], 48, 49)
+  // slurry that stands in ridges along the cuts, powder the day after; none where a length has been lifted out
+  const EDGES = TRENCH.map(([x, z], i) => [x, z, ...TRENCH[(i + 1) % TRENCH.length]]); show(low.sludge(stage, [[-3.14, -1.2, -2.42, -1.2], [-2.5, 0.36, -2.5, 2.76]], true), O, O, 47, 48); show(low.sludge(stage, EDGES, true, { skip: [FIRST] }), O, O, 48, 49); show(low.sludge(stage, EDGES, false, { skip: [TRUNK] }), O, O, 49, 50)
   // Broken out piece by piece, then dug
   const loose = below.dug(stage, 'crushedStone', { vertexColors: true }), P = (o: V2[], depth: number, bed: LitMaterial, a: number, b: number, q: { stones?: number; crushed?: string[]; crumbs?: string[]; rough?: number } = {}) => show(low.pit(stage, o, { depth, bed, earth: bed === loose ? below.dug(stage, 'crushedStone') : bed, broken: m.surface('concreteBroken', {}), seed: 4, ...q }), O, O, a, b)
   P(FIRST, 0.125, loose, 48, 49, { stones: 1300, crumbs: CRUMB, rough: 0.017 }); P(TRUNK, 0.125, loose, 49, 50, { stones: 2300, crumbs: CRUMB, rough: 0.017 }); P(TRENCH, 0.115, bedding, 54, 55, { crushed: GREY, rough: 0.014 })
   // from the day the pipe goes in there is a bed of crushed stone under it, raked to its fall
   const fall = (z: number) => -0.295 + (z + 0.95) * 0.018, runs = (x: number, z: number): V2[] => [[Math.hypot(x + 2.8, Math.max(-0.75 - z, 0, z - 2.5)), fall(z)], [Math.hypot(z - 1.75, Math.max(-2.6 - x, 0, x + 1.35)), lerp(fall(1.7), fall(3), (x + 2.6) / 1.25)], [Math.hypot(x + 1.35, Math.max(1.75 - z, 0, z - 2.95)), z > 2.6 ? fall(4) - 0.06 * Math.min(1, (z - 2.6) / 0.24) : lerp(fall(3), fall(4), (z - 1.75) / 0.85)]], raked = (x: number, z: number) => Math.max(...runs(x, z).map(([d, h]) => h - 0.02 - 0.5 * Math.max(0, d - 0.07)))
-  for (const [a, b, under] of [[50, 52, undefined], [52, 54, raked]] as [number, number, typeof raked | undefined][]) show(below.trench(stage, TRENCH, { depth: 0.37, clay: below.dug(stage, 'earth', { cA: '#6e6052', cB: '#443a30', cC: '#8f8373', vertexColors: true }), stone: below.dug(stage, 'crushedStone', { vertexColors: true }), saw: m.surface('concrete', { color: '#ffffff', scale: 0.4, vertexColors: true, k: [0.1, 0, 0, 0] }), broken: snap, tones: STONE, earth: EARTH, from: [-1.2, -1.5], bed: under }), O, O, a, b)
+  // the branch of the floor drain leaves the wye rolled up, so it runs higher than the main and along the far side of its cut
+  const ARM = -0.142, HIGH2 = -0.166, reach = (x: number, z: number, [a, b, c]: V3, [d, e, f]: V3): V2 => { const X = d - a, Z = f - c, t = Math.max(0, Math.min(1, ((x - a) * X + (z - c) * Z) / (X * X + Z * Z))); return [Math.hypot(a + X * t - x, c + Z * t - z), b + (e - b) * t] }, raked2 = (x: number, z: number) => Math.max(runs(x, z)[0][1] - 0.02 - 0.5 * Math.max(0, runs(x, z)[0][0] - 0.07), ...[reach(x, z, [-2.7, HIGH2, 1.58], [-2.4, HIGH2, 1.875]), reach(x, z, [-2.4, HIGH2, 1.875], [-1.458, ARM - 0.004, 1.875]), reach(x, z, [-1.458, ARM - 0.004, 1.875], [-1.458, ARM, 2.56])].map(([d, h]) => h - 0.026 - 0.55 * Math.max(0, d - 0.05)), Math.hypot(x + 1.4, z - 2.95) < 0.2 ? -0.292 : -0.33)
+  for (const [a, b, under] of [[50, 52, undefined], [52, 53, raked], [53, 54, raked2]] as [number, number, typeof raked | undefined][]) show(below.trench(stage, TRENCH, { depth: 0.37, clay: below.dug(stage, 'earth', { cA: '#6e6052', cB: '#443a30', cC: '#8f8373', vertexColors: true }), stone: below.dug(stage, 'crushedStone', { vertexColors: true }), saw: m.surface('concrete', { color: '#ffffff', scale: 0.4, vertexColors: true, k: [0.1, 0, 0, 0] }), broken: snap, tones: STONE, earth: EARTH, from: [-1.2, -1.5], bed: under }), O, O, a, b)
   const laidOut: V3[] = []; for (const [x0, z0, x1, z1] of [[-2.8, -0.75, -2.8, 2.6], [-2.65, 1.75, -1.35, 1.75], [-1.35, 1.75, -1.35, 3.05]]) { const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l; for (let e = 0; e < l; e += 0.0175) for (let d = -0.15; d <= 0.15; d += 0.0175) { const u = e + 0.016 * (r() - 0.5), v = d + 0.016 * (r() - 0.5), x = x0 + ux * u - uz * v, z = z0 + uz * u + ux * v; if (low.inside(TRENCH, x, z) && Math.abs(v) < 0.1 + 0.05 * r()) laidOut.push([x, raked(x, z) - 0.004, z]) } }
-  for (const f of low.crushed(stage, laidOut, GREY, [0.0075, 0.0165], 9)) show(f, O, O, 52, 54)
+  for (const f of low.crushed(stage, laidOut, GREY, [0.0075, 0.0165], 9)) show(f, O, O, 52, 53)
+  const r4 = rng(18), laid2: V3[] = []; for (const [x0, z0, x1, z1] of [[-2.8, -0.75, -2.8, 2.6], [-2.8, 1.48, -2.4, 1.875], [-2.42, 1.875, -1.458, 1.875], [-1.458, 1.8, -1.458, 2.62]]) { const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l; for (let e = 0; e < l; e += 0.0175) for (let d = -0.15; d <= 0.15; d += 0.0175) { const u = e + 0.016 * (r4() - 0.5), v = d + 0.016 * (r4() - 0.5), x = x0 + ux * u - uz * v, z = z0 + uz * u + ux * v; if (low.inside(TRENCH, x, z) && Math.abs(v) < 0.1 + 0.05 * r4()) laid2.push([x, raked2(x, z) - 0.004, z]) } }
+  for (const f of low.crushed(stage, laid2, GREY, [0.0075, 0.0165], 9)) show(f, O, O, 53, 54)
   // Broken where it lay, still in the cut like loose paving; what is lifted out goes to the wall, where the pile grows and is then wheeled away
   for (const [k, z, a, n] of [['cut', 0, 48, 1500], ['cut2', 1.82, 49, 2300]] as const) { const q = pieces(k), g = new THREE.Group(); g.add(...q.parts, ...q.relief.flatMap((h, i) => (i ? below.litter(stage, h, { n, reach: 0.09, tones: CRUMB, keep: [-0.272, k === 'cut' ? -1.1 : -1.6, 0.272, k === 'cut' ? 0.38 : 0.84], top: 0.45, seed: a }) : []))); show(g, [-2.78, -0.1, z], O, a, a + 1) }
   const load = pieces('heap'), rest = pieces('left'), bed = (a: number, b: number, h: number, k: number) => below.fines(stage, [-0.655, -0.85, 0.5, 0.85], (x, z) => h * ss(1, 0.35, Math.hypot((x + 0.1) / a, z / b)), CRUMB, { n: k, seed: 3, step: 0.0145 })
@@ -506,10 +547,11 @@ function openSlab({ m, stage }: Kit) {
     pail.add(below.coat(stage, below.PAIL, mat, dusty(c, 0.75, 0.35)), below.coat(stage, out, mat, dusty(c, 0.7, 0.3), { lift: -0.0008 }), stage.mesh(at(cyl(0.133, 0.133, 0.01, 40), 0, y - 0.006, 0), m.surface('concrete', { color: '#a9a399', scale: 0.3, k: [0, 0, 0, 0] })), ...pieces(k).parts, ...below.grit(stage, fill, CRUMB, q)); show(pail, [x, 0, z], [0, q, 0], 50, 52)
   }
   // its cord runs east over whole floor, past the foot of the column
-  for (const [x, z, ry, a, b, run] of [[-2.05, 0.35, 2.7, 48, 49, [[-1.62, 0.02, 0.5], [-1.45, 0.007, 0.44], [-1.3, 0.007, 0.2], [-0.95, 0.007, 0.12], [-0.5, 0.007, 0.4], [0.3, 0.007, 0.5], [1.2, 0.007, 0.3]]], [-2.1, 1.15, 2.9, 49, 51, [[-1.66, 0.02, 1.25], [-1.5, 0.007, 1.33], [-1.28, 0.007, 1.22], [-0.95, 0.007, 1.12], [-0.4, 0.007, 1.3], [0.4, 0.007, 1.1], [1.2, 0.007, 1.2]]]] as [number, number, number, number, number, V3[]][]) {
+  for (const [x, z, ry, a, b, run] of [[-2.05, 0.35, 2.7, 48, 49, [[-1.62, 0.02, 0.5], [-1.45, 0.007, 0.44], [-1.3, 0.007, 0.2], [-0.95, 0.007, 0.12], [-0.5, 0.007, 0.4], [0.3, 0.007, 0.5], [1.2, 0.007, 0.3]]], [-2.1, 1.15, 2.9, 49, 50, [[-1.66, 0.02, 1.25], [-1.5, 0.007, 1.33], [-1.28, 0.007, 1.22], [-0.95, 0.007, 1.12], [-0.4, 0.007, 1.3], [0.4, 0.007, 1.1], [1.2, 0.007, 1.2]]]] as [number, number, number, number, number, V3[]][]) {
+    const real = low.chipper(stage, x, z, ry, run); if (real) { show(real, O, O, a, b); continue }
     show(below.settled(stage, low.breaker(stage), 0.35, 3), [x, 0, z], [0, ry, 0], a, b); const c = Math.cos(ry), q = Math.sin(ry); show(job.cord(stage, [[x - 0.3 * c + 0.02 * q, 0.06, z + 0.3 * q + 0.02 * c], ...run], '#191a1b'), O, O, a, b)
   }
-  show(below.settled(stage, demo.sledge(stage), 0.35, 5), [-2.3, 0.033, -0.6], [Math.PI / 2, 0, -2.3], 48, 51)
+  show(below.settled(stage, demo.sledge(stage), 0.35, 5), [-2.3, 0.033, -0.6], [Math.PI / 2, 0, -2.3], 48, 50)
   // Dug earth on a sheet against the wall, tipped a pailful at a time; the big lumps roll to the foot. It grows, and goes back in over the pipe
   const film = stage.mesh(metricUV(new THREE.PlaneGeometry(1.14, 2.2, 56, 104).rotateX(-Math.PI / 2)), m.plain({ color: '#e3e6e6', rough: 0.25, opacity: 0.38, side: THREE.DoubleSide })), fp = film.geometry.attributes.position as THREE.BufferAttribute, wob = low.field2(6), fold = (x: number, z: number) => (1 - Math.abs(2 * wob(x, z, 2) - 1)) ** 9; for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), z = fp.getZ(i); fp.setY(i, 0.002 + 0.02 * fold(x * 2.1 + 3, z * 3.3) + 0.011 * fold(x * 7, z * 4.5 + 20) + 0.004 * wob(x * 11, z * 11)) } film.geometry.computeVertexNormals(); show(film, [-3.68, 0, -1.58], [0, 0.015, 0], 50, 55)
   const tips: V3[][] = [[[-3.95, -1.5, 0.48], [-3.9, -1.02, 0.42], [-3.98, -1.95, 0.34], [-3.72, -1.3, 0.34], [-3.88, -0.74, 0.26]], [[-3.97, -1.72, 0.57], [-3.93, -1.2, 0.52], [-4.0, -2.15, 0.4], [-3.72, -1.62, 0.36]], [[-4.0, -1.55, 0.27], [-3.95, -2.0, 0.24], [-3.9, -1.1, 0.16]]], spoil = (t: V3[], n: number) => below.spoil(stage, t, { m: below.dug(stage, 'earth', { ...loam, vertexColors: true }), clod: below.dug(stage, 'earth', loam), earth: EARTH, tones: [...STONE, '#a39d91', '#8f897e', '#b5ae9f', '#7d776c', '#99907f', '#c0baad'], seed: 4, crumbs: n, near: -1.95, keep: [-4.262, -2.9, -3.09, -0.1] })
@@ -527,11 +569,15 @@ function openSlab({ m, stage }: Kit) {
   show(stage.mesh(main(A, B), iron), O, O, 50, 52); show(stage.mesh(merge([main(A, mix(0.4)), main(mix(0.72), B)]), iron), O, O, 52, 54)
   const band = (t: number) => { const g = new THREE.Group(); g.add(stage.mesh(cyl(0.061, 0.061, 0.11, 32, 'x', 0.004), m.plain({ color: '#1b1b1c', rough: 0.65 })), stage.mesh(merge([-0.036, 0.036].flatMap((d) => [at(cyl(0.0625, 0.0625, 0.013, 32, 'x'), d, 0, 0), at(box(0.014, 0.016, 0.022), d, 0.067, 0.008)])), m.surface('brushed', { color: '#c4c7c9' }))); show(g, mix(t), [0, -0.1, 0], 52, 54) }; band(0.4); band(0.72)
   const y = (z: number) => -0.295 + (z + 0.95) * 0.018, wye = [[mix(0.4), mix(0.56), mix(0.72)], [mix(0.56), [-2.8, y(-0.834), -0.834], [-2.8, y(-0.3), -0.3]]] as V3[][] // the branch comes in at 45 degrees, with the flow
-  show(fresh(demo.drain(stage, [...wye, [[-2.8, y(-0.3), -0.3], [-2.8, y(1.4), 1.4]]], { r: 0.044 })), O, O, 52, 54); show(fresh(demo.drain(stage, [[[-2.8, y(1.4), 1.4], [-2.8, y(2.505), 2.505], [-2.8, 0.36, 2.505]], [[-2.8, y(1.5), 1.5], [-2.6, y(1.7), 1.75], [-1.35, y(3), 1.75], [-1.35, y(4), 2.6], [-1.35, y(4) + 0.05, 2.72], [-1.35, y(4) - 0.06, 2.84], [-1.35, y(4) - 0.06, 2.95], [-1.35, -0.02, 2.95]]], { r: 0.03, joints: [[-2.8, -0.05, 2.505]] })), O, O, 53, 54)
-  show(fresh(stage.mesh(merge([at(cyl(0.0505, 0.0505, 0.24, 24, 'z', 0.004), -2.8, y(1.5), 1.5), at(cyl(0.0365, 0.0365, 0.05, 24, 'z', 0.003), -2.8, y(1.64), 1.64)]), m.plain({ color: '#ebe8df', rough: 0.36 }))), O, O, 53, 54)
+  show(fresh(demo.drain(stage, [...wye, [[-2.8, y(-0.3), -0.3], [-2.8, y(1.4), 1.4]]], { r: 0.044 })), O, O, 52, 54);
+  // 3 by 2 wye with its branch rolled up, a coupling and a cleanout-size reducer on the main, elbows with purple primer run out of every hub, and the trap under the drain
+  const M2 = { pvc: m.plain({ color: '#ebe8df', rough: 0.36 }), primer: m.plain({ color: '#7d5f9c', rough: 0.45 }) }, lay = new Parts(), S2 = 0.0302, WY: V3 = [-2.8, y(1.47), 1.47], UP: V3 = [0.085, HIGH2 - WY[1], 0.12], a2: V3 = [WY[0] + UP[0], HIGH2, WY[2] + UP[2]], trap = low.trapped(stage, M2, ARM), end: V3 = [-1.35 + trap.out[0], ARM, 2.95 + trap.out[2]]
+  below.wye(lay, M2, WY, [0, 0.018, 1], UP, 0.044, S2); below.dwv(lay, M2, [[-2.8, y(1.4), 1.4], WY], 0.044); below.dwv(lay, M2, [WY, [-2.8, y(2.505), 2.505], [-2.8, 0.36, 2.505]], S2); below.dwv(lay, M2, [WY, a2, [-2.4, HIGH2 + 0.002, 1.875], [-1.35 + trap.out[0], ARM - 0.004, 1.875], end], S2)
+  lay.add(M2.pvc, at(cyl(0.0505, 0.0375, 0.06, 28, 'z', 0.003), -2.8, y(1.62), 1.62), at(cyl(0.0365, 0.0365, 0.03, 28, 'z', 0.002), -2.8, y(1.66), 1.66), at(cyl(0.0365, 0.0365, 0.1, 28, 'x', 0.002), -1.93, HIGH2 + 0.012, 1.875), at(cyl(0.0355, 0.0355, 0.1, 28, 'y', 0.002), -2.8, -0.05, 2.505)).add(M2.primer, at(cyl(S2 * 1.014, S2 * 1.014, 0.026, 28, 'z'), -2.8, y(1.686), 1.686), ...[-0.06, 0.06].map((d) => at(cyl(S2 * 1.014, S2 * 1.014, 0.024, 28, 'x'), -1.93 + d, HIGH2 + 0.012, 1.875)), ...[-0.06, 0.06].map((d) => at(cyl(S2 * 1.014, S2 * 1.014, 0.022, 28), -2.8, -0.05 + d, 2.505)))
+  show(fresh(lay.group(stage)), O, O, 53, 54); show(fresh(trap.g), [-1.35, 0.002, 2.95], O, 53, 56)
   // What stands out of the floor afterwards: capped riser for the bar, drain body with its grate
   show(fresh(demo.drain(stage, [[[-2.8, -0.2, 2.505], [-2.8, 0.36, 2.505]]], { r: 0.03, joints: [[-2.8, -0.05, 2.505]] })), O, O, 54); const cap = m.plain({ color: '#c0392b', rough: 0.5 }); show(stage.mesh(at(cyl(0.031, 0.031, 0.02, 24, 'y', 0.003), 0, 0, 0), cap), [-2.8, 0.375, 2.505], O, 53, 68)
-  show(stage.mesh(merge([at(cyl(0.075, 0.075, 0.09, 32), 0, -0.045, 0)]), m.plain({ color: '#ebe8df', rough: 0.4 })), [-1.35, 0.002, 2.95], O, 53); show(stage.mesh(merge(Array.from({ length: 7 }, (_, i) => at(box(2 * Math.sqrt(0.066 ** 2 - ((i - 3) * 0.018) ** 2), 0.004, 0.009, { bevel: 0.0005 }), 0, 0.006, (i - 3) * 0.018))), m.surface('brushed', { color: '#b8bbbd' })), [-1.35, 0, 2.95], O, 56)
+  show(stage.mesh(merge([at(cyl(0.075, 0.075, 0.09, 32), 0, -0.045, 0)]), m.plain({ color: '#ebe8df', rough: 0.4 })), [-1.35, 0.002, 2.95], O, 56); show(stage.mesh(merge(Array.from({ length: 7 }, (_, i) => at(box(2 * Math.sqrt(0.066 ** 2 - ((i - 3) * 0.018) ** 2), 0.004, 0.009, { bevel: 0.0005 }), 0, 0.006, (i - 3) * 0.018))), m.surface('brushed', { color: '#b8bbbd' })), [-1.35, 0, 2.95], O, 56)
   // the run stops at an open hub till the next length goes in; lengths of pipe lie ready, sawn off by hand
   const hub = below.pvc(stage, 0.0525, 0.085, { wall: 0.0085, seed: 6 }), dark = stage.mesh(new THREE.CircleGeometry(0.0445, 28), m.plain({ color: '#141312', rough: 1 })); dark.position.set(0.012, 0.0525, 0); dark.rotation.y = -Math.PI / 2; hub.children.pop(); hub.add(dark); show(fresh(hub), [-2.8, y(1.4) - 0.0525, 1.413], [0, Math.PI / 2, 0], 52, 53)
   const ready = new THREE.Group(); for (const [r, l, x, z, k, turn] of [[0.0444, 1.5, 0, 0, 2, 0.6], [0.0302, 1.9, 0.1, 0.094, 3, -0.35], [0.0302, 1.2, -0.2, 0.166, 4, 1.1]]) { const q = below.pvc(stage, r, l, { seed: k, turn }); q.position.set(x, 0, z); q.rotation.y = (k - 3) * 0.012; ready.add(q) } show(fresh(ready), [-1.75, 0, 0.35], [0, 1.25, 0], 52, 53)
@@ -542,11 +588,14 @@ function openSlab({ m, stage }: Kit) {
   const rod = (l: number, x: number, z: number, along: 'x' | 'z' = 'x', y = -0.052) => at(cyl(0.0055, 0.0055, l, 10, along), x, y, z), bars = [...[-1.0, -0.59, -0.18, 0.23, 0.64, 1.05, 1.46, 2.28].map((z) => rod(0.8, -2.78, z)), rod(2.15, -2.105, 1.87), ...[-2.3, -1.89].map((x) => rod(0.64, x, 1.75, 'z', -0.041)), ...[2.3, 2.65].map((z) => rod(0.64, -1.35, z))]; show(stage.mesh(merge(bars), m.surface('soil', { color: '#a5714d', scale: 0.2 })), O, O, 54, 55)
   const wetMix = m.surface('concreteNew', { color: '#a4a9ad', rough: 0.55 })
   const under = stage.mesh(plane(2.2, 4.6, 'y'), wetMix, [-2.1, -0.002, 0.95]); under.castShadow = false; show(under, [-2.1, -0.002, 0.95], O, 55) // no daylight in the hairline round the patch
-  show(low.pour(stage, TRENCH, wetMix, 1), O, O, 55, 57); show(low.pour(stage, TRENCH, m.surface('concreteNew', { color: '#c3c5c5', rough: 0.95 }), 1), O, O, 57, 62); show(low.pour(stage, TRENCH, m.surface('concreteNew', { color: '#dfdeda' }), 1), O, O, 62)
-  // before the new floor: patching compound feathered over the joint between the old slab and the patch
-  const skim = m.surface('plaster', { color: '#b7b5ae', normal: 0.6 }); TRENCH.forEach((q, i) => { const b = TRENCH[(i + 1) % TRENCH.length], l = Math.hypot(b[0] - q[0], b[1] - q[1]), w = low.stain(stage, l + 0.16, 0.2, skim, { seed: i + 40, uv: [i, 0], lift: 0.0011, cover: 0.62, fine: 0.4 }); show(w, [(q[0] + b[0]) / 2, 0.0013, (q[1] + b[1]) / 2], [-Math.PI / 2, 0, -Math.atan2(b[1] - q[1], b[0] - q[0])], PREP) })
-  show(low.sacks(stage, 8), [-0.95, 0, 0.1], [0, 0.3, 0], 53, 55); show(low.sacks(stage, 2, 2, { open: true }), [-0.95, 0, 0.1], [0, 0.3, 0], 55, 56); show(low.mixTub(stage, m.surface('concreteNew', { color: '#74787a', rough: 0.5 })), [-1.7, 0, 0.45], [0, 1.2, 0], 55, 56); show(low.trowels(stage), [-2.25, 0.004, -0.35], [0, 1.1, 0], 55, 57)
-  show(stage.mesh(box(1.1, 0.089, 0.038, { bevel: 0.002 }), m.surface('pineOld')), [-2.72, 0.047, 0.95], [0, 0.08, 0], 55, 56); show(job.shopVac(stage), [-1.5, 0, -1.6], [0, 2.2, 0], 55, 57)
+  // struck off level with the slab and floated: dark and damp on the day, light from the edges in as it dries. Its edge is the saw cut; what was wiped over that is laid with the floor in `shell`
+  show(low.placed(stage, OPEN as unknown as number[][], m.surface('concreteNew', { color: '#b4b1a9', rough: 0.5 }), 0), O, O, 55, 56); show(low.placed(stage, OPEN as unknown as number[][], m.surface('concreteNew', { color: '#b7b4ac', rough: 0.75 }), 0.55), O, O, 56, 57)
+  for (const [c, a, b] of [[{ color: '#d6d1c6', rough: 0.95 }, 57, 62], [{ color: '#dfdeda' }, 62, 127]] as const) { const top = stage.mesh(low.floorShape(TRENCH), m.surface('concreteNew', c), [0, 0.0016, 0]); top.castShadow = false; show(top, [0, 0.0016, 0], O, a, b) }
+  const mud = m.copy(m.surface('concreteNew', { color: '#9b9891', rough: 0.62 })); mud.name = 'fresh'
+  show(low.bagStack(stage, 6) ?? low.sacks(stage, 8), [-0.95, 0, 0.1], [0, 0.3, 0], 53, 55); const spent = low.spentBag(stage)
+  if (spent) { show(low.bagStack(stage, 1, 3)!, [-0.98, 0, -0.1], [0, 0.42, 0], 55, 56); show(spent, [-0.7, 0, 0.56], [0, -1.45, 0], 55, 56) } else show(low.sacks(stage, 2, 2, { open: true }), [-0.95, 0, 0.1], [0, 0.3, 0], 55, 56)
+  show(low.mortarTub(stage, mud), [-1.7, 0, 0.45], [0, 1.2, 0], 55, 56); show(low.usedTrowels(stage), [-2.25, 0.004, -0.35], [0, 1.1, 0], 55, 57)
+  show(low.screed(stage), [-2.72, 0.047, 0.95], [0, 0.08, 0], 55, 56); show(job.shopVac(stage), [-1.5, 0, -1.6], [0, 2.2, 0], 55, 57)
 }
 
 // ---- the work ----------------------------------------------------------------------------------------
@@ -561,38 +610,43 @@ function build(k: Kit) {
   ]
   const sub = (w: Win, i: number, l = 0.6): Win => [lerp(w[0], w[1], (i / 3) * (1 - l)), lerp(w[0], w[1], (i / 3) * (1 - l) + l)]
   for (const { f, ops, k: i } of walls) {
-    const paint = sub(W.paint, i, 0.55), done = skin(stage, panel(f.w, f.h, ops, 0.0024), M.paint); f.g.add(done); stage.show(done, paint[1])
+    const done = skin(stage, panel(f.w, f.h, ops, 0.0024), M.paint); f.g.add(done); stage.show(done, PAINTED)
     if (f === frames.e) continue // behind every camera: only its block and its paint light the room
-    fit.rollOn(stage, { ...f, h: LOW }, M.paint, { steps: true, openings: f === frames.w && !gym ? BREAST : ops, in: paint, from: f === frames.n ? 'right' : 'left' })
     const outer = f !== frames.bar && f !== frames.nib, wip = { coveredAt: outer ? BOARDED : f === frames.bar ? pic(99) : hide }
     // every wall is nailed up flat on the floor and raised with its plates; the bar wall starts a board's thickness back from the corner
     const raised = pic(f === frames.n ? 60 : f === frames.nib ? 63 : 61)
-    if (f === frames.bar) { const g = new THREE.Group(); g.position.x = BACK; f.g.add(g); studs(stage, { g, w: f.w - BACK, h: JOIST - 0.003 }, { openings: ops.map(([a, b, c, d]) => [a - BACK, b, c - BACK, d] as Opening), in: [pic(62), pic(62) + 0.0005], ...LUMBER, ...wip }) }
+    if (f === frames.bar) { const g = new THREE.Group(); g.position.x = BACK; f.g.add(g); studs(stage, { g, w: f.w - BACK, h: JOIST - 0.003 }, { openings: ops.map(([a, b, c, d]) => [a - BACK, b, c - BACK, d] as Opening), in: [pic(62), pic(62) + 0.0005], notch: CROSS.map((x) => [x - 0.024, x + 0.024]), ...LUMBER, ...wip }); overPipes(k, g) }
     else studs(stage, { ...f, w: f === frames.nib ? f.w - 0.1 : f.w, h: JOIST - 0.003 }, { openings: ops, in: [raised, raised + 0.0005], ...LUMBER, ...wip })
     if (outer) { foam(k, f, ops, 57.5 + i * 0.7); fill(k, f, ops, sub(W.batts, i)) }
-    drywallSheets(stage, { ...f, h: LOW }, { openings: f === frames.w && !gym ? BREAST : ops, in: [T.board[0] + 0.016 + 0.004 * i, W.paint[0] - 0.006], coveredAt: paint[1] })
+    const holes = f === frames.w && !gym ? BREAST : ops, up = drywallSheets(stage, { ...f, h: LOW }, { openings: holes, in: [T.board[0] + 0.016 + 0.004 * i, W.paint[0] - 0.006], coveredAt: PAINTED, bare: true })
+    // tape, three coats, sanding, white primer, then the colour: the window wall and the fireplace wall first, the bar last
+    const steps = f === frames.w ? [0, 1, 1, 1] : f === frames.n ? [0.42, 1, 0.46, 1] : f === frames.bar ? [-1, 1, 0, 0.55] : [-1, 1, 0, 1], sanded = { coat: 4 } as mudwork.Finish, primed = { ...sanded, prime: 1 }, end = f === frames.bar ? 0 : f.w // the end that runs out into the metal corner by the stairs
+    mudwork.finish(stage, { g: f.g, w: f.w, h: LOW, ops: holes, rows: [[up.half, 0, f.w]], butts: up.butts, screws: up.screws, seed: i + 1 + (f === frames.s ? 4 : 0), corners: [[[0, LOW], [f.w, LOW]], ...[0, f.w].filter((x) => outer || x !== end).map((x): [V2, V2] => [[x, 0], [x, LOW]])], beads: outer ? [] : [[[end, 0], [end, LOW]]], dot: f === frames.s ? 0.008 : 0.0036 }, { paint: hex(M.paint) },
+      [[pic(80), { tape: 1 }], [pic(81), { tape: 3 }], [pic(82), { coat: 2 }], [pic(83), { coat: 3 }], [pic(84), sanded], [pic(85), steps[0] < 0 ? sanded : { ...sanded, prime: steps[0] }], [pic(86), primed], [pic(87), { ...primed, paint: steps[2] }], [pic(88), { ...primed, paint: steps[3] }]], PAINTED, (z) => mudwork.flat(f.w, LOW, holes, z))
     sill(k, f, ops, f === frames.bar ? pic(61) : sub(W.frame, i)[0])
   }
   ceilings(k); stairs(k); roughIn(k, gym)
   // metal bead over the outside corner by the stairs, bare until the first coat of mud
-  const nose = stage.mesh(merge([at(box(0.0012, LOW - 0.03, 0.03, { bevel: 0 }), ST.x1 + 0.0006, LOW / 2, MECH + 0.0145), at(box(0.03, LOW - 0.03, 0.0012, { bevel: 0 }), ST.x1 - 0.0145, LOW / 2, MECH - 0.0006)]), m.plain({ color: '#dcdcd8', rough: 0.55 })); nose.castShadow = false; stage.add(nose, on(78, 80))
+  const nose = stage.mesh(merge([at(box(0.0012, LOW - 0.03, 0.03, { bevel: 0 }), ST.x1 + 0.0006, LOW / 2, MECH + 0.0145), at(box(0.03, LOW - 0.03, 0.0012, { bevel: 0 }), ST.x1 - 0.0145, LOW / 2, MECH - 0.0006)]), m.plain({ color: '#dcdcd8', rough: 0.55 })); nose.castShadow = false; stage.add(nose, on(78.5, 80))
 
   // Underlayment rolled out a strip or two ahead of the planks, seams taped
   const film = m.surface('underlay'), strips = 7, sw = (R[5] - R[2]) / strips, first = 89, last = 98
   for (let i = 0; i < strips; i++) {
-    const z = R[2] + (i + 0.5) * sw, a = first + 0.6 + i * 1.12; stage.show(stage.add(skin(stage, plane(R[3] - R[0], sw, 'y'), film, [0, 0.0025 + i * 0.0002, z])), pic(a), 0.79)
+    const z = R[2] + (i + 0.5) * sw, a = first + 0.6 + i * 1.12; const y = 0.0025 + i * 0.0002, lay = (o: THREE.Object3D, x: number, zz: number, up: number, from: number) => { o.position.set(x, y + up, zz); stage.group.add(o); stage.show(o, pic(from), 0.79) }; lay(fin.film(stage, R[3] - R[0], sw, film, POST_CUTS.map(([p, q, u, v]) => [p, q - z, u, v - z] as Opening)), 0, z, 0, a); if (i) lay(fin.seamTape(stage, R[3] - R[0] - 0.02, i), 0, z - sw / 2, 0.0006, a + 0.45)
+    if (Math.abs(BEAM - z) < sw / 2) for (const x of POSTS) { const q = fin.seamTape(stage, 0.17, 9); q.rotation.y = Math.PI / 2; lay(q, x + 0.012, (z - sw / 2 + BEAM - 0.11) / 2, 0.0011, a) } // slit from the edge to the post, taped shut
     const roll = stage.mesh(cyl(0.085 - i * 0.004, 0.085 - i * 0.004, sw - 0.02, 28, 'x'), film); stage.group.add(roll); roll.position.set(3.2 - (i % 2) * 0.6, 0.085, z + sw * 0.5 + 0.12); roll.scale.setY(1); stage.show(roll, pic(a), pic(i < strips - 1 ? a + 1.12 : a))
   }
-  const planks: FieldItem[] = [], pw = 0.181, rows = Math.ceil((R[5] - R[2]) / pw), PL = 1.52, r = rng(31), tone = k.style === 'bar' ? ['#ffffff', '#e4d8cb', '#cfc0b0', '#f2e9df'] : ['#ffffff', '#f4ede4', '#ebe0d2', '#f9f4ed', '#efe3d3']
-  for (let j = 0; j < rows; j++) { let x = R[0] - r() * PL * 0.8 - 0.1; const z = R[2] + (j + 0.5) * pw; while (x < R[3]) { const a = Math.max(x, R[0]), b = Math.min(x + PL, R[3]), c = (a + b) / 2, t = pic(first + 2 + ((j + 2.6 * seg(c, R[0], R[3])) / (rows + 2.6)) * (last - first - 2)); if (b - a > 0.03) planks.push({ p: [c, FF - 0.004, z], s: [(b - a - 0.0012) / PL, 1, 1], in: [t, t], color: tone[Math.floor(r() * tone.length)], uv: [r() * 2.4, 0.1 + 0.2 * Math.floor(r() * 10)] }); x += PL } }
+  // first course ends where the saw left it; no two neighbours end within a foot of each other
+  const planks: fin.Plank[] = [], pw = 0.181, rows = Math.ceil((R[5] - R[2]) / pw), PL = 1.52, r = rng(31), tone = k.style === 'bar' ? ['#ffffff', '#e4d8cb', '#cfc0b0', '#f2e9df'] : ['#ffffff', '#f4ede4', '#ebe0d2', '#f9f4ed', '#efe3d3']; let off = 0.6
+  for (let j = 0; j < rows; j++) { off = (off + 0.38 + r() * 0.76) % PL; let x = R[0] - off - 0.02; const z = R[2] + (j + 0.5) * pw; while (x < R[3]) { const a = Math.max(x, R[0]), b = Math.min(x + PL, R[3]), c = (a + b) / 2, t = pic(first + 2 + ((j + 2.6 * seg(c, R[0], R[3])) / (rows + 2.6)) * (last - first - 2)); if (b - a > 0.03) planks.push({ x0: a, x1: b, z, t, color: tone[Math.floor(r() * tone.length)] }); x += PL } }
   const wood = k.style === 'bar' ? m.surface('walnut', { rough: 0.85, color: '#d9cbbd' }) : m.surface('lvpOak', { rough: 0.92, color: '#f3f0ea', cA: '#c6aa85', cB: '#b0926e', cC: '#8a6f50' })
-  stage.field(box(PL, 0.008, pw - 0.0012, { bevel: 0.0014 }), wood, planks, { castShadow: false })
-  layFloor(k, first, last, pw)
+  fin.boards(stage, wood, planks, pw, FF - 0.004, POST_CUTS)
+  layFloor(k, first, last, pw, planks); const gap = stage.mesh(merge(POSTS.map((x) => at(box(0.23, 0.0012, 0.23, { bevel: 0 }), x, 0.0006, BEAM))), m.plain({ color: '#1f1c1a', rough: 0.95 })); gap.castShadow = false; stage.add(gap, on(95, 101)) // the slab down in the cut round the plates
 
   // New window and slider, then trim
   const nw = new Parts().put(new Parts().from(windowUnit(stage, WIN, { cols: 3, rows: 2 })), [WIN[0], WIN[1], -0.13]).put(new Parts().from(slider(stage, m.plain({ color: '#f4f3ef', rough: 0.35 }), m.glass(), 0.13, 0.07)), [DOOR[0], 0, -0.13])
   stage.add(nw.group(stage), on(58), frames.n.g)
-  for (const [x0, y0, x1, y1] of [WIN, DOOR]) { const pw0 = x1 - x0 + 0.1, ph = y1 - y0 + 0.08, q = demo.polyWall(stage, pw0, ph, x0); q.position.set(x0 - 0.05, Math.max(0, y0 - 0.05), 0.004); frames.n.g.add(q); const tape = stage.mesh(merge([...[0.02, pw0 - 0.02].map((x) => at(box(0.048, ph, 0.001, { bevel: 0 }), x, ph / 2, 0.006)), at(box(pw0, 0.048, 0.001, { bevel: 0 }), pw0 / 2, 0.022, 0.0064)]), m.plain({ color: '#2f6fc4', rough: 0.75 })); q.add(tape); stage.show(q, pic(84), pic(89)) }
+  for (const [x0, y0, x1, y1] of [WIN, DOOR]) { const q = gear.windowFilm(stage, x1 - x0, y1 - y0, Math.round(x0)); q.position.set(x0, y0, 0); frames.n.g.add(q); stage.show(q, pic(84), pic(89)) }
   const tr = (g: THREE.BufferGeometry, f: THREE.Group, i: number) => stage.add(stage.mesh(g, M.trim), { in: part(W.trim, i, 8, 0.4) }, f)
   const nj = new Parts().add(M.trim, jamb(WIN, 0.2), jamb(DOOR, 0.2)); stage.add(nj.group(stage), on(97), frames.n.g); stage.add(new Parts().add(M.pine, jamb(WIN, 0.2)).group(stage), on(82, 97), frames.n.g) // the wooden buck, until the white liner covers it
   tr(merge([casing(WIN), casing(DOOR)]), frames.n.g, 0); tr(trimRun(8.3, PROFILES.base, FF, [DOOR]), frames.n.g, 3)
@@ -607,18 +661,13 @@ function build(k: Kit) {
   place(dr, { in: part(W.trim, 2, 8, 0.4) }, [mdoor[0] + 0.019, 0, -0.002], 0, frames.bar.g)
   // caulk where casing and jamb meet, and the mudded bead under the paint of the outside corner: no light through either
   tr(merge([...[mdoor[0] - 0.0005, mdoor[2] + 0.0005].map((x) => at(box(0.007, mdoor[3], 0.0125, { bevel: 0.001 }), x, mdoor[3] / 2, -0.0025)), at(box(mdoor[2] - mdoor[0], 0.007, 0.0125, { bevel: 0.001 }), (mdoor[0] + mdoor[2]) / 2, mdoor[3] + 0.0005, -0.0025)]), frames.bar.g, 1)
-  const bead = stage.mesh(at(box(0.022, LOW - 0.002, 0.022, { bevel: 0.0012 }), ST.x1 - 0.0092, LOW / 2, MECH + 0.0092), M.paint); stage.add(bead); stage.show(bead, W.paint[1])
+  const bead = stage.mesh(at(box(0.022, LOW - 0.002, 0.022, { bevel: 0.0012 }), ST.x1 - 0.0092, LOW / 2, MECH + 0.0092), M.paint); stage.add(bead); stage.show(bead, PAINTED)
   const pl = new Parts(), sw1 = m.plain({ color: '#f7f5f0', rough: 0.35 }); for (const [x, y] of [[3.62, 0.38], [0.6, 0.38]]) pl.add(sw1, at(plate(), x, y, 0.003)); pl.add(sw1, at(plate('switch'), 4.98, 1.15, 0.003), at(plate('switch'), 4.905, 1.15, 0.003))
   stage.add(pl.group(stage), on(102), frames.n.g)
 
   // Cans: housings go up with the wiring, trims and lenses with the paint
-  const spots: V3[] = [...[-2.55, 0.05, 2.65].flatMap((x) => [-2.6, -0.75].map((z) => [x, HIGH, z] as V3)), ...[-3.2, -2.2, -1.2, -0.2].map((z) => [-3.5, LOW, z] as V3), [-3.3, LOW, 1.55], [-2.2, LOW, 1.55], [-1.05, LOW, 1.55], [-0.2, LOW, 1.75], [1.0, LOW, 1.75], [2.2, LOW, 1.75], [3.5, LOW, 1.75]]
+  const spots = LIGHTS
   cans(k, spots)
-  // holes cut in the board for them, a tail of cable hanging out of each until the trims go in
-  const cutAt = (i: number) => part([pic(75.5), pic(78)], i, spots.length, 0.3)
-  for (const [r, dx, dy, color] of [[0.076, 0, 0.0034, '#d9d5ca'], [0.066, 0.009, 0.0038, '#1d1c1b']] as const) stage.field(at(new THREE.CircleGeometry(r, 28), 0, 0, 0, Math.PI / 2) as THREE.BufferGeometry, m.plain({ color, rough: 1 }), spots.map((p, i) => ({ p: [p[0] + dx, p[1] - dy, p[2]] as V3, in: cutAt(i) })), { castShadow: false, out: on(0, 99).out })
-  const tails: V3[][] = [[[0, 0.02, 0], [0.012, -0.07, 0.005], [-0.012, -0.13, 0.012], [0.01, -0.18, 0]], [[0, 0.02, 0], [0.02, -0.05, 0.01], [0.03, -0.1, -0.01]], [[0, 0.02, 0], [-0.015, -0.1, 0.01], [0.01, -0.2, -0.015], [0.035, -0.27, 0.01], [0.02, -0.31, 0.03]], [[0, 0.02, 0], [0.03, -0.08, 0], [0.055, -0.12, 0.02], [0.05, -0.07, 0.045], [0.02, -0.03, 0.05]]]
-  tails.forEach((q, k) => { for (const tray of [true, false]) stage.field(tube(q, 0.004, { radial: 7, seg: 20 }), m.plain({ color: tray ? '#e7e5dc' : '#d8b236', rough: 0.55 }), spots.flatMap((p, i) => (i % 4 === k && i < 6 === tray ? [{ p: [...p] as V3, r: [0, i * 1.7, 0] as V3, in: cutAt(i) }] : [])), { out: on(0, 99).out }) })
   const ring = extrude(circle(0.092, 40), 0.006, { holes: [circle(0.072, 40)] }); ring.rotateX(Math.PI / 2)
   const lens = new THREE.CircleGeometry(0.073, 32); lens.rotateX(Math.PI / 2)
   stage.field(ring, m.plain({ color: '#f6f5f1', rough: 0.4 }), spots.map((p) => ({ p: [p[0], p[1] - 0.003, p[2]] as V3 })), { ...on(99), castShadow: false })
@@ -630,7 +679,7 @@ function build(k: Kit) {
   for (const x of [-2.75, 0.55]) { reg.add(grille, at(box(0.34, 0.006, 0.14, { bevel: 0.002 }), x, LOW - 0.0054, 0.42)); for (let i = 0; i < 6; i++) reg.add(slot, at(box(0.28, 0.0016, 0.007, { bevel: 0 }), x, LOW - 0.0088, 0.42 + (i - 2.5) * 0.017)) }
   reg.add(grille, at(lathe([[0, -0.041], [0.03, -0.041], [0.056, -0.036], [0.066, -0.02], [0.066, -0.0035]], 36), -1.25, HIGH, -1.7)).add(slot, at(cyl(0.0035, 0.0035, 0.002, 10), -1.21, HIGH - 0.0395, -1.7))
   stage.add(reg.group(stage), on(100))
-  if (!gym) { const bp = new Parts().add(sw1, at(plate(), 1.74, 1.13, 0.012), at(plate(), 2.62, 1.13, 0.012)); stage.add(bp.group(stage), on(111), frames.bar.g) }
+  if (!gym) { const bp = new Parts().put(bench.outletCover(stage, { gfci: true }), [1.74, 1.13, 0.0093]).put(bench.outletCover(stage), [2.62, 1.13, 0.0093]); stage.add(bp.group(stage), on(111), frames.bar.g) } // the one next to the sink trips by itself and guards the second
 
   // Oak wraps on the steel: beam box and columns with a plain base and cap
   const wrap = new Parts(), bm = M.oak
@@ -676,10 +725,13 @@ const BACK = 0.0135
 const BREAST: Opening[] = [[4.47, 0, 6.43, LOW]]
 /** R-13 batts cut to every bay: full height, under the window and over the headers */
 function fill({ m, stage }: Kit, f: Fr, ops: Opening[], when: Win) {
-  const tw = 0.038, top = JOIST - 0.08, hand = rng(23), it: FieldItem[] = [], q: number[] = [f.w - tw / 2]; for (let x = tw / 2; x < f.w - tw / 2; x += 0.4064) q.push(x)
-  const bays = (xs: number[], a: number, b: number, y0: number, y1: number) => { const l = xs.filter((x) => x > a - 0.03 && x < b + 0.03).sort((p, r) => p - r); for (let i = 1; i < l.length; i++) { const w = l[i] - l[i - 1] - tw; if (w > 0.05 && y1 - y0 > 0.1) { const c = (l[i] + l[i - 1]) / 2, t = lerp(when[0], when[1], c / f.w); it.push({ p: [c, (y0 + y1) / 2, -0.0575], s: [w / 0.36, (y1 - y0) / 1.2, 0.85 + 0.35 * hand()], in: [t, t], out: [BOARDED, BOARDED] }) } } }
+  const tw = 0.038, top = JOIST - 0.08, it: FieldItem[] = [], q: number[] = [f.w - tw / 2]; for (let x = tw / 2; x < f.w - tw / 2; x += 0.4064) q.push(x)
+  const bays = (xs: number[], a: number, b: number, y0: number, y1: number) => { const l = xs.filter((x) => x > a - 0.03 && x < b + 0.03).sort((p, r) => p - r); for (let i = 1; i < l.length; i++) { const w = l[i] - l[i - 1] - tw; if (w > 0.05 && y1 - y0 > 0.1) { const c = (l[i] + l[i - 1]) / 2, t = lerp(when[0], when[1], c / f.w); it.push({ p: [c, (y0 + y1) / 2, -0.0575], s: [w + 0.002, (y1 - y0) / 1.2, 1], in: [t, t] }) } } }
   let x = tw / 2; for (const o of [...ops].sort((a, b) => a[0] - b[0])) { bays([...q.filter((v) => !ops.some((p) => v > p[0] - tw && v < p[2] + tw)), o[0] - tw / 2, x], x, o[0] - tw / 2, tw, top); const c = [...q, o[0] - tw / 2, o[2] + tw / 2]; bays(c, o[0] - tw / 2, o[2] + tw / 2, o[3] + 0.14, top); if (o[1] > 0.2) bays(c, o[0] - tw / 2, o[2] + tw / 2, tw, o[1] - tw); x = o[2] + tw / 2 } bays([...q, x], x, f.w, tw, top)
-  stage.field(softBox(0.37, 1.2, 0.09, 0.034, 3, 'y'), m.surface('fiberglass', { cA: '#f0c0c4', cB: '#dd9fa8', scale: 0.6 }), it, { uvJitter: [0.8, 0.8] }, f.g)
+  // cut in two above and below every block, so the wood stays in sight in each bay
+  const wood: V2[] = [...blocking(f, ops).map((b): V2 => [b.p[0], b.p[1]]), ...(f.w > 8 && ops.length ? [[0.019 + 1.5 * 0.4064, 0.3125] as V2] : [])], by = new Map<number, [number, number, number, number][]>()
+  for (const b of it) { const [c, y] = b.p, [w, h] = b.s as V3, i = Math.ceil((b.in as Win)[0] * 126 - 1e-6), l = by.get(i) ?? [], cuts = wood.filter(([x, v]) => Math.abs(x - c) < 0.12 && Math.abs(v - y) < h * 0.6).map((q) => q[1]).sort((p, r) => p - r); let y0 = y - h * 0.6; for (const v of cuts) { l.push([c, y0, v - 0.019, w]); y0 = v + 0.019 } l.push([c, y0, y + h * 0.6, w]); by.set(i, l) }
+  for (const [i, l] of by) { const o = stage.mesh(job.battFill(l, -0.0127, i + Math.round(f.w)), WOOL(m)); f.g.add(o); stage.show(o, pic(i), BOARDED) }
 }
 /** Half-inch rigid foam glued to the block, seams taped, so the studs never touch the masonry */
 function foam({ m, stage }: Kit, f: Fr, ops: Opening[], a: number) {
@@ -694,27 +746,42 @@ function foam({ m, stage }: Kit, f: Fr, ops: Opening[], a: number) {
 }
 /** Pressure-treated bottom plate on a foam gasket, and blocks between the studs that stop fire */
 function sill({ m, stage, frames }: Kit, f: Fr, ops: Opening[], a: number) {
-  const pt = m.surface('pine', { color: '#a9ad84' }), gasket = m.plain({ color: '#8fa3b5', rough: 0.8 }), it: FieldItem[] = [], doors = ops.filter((q) => q[1] < 0.02).sort((p, q) => p[0] - q[0]); let x = f === frames.bar ? BACK : 0
+  const pt = m.surface('pine', { color: '#a9ad84' }), gasket = m.plain({ color: '#8fa3b5', rough: 0.8 }), it: FieldItem[] = [], doors = ops.filter((q) => q[1] < 0.02).sort((p, q) => p[0] - q[0]); let x = f === frames.bar ? BACK : 0; if (f === frames.w) doors.push([STACK - 0.06, 0, STACK + 0.06, 0]) // sawn out for the drain stack
   const end = f === frames.nib ? f.w - 0.1 : f.w; for (const q of [...doors, [end, 0, end, 0] as Opening]) { if (q[0] - x > 0.05) it.push({ p: [(x + q[0]) / 2, 0, -0.0577], s: [q[0] - x + 0.002, 1, 1] }); x = q[2] }
   const g = new THREE.Group(); f.g.add(g); stage.field(at(box(1, 0.0385, 0.0905, { bevel: 0, grain: 'x' }), 0, 0.0195, 0), pt, it, { uvJitter: [2.4, 0.6] }, g); stage.field(at(box(1, 0.005, 0.099, { bevel: 0 }), 0, 0.0026, 0), gasket, it, {}, g); stage.show(g, a, BOARDED)
   if (f === frames.nib) return
-  const hand = rng(Math.round(f.w * 100)), fb: FieldItem[] = []; for (let i = 0; i < Math.floor(f.w / 0.4064); i++) { const c = (i + 0.5) * 0.4064 + 0.019, y = 1.262 + (i % 2 ? -0.038 : 0.038) + 0.022 * (hand() - 0.5); if (ops.some((q) => c > q[0] - 0.22 && c < q[2] + 0.22 && y > q[1] - 0.1)) continue; const t = pic(65 + 1.2 * (i / 20)); fb.push({ p: [c, y, -0.0575 + 0.004 * (hand() - 0.5)], s: [0.366, 1, 1], r: [0, 0, 0.012 * (hand() - 0.5)], color: TONES[Math.floor(hand() * 7)], in: [t, t] }) }
+  const fb = blocking(f, ops), hand = rng(Math.round(f.w * 100) + 1)
   stage.field(box(1, 0.038, 0.0888, { bevel: 0, grain: 'x' }), m.surface('pine'), fb, { uvJitter: [2.4, 0.6], out: [BOARDED, BOARDED] }, f.g)
   // the mill's stamp on the broad side of some studs, where the camera comes past them
-  const flip = f === frames.bar ? -1 : 1, B = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, flip), new THREE.Vector3(flip, 0, 0)), st: FieldItem[] = []
+  const flip = f === frames.bar ? -1 : 1, B = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, flip), new THREE.Vector3(flip, 0, 0)), st: FieldItem[] = [], stood = pic(f === frames.bar ? 62 : f === frames.n ? 60 : 61)
   for (let x = 0.019; x < f.w; x += 0.4064) { if (hand() < 0.45 || Math.floor(Math.abs(x * 53)) % 4 === 0 || ops.some((q) => x > q[0] - 0.05 && x < q[2] + 0.05)) continue; st.push({ p: [x + (f === frames.bar ? BACK : 0) + flip * 0.0197, (hand() < 0.5 ? 0.5 : 1.42) + 0.3 * hand(), -0.0577 - flip * 0.019] }) }
-  stage.field(below.letters(f === frames.bar ? 'KD-HT  S-P-F  NO.2' : 'KD-HT  SPF 2', 0.0034).applyMatrix4(B), m.plain({ color: '#6b6268', rough: 0.85 }), st, { in: [a, a], out: [BOARDED, BOARDED], castShadow: false }, f.g)
+  stage.field(below.letters(f === frames.bar ? 'KD-HT  S-P-F  NO.2' : 'KD-HT  SPF 2', 0.0034).applyMatrix4(B), m.plain({ color: '#6b6268', rough: 0.85 }), st, { in: [stood, stood], out: [BOARDED, BOARDED], castShadow: false }, f.g)
+}
+/** The blocks between the studs of a wall, two rows out of line so each can be nailed through its stud */
+function blocking(f: Fr, ops: Opening[]): FieldItem[] {
+  const hand = rng(Math.round(f.w * 100)), fb: FieldItem[] = []; for (let i = 0; i < Math.floor(f.w / 0.4064); i++) { const c = (i + 0.5) * 0.4064 + 0.019, y = 1.262 + (i % 2 ? -0.038 : 0.038) + 0.022 * (hand() - 0.5); if (ops.some((q) => c > q[0] - 0.22 && c < q[2] + 0.22 && y > q[1] - 0.1)) continue; const t = pic(65 + 1.2 * (i / 20)); fb.push({ p: [c, y, -0.0575 + 0.004 * (hand() - 0.5)], s: [0.366, 1, 1], r: [0, 0, 0.012 * (hand() - 0.5)], color: TONES[Math.floor(hand() * 7)], in: [t, t] }) }
+  return fb
+}
+/** Where the two water lines cross the bar wall, in metres along its studs, and the drain stack along the west wall */
+const CROSS = [1.93, 2.11].map((x) => x + ST.x1 - BACK), STACK = R[5] + 3.67
+/** Wool of the batts */
+const WOOL = (m: Kit['m']) => m.surface('fiberglass', { cA: '#f0c0c4', cB: '#dd9fa8', scale: 0.6 })
+/** The lines were there first: the lower plate is notched round them and a steel tie nailed across the gap, so the plate still holds together */
+function overPipes({ m, stage }: Kit, g: THREE.Group) {
+  const mid = (CROSS[0] + CROSS[1]) / 2, tie = stage.mesh(merge([at(box(0.42, 0.0345, 0.0016, { bevel: 0.0005 }), mid, JOIST - 0.0225, -0.0118), ...[-0.19, -0.165, -0.14, -0.05, -0.02, 0.02, 0.05, 0.14, 0.165, 0.19].map((x, i) => at(cyl(0.0042, 0.0042, 0.0016, 10, 'z'), mid + x, JOIST - 0.0225 + (i % 2 ? 0.0085 : -0.0085), -0.0103))]), m.surface('galvanized', { color: '#dfe1e2' })); g.add(tie); stage.show(tie, pic(62), HIDE)
 }
 /** Board screwed up under the joists: long sheets with staggered ends, three coats of mud, then rolled with paint. `r`: x0, y, z0, x1, z1. */
-function overhead({ m, stage, M }: Kit, [x0, y, z0, x1, z1]: [number, number, number, number, number], holes: Opening[], a: number, b: number) {
+function overhead({ m, stage, M }: Kit, [x0, y, z0, x1, z1]: [number, number, number, number, number], holes: Opening[], a: number, b: number, edges: Pick<mudwork.Board, 'corners' | 'beads'>) {
   const g = new THREE.Group(); g.position.set(x0, y, z0); g.rotation.x = Math.PI / 2; stage.group.add(g)
-  const f = { g, w: x1 - x0, h: z1 - z0 }, S = 1.2192, L = 3.6576, rows = Math.ceil(f.h / S - 0.05), it: FieldItem[] = [], seams: number[] = [], butts: [number, number, number][] = [], screws: V2[] = [], bare = m.surface('drywall', { color: '#cbc8bf' }), end: Win = [pic(87), pic(87)], all: Opening[] = []
+  const f = { g, w: x1 - x0, h: z1 - z0 }, S = 1.2192, L = 3.6576, rows = Math.ceil(f.h / S - 0.05), it: FieldItem[] = [], seams: number[] = [], butts: [number, number, number][] = [], screws: V2[] = [], bare = m.surface('drywall', { color: '#cbc8bf' }), end: Win = [pic(99), pic(99)], all: Opening[] = [], when: number[] = [], round = LIGHTS.filter((q) => q[1] === y).map((q): [number, number, number] => [q[0] - x0, q[2] - z0, 0.072]), cells = round.map(([u, v]): Opening => [u - mudwork.CELL, v - mudwork.CELL, u + mudwork.CELL, v + mudwork.CELL])
   for (let j = 0; j < rows; j++) { const p = j * S, q = Math.min(f.h, p + S); if (j) seams.push(p); for (let x = j % 2 ? -L / 2 : 0; x < f.w; x += L) { const l = Math.max(0, x), c = Math.min(f.w, x + L); if (x > 0) butts.push([x, p, q]); all.push([l, p, c, q]) } }
-  all.forEach((o, i) => { const t = pic(a + ((b - a) * i) / all.length); for (const [p, q, c, d] of cut([o[0] + 0.001, o[1] + 0.001, o[2] - 0.001, o[3] - 0.001], holes)) it.push({ p: [(p + c) / 2, (q + d) / 2, -0.0066], s: [c - p, d - q, 1], in: [t, t] }) })
-  const hand = rng(Math.round(x1 * 10) + 3); for (let x = 0.06; x < f.w; x += 0.4064) for (let v = 0.06; v < f.h; v += 0.305) if (!holes.some((o) => x > o[0] - 0.02 && x < o[2] + 0.02 && v > o[1] - 0.02 && v < o[3] + 0.02)) screws.push([x + (hand() - 0.5) * 0.018, v + (hand() - 0.5) * 0.055])
+  all.forEach((o, i) => { const t = pic(a + ((b - a) * i) / all.length); when.push(t); for (const [p, q, c, d] of cut([o[0] + 0.001, o[1] + 0.001, o[2] - 0.001, o[3] - 0.001], [...holes, ...cells])) it.push({ p: [(p + c) / 2, (q + d) / 2, -0.0066], s: [c - p, d - q, 1], in: [t, t] }) })
+  const hand = rng(Math.round(x1 * 10) + 3); for (let x = 0.06; x < f.w; x += 0.4064) for (let v = 0.06; v < f.h; v += 0.305) if (![...holes, ...cells].some((o) => x > o[0] - 0.02 && x < o[2] + 0.02 && v > o[1] - 0.02 && v < o[3] + 0.02)) screws.push([x + (hand() - 0.5) * 0.018, v + (hand() - 0.5) * 0.055])
   stage.field(box(1, 1, 0.0127, { bevel: 0 }), bare, it, { out: end, uvJitter: [1, 1] }, g)
-  stage.field(cyl(0.0042, 0.0042, 0.0009, 10, 'z'), m.plain({ color: '#2d2c2b', rough: 0.6, metal: 0.4 }), screws.map(([x, v]) => ({ p: [x, v, 0.0002] as V3 })), { in: [pic(b), pic(b)], out: end, castShadow: false }, g)
-  fit.mud(stage, f, { openings: holes, rows: seams, butts, screws, coats: [pic(78.6), pic(80.6), pic(82.4)], until: pic(87) }); fit.rollOn(stage, f, M.ceiling, { openings: holes, in: [pic(85), pic(87)] })
+  stage.field(cyl(0.0042, 0.0042, 0.0009, 10, 'z'), m.plain({ color: '#2d2c2b', rough: 0.6, metal: 0.4 }), screws.map(([x, v]) => { const t = when[Math.max(0, all.findIndex((o) => x > o[0] && x < o[2] && v > o[1] && v < o[3]))]; return { p: [x, v, 0.0002] as V3, in: [t, t] as Win } }), { out: end, castShadow: false }, g) // every sheet is screwed off before the next goes up
+  round.forEach(([u, v, q], i) => mudwork.lightHole(stage, g, [u, v], q, { seed: i + Math.round(y * 10), t: when[Math.max(0, all.findIndex((o) => u > o[0] && u < o[2] && v > o[1] && v < o[3]))], until: pic(99), joist: y > LOW, bare }))
+  // tape and mud, a day ahead of the walls; then primer, and a flat white of its own before the walls get their colour
+  const sanded = { coat: 4 } as mudwork.Finish, primed = { ...sanded, prime: 1 }; mudwork.finish(stage, { ...f, ops: holes, rows: seams.map((v) => [v, 0, f.w]), butts, screws, ...edges, seed: Math.round(y * 10), dot: 0.0045 }, { paint: hex(M.ceiling) }, [[pic(79), { tape: 2 }], [pic(80), { tape: 3 }], [pic(81), { coat: 2 }], [pic(82), { coat: 3 }], [pic(83), sanded], [pic(85), { ...sanded, prime: y > LOW ? 0.72 : 1 }], [pic(86), primed], [pic(87), { ...primed, paint: 1 }]], pic(99), (z) => mudwork.flat(f.w, f.h, holes.map(([p, q, c, d]): Opening => [p + 0.004, q + 0.004, c - 0.004, d - 0.004]), z, round)) // laps the edge of the tray, so that no daylight shows in the corner
 }
 /** Boxes, cable, nail plates, and the bar's pipes; the board is cut out round every box until the plates go on. Every box is nailed to the side of a stud, and its cable runs up that same stud. */
 function roughIn({ m, stage, frames }: Kit, gym: boolean) {
@@ -733,26 +800,34 @@ function roughIn({ m, stage, frames }: Kit, gym: boolean) {
   boxes(n, [[0.6, 0.38], [by(stud(9), -1), 0.38], [4.905, 1.15], [4.98, 1.15]], 66, 102); stage.field(box(0.3676, 0.038, 0.0888, { bevel: 0, grain: 'x' }), m.surface('pine'), [{ p: [(stud(1) + stud(2)) / 2, 0.3125, -0.0575] }], { ...on(65.6), out: [BOARDED, BOARDED] }, n.g)
   along(n, 0.6, by(stud(9), -1), 0.38, 0.56, 67.4); drop(n, stud(9), 0.38, -1, 68, '#e7e5dc'); put(demo.cable(stage, [[[4.905, 1.2, z + 0.014], [4.925, 1.34, z], [4.925, up, z]], [[4.98, 1.2, z + 0.014], [4.96, 1.34, z + 0.01], [4.94, up, z + 0.01]]]), n, 67.4); plates(n, 0.6, 3.6, 0.56, 69.4)
   // Fireplace wall: outlets either side, and a box high on the front of the chimney framing for the television
-  const L = stud(10), Q = stud(17); boxes(w, [[by(L, 1), 0.38], [by(Q, 1), 0.38]], 66.4, 102); drop(w, L, 0.38, 1, 68.3, '#e7e5dc'); along(w, by(L, 1), by(Q, 1), 0.38, 0.56, 67.7); plates(w, 4.1, 7.0, 0.56, 69.4)
+  const L = stud(10), Q = stud(17), hy = 0.485; boxes(w, [[by(L, 1), hy], [by(Q, -1), hy]], 66.4, 102.6); drop(w, L, hy, 1, 68.3, '#e7e5dc'); along(w, by(L, 1), by(Q, -1), hy, 0.66, 67.7); plates(w, 4.1, 7.0, 0.66, 69.4)
+  // high enough to clear the shelf of the cabinets that come in front of them: their backs are cut out round the boxes
+  if (!gym) { boxes(w, [[by(L, 1), hy], [by(Q, -1), hy]], 102.5, 106, 0.0092, 102.5); stage.field(box(0.07, 0.107, 0.0004, { bevel: 0 }), m.plain({ color: '#2a2019', rough: 0.95 }), [by(L, 1), by(Q, -1)].map((x, i) => ({ p: [x + 0.001, hy - 0.001, 0.0074] as V3, r: [0, 0, 0.015] as V3, in: on(102.5 + i * 0.5).in })), { out: on(0, 106).out, castShadow: false }, w.g) }
   if (!gym) { const x = 5.261, e = x + 0.0245; boxes(w, [[by(x, 1), 1.38]], 67, 101.85, 0.27); boxes(w, [[by(x, 1), 1.38]], 101.85, 109.5, 0.2985); put(demo.cable(stage, [[[by(x, 1), 1.425, 0.23], [e + 0.012, 1.5, 0.228], [e, 1.6, 0.225], [e, 1.9, 0.225], [e, 2.1, 0.21], [e, 2.17, 0.1], [e, 2.32, -0.03], [e, up, z]]], { color: '#e7e5dc', staples: [[e, 1.62, 0.225], [e, 2.0, 0.22]] }), w, 68.6) }
-  const A = BACK + stud(3), B = BACK + stud(8); boxes(bar, [[by(A, 1), 0.45], [by(B, -1), 0.45]], 67, 102); drop(bar, A, 0.45, 1, 68.6); along(bar, by(A, 1), by(B, -1), 0.45, 0.62, 68.2); plates(bar, 1.3, 3.2, 0.62, 69.4, BACK)
+  const A = BACK + stud(3), B = BACK + stud(8); boxes(bar, gym ? [[by(A, 1), 0.45], [by(B, -1), 0.45]] : [[by(A, 1), 0.45]], 67, 102); drop(bar, A, 0.45, 1, 68.6)
+  if (gym) { along(bar, by(A, 1), by(B, -1), 0.45, 0.62, 68.2); plates(bar, 1.3, 3.2, 0.62, 69.4, BACK) }
+  else { // low one for the wine cooler; two for the counter, set above it on blocks from the start, where the tile will be cut round them
+    boxes(bar, [[1.74, 1.13], [2.62, 1.13]], 67, 107); stage.field(box(0.3676, 0.038, 0.0888, { bevel: 0, grain: 'x' }), m.surface('pine'), [4, 6].map((i) => ({ p: [BACK + stud(i) + 0.2032, 1.0625, -0.0575] as V3 })), { ...on(65.6), out: [BOARDED, BOARDED] }, bar.g)
+    const a = by(A, 1); put(demo.cable(stage, [[[a + 0.012, 0.495, z + 0.014], [a + 0.02, 0.6, z + 0.01], [a - 0.02, 0.8, z + 0.02], [A + 0.0245, 1.0, z + 0.024], [A + 0.0245, 1.2, z + 0.024], [A + 0.05, 1.3, z + 0.01], [A + 0.12, 1.33, z], [1.5, 1.34, z], [1.66, 1.325, z], [1.72, 1.27, z + 0.006], [1.73, 1.175, z + 0.014]]], { staples: [[A + 0.0245, 1.02, z + 0.024]] }), bar, 68.2); along(bar, 1.752, 2.62, 1.13, 1.34, 68.4); plates(bar, 1.3, 2.6, 1.34, 69.4, BACK)
+  }
   if (gym) return
   boxes(bar, [[1.74, 1.13], [2.62, 1.13]], 107, 111, 0.0092, 107) // brought out flush with the tile, which is cut round them
   put(demo.drain(stage, [[[2.22, 0.34, z], [2.22, up, z]], [[2.22, 0.46, z], [2.22, 0.46, 0.07]]], { r: 0.03, joints: [[2.22, 0.46, z], [2.22, 1.5, z]] }), bar, 67, 103)
   ;[2.11, 2.33].forEach((x, i) => { const top: V3[] = [[x, up - 0.03, -1.35], [x, up - 0.03, z], [x, 0.54, z], [x, 0.54, 0.012]]; put(stage.mesh(merge([pipe([[x, up - 0.03, 1.36 - i * 0.06], ...top.slice(1)], 0.0085, 0.06, 14), ...[0.9, 1.7].map((y) => at(box(0.03, 0.012, 0.022, { bevel: 0.002 }), x, y, z - 0.006))]), m.plain({ color: i ? '#2a63b5' : '#c23a2c', rough: 0.4 })), bar, 67.5 + i * 0.5, 74); put(stage.mesh(merge([pipe([[x, 0.54, z], [x, 0.54, 0.012]], 0.0085, 0.02, 14)]), m.plain({ color: i ? '#2a63b5' : '#c23a2c', rough: 0.4 })), bar, 74, 103); const v = demo.stopValve(stage); v.position.set(x, 0.54, -0.002); put(v, bar, 69, 103) })
 }
 /** What lies about while the planks go down: wedges at the walls, tapping block, bar and mallet, cartons getting fewer */
-function layFloor({ m, stage }: Kit, first: number, last: number, pw: number) {
+function layFloor({ m, stage }: Kit, first: number, last: number, pw: number, laid: fin.Plank[]) {
   const w: FieldItem[] = [], n = (R[5] - R[2]) / pw, at0 = (z: number) => pic(first + 2 + ((z - R[2]) / pw / n) * (last - first - 2)); for (let x = -3.9; x < 4; x += 0.6) w.push({ p: [x, 0.016, R[2] + 0.007], r: [0, 0, 0], in: on(first + 2.2).in }); for (let z = R[2] + 0.3; z < R[5]; z += 0.55) w.push({ p: [R[0] + 0.007, 0.016, z], r: [0, Math.PI / 2, 0], in: [at0(z), at0(z)] })
   stage.field(box(0.045, 0.03, 0.013, { bevel: 0.001 }), m.plain({ color: '#d8a01d', rough: 0.5 }), w, { out: on(0, 98.6).out })
-  const show = (o: THREE.Object3D, pos: V3, rot: V3, a: number, b: number) => { o.position.set(...pos); o.rotation.set(...rot); stage.group.add(o); stage.show(o, pic(a), pic(b)) }, front = (i: number) => R[2] + ((i - first - 2) / (last - first - 2)) * n * pw
-  const kraft = m.surface('drywall', { color: '#c0a47e', rough: 1 }), pack = (c: number) => stage.mesh(merge(Array.from({ length: c }, (_, i) => at(box(1.54, 0.056, 0.2, { bevel: 0.002 }), (i % 3) * 0.02 - 0.02, 0.032 + Math.floor(i / 3) * 0.058, (i % 3) * 0.206 - 0.2))), kraft); for (const [c, a, b] of [[15, 88.4, 91], [12, 91, 93], [8, 93, 95], [4, 95, 96.5]] as const) show(pack(c), [0.4, 0, 1.9], [0, 0.06, 0], a, b)
+  const show = (o: THREE.Object3D, pos: V3, rot: V3, a: number, b: number) => { o.position.set(...pos); o.rotation.set(...rot); stage.group.add(o); stage.show(o, pic(a), pic(b)) }
+  const pack = (c: number) => gear.cartons(stage, c, { open: c < 15 }); for (const [c, a, b] of [[15, 88.6, 91], [12, 91, 93], [8, 93, 95], [4, 95, 96.5]] as const) show(pack(c), [0.4, 0, 1.9], [0, 0.06, 0], a, b)
+  // What the layer has in hand moves along with the row: the block against the open edge, the mallet dropped behind it, the next boards set down flat within reach
+  const oak = m.surface('lvpOak', { rough: 0.92, color: '#f3f0ea', cA: '#c6aa85', cB: '#b0926e', cC: '#8a6f50' }), edge = (x0: number, x1: number, i: number) => Math.max(R[2], ...laid.filter((q) => q.t <= i / 126 && q.x0 < x1 && q.x1 > x0).map((q) => q.z + pw / 2)), WAIT: [number, number, number, number][][] = [[[0, 0, 0, 0.012], [0.42, 0, 0.23, -0.02], [0.1, 1, 0.03, 0.03]], [[0, 0, 0, -0.01], [0.05, 1, 0.012, 0.014], [-0.35, 0, 0.26, 0.05]], [[0, 0, 0, 0.02], [0.5, 0, 0.21, 0.006]]]
   for (let i = first + 2; i < last - 1; i++) {
-    const z = front(i + 0.5); show(stage.mesh(box(0.3, 0.04, 0.1, { bevel: 0.004 }), m.surface('pineOld')), [-0.4 + (i % 3) * 0.7, 0.024, z + 0.32], [0, 0.4 * (i % 3) - 0.3, 0], i, i + 1)
-    const ham = new THREE.Group(); ham.add(stage.mesh(at(cyl(0.013, 0.016, 0.32, 14, 'x'), 0.16, 0.033, 0), m.surface('pine', { color: '#d9b98a' })), stage.mesh(at(cyl(0.033, 0.033, 0.1, 24, 'z', 0.004), 0, 0.034, 0), m.plain({ color: '#1f2022', rough: 0.75 }))); show(ham, [0.1 + (i % 2) * 0.6, 0.004, z + 0.46], [0, 0.9 * (i % 2) + 0.3, 0], i, i + 1)
-    const open = stage.mesh(merge(Array.from({ length: 5 - (i % 3) }, (_, q) => at(box(1.52, 0.008, 0.179, { bevel: 0.001 }), 0.02 * q, 0.008 + q * 0.0085, 0.006 * (q % 2), 0, 0.02 * (q - 2)))), m.surface('lvpOak', { rough: 0.92, color: '#f3f0ea', cA: '#c6aa85', cB: '#b0926e', cC: '#8a6f50' })); let sx = -1.7 + 0.5 * (i % 2); if (POSTS.some((x) => Math.abs(x - sx) < 1.05 && Math.abs(z + 0.75 - BEAM) < 0.45)) sx = -2.55; show(open, [sx, 0, z + 0.75], [0, 0.12, 0], i, i + 1)
+    const bx = -0.4 + (i % 3) * 0.7, bz = edge(bx - 0.17, bx + 0.17, i); show(fin.tapBlock(stage), [bx, 0.0035, bz + 0.053 + 0.012 * (i % 2)], [0, 0.03 - 0.05 * (i % 2), 0], i, i + 1); show(fin.mallet(stage), [bx + (i % 2 ? 0.3 : -0.12), 0.0035, bz + 0.26], [0, i % 2 ? 0.5 : -0.35, 0], i, i + 1)
+    let sx = -1.7 + 0.5 * (i % 2); const far = (x: number) => edge(x - 1.2, x + 1.2, i) + 0.36; if (POSTS.some((x) => Math.abs(x - sx) < 1.35 && Math.abs(far(sx) + 0.12 - BEAM) < 0.4)) sx = -2.95; show(fin.looseBoards(stage, oak, WAIT[i % 3], pw, i), [sx, 0.0035, far(sx)], [0, 0, 0], i, i + 1)
   }
-  show(job.toolBag(stage), [2.1, 0, 1.3], [0, 0.7, 0], first, 96); show(stage.mesh(merge([at(box(0.62, 0.003, 0.04, { bevel: 0 }), 0, 0.006, 0), at(box(0.04, 0.045, 0.04), -0.3, 0.026, 0), at(box(0.003, 0.02, 0.04, { bevel: 0 }), 0.31, -0.002, 0)]), m.surface('brushed', { color: '#8f9294' })), [0.9, 0.006, 0.9], [0, 0.8, 0], first + 2, 95)
+  show(job.toolBag(stage), [2.1, 0, 1.3], [0, 0.7, 0], first, 96); show(fin.pullBar(stage), [1.25, 0.0035, 0.9], [0, 0.8, 0], first + 2, 95)
 }
 
 /** Soffits, tray with a light cove, and the ceiling board and paint. */
@@ -776,18 +851,20 @@ function ceilings(k: Kit) {
   const ring = (o: number) => { const h = HIGH - LOW, q = (l: number) => panel(l, h).translate(-l / 2, 0, 0); return merge([at(q(z1 - z0), x0 + o, LOW, (z0 + z1) / 2, 0, Math.PI / 2, 0), at(q(z1 - z0), x1 - o, LOW, (z0 + z1) / 2, 0, -Math.PI / 2, 0), at(q(x1 - x0), 0, LOW, z0 + o, 0, 0, 0), at(q(x1 - x0), 0, LOW, z1 - o, 0, Math.PI, 0)]) }
   // the lower level reaches 4 mm over the edge of the tray, or cove light would sparkle through the seam
   const edge = hole.map((v, i) => v + (i < 2 ? 0.004 : -0.004)) as Opening
-  const all = (o: number) => merge([lid(R[0], R[2], R[3], R[5], [edge, well]).translate(0, LOW - o, 0), lid(x0, z0, x1, z1).translate(0, HIGH - o, 0), ring(o)])
-  const painted = skin(stage, all(0.0024), M.ceiling); stage.group.add(painted); stage.show(painted, pic(87))
-  overhead(k, [R[0], LOW, R[2], R[3], R[5]], [hole, well], 74.2, 76); overhead(k, [x0, HIGH, z0, x1, z1], [], 73, 74.2)
+  const all = (o: number) => merge([lid(R[0], R[2], R[3], R[5], [edge, well]).translate(0, LOW - o, 0), lid(x0, z0, x1, z1).translate(0, HIGH - o, 0)])
+  const painted = skin(stage, all(0.0024), M.ceiling); stage.group.add(painted); stage.show(painted, pic(99)) // until the lights are in, the boards show with their holes
+  for (const x of [-2.75, 0.55]) { const b = fin.ductBoot(stage); b.position.set(x, LOW - 0.0042, 0.42); stage.group.add(b); stage.show(b, pic(76), pic(100)) }
+  const box4 = ([a, b, c, d]: Opening): [V2, V2][] => [[[a, b], [c, b]], [[c, b], [c, d]], [[c, d], [a, d]], [[a, d], [a, b]]]
+  overhead(k, [R[0], LOW, R[2], R[3], R[5]], [hole, well], 74.2, 76, { corners: [...box4([0, 0, R[3] - R[0], R[5] - R[2]]), [[0, MECH - R[2]], [ST.x1 - R[0], MECH - R[2]]], [[ST.x1 - R[0], MECH - R[2]], [ST.x1 - R[0], ST.z - R[2]]]], beads: box4(hole) }); overhead(k, [x0, HIGH, z0, x1, z1], [], 73, 74.2, { corners: box4([0, 0, x1 - x0, z1 - z0]) })
   // The tray's upright faces: strips of board, metal bead on the edge, then skimmed whole
   const strip = (o: number, mat: LitMaterial, a: number, b: number) => { const q = skin(stage, ring(o), mat); stage.group.add(q); stage.show(q, pic(a), pic(b)) }
-  strip(0, m.surface('drywall', { color: '#cbc8bf' }), 76, 87); strip(0.0008, m.surface('plaster', { color: '#e8e4da', normal: 0.5 }), 81.5, 87)
-  const bead = stage.mesh(merge([...[x0, x1].flatMap((x, i) => [at(box(0.0012, 0.03, z1 - z0, { bevel: 0 }), x + (i ? -0.0008 : 0.0008), LOW + 0.015, (z0 + z1) / 2), at(box(0.03, 0.0012, z1 - z0, { bevel: 0 }), x + (i ? 0.015 : -0.015), LOW - 0.0008, (z0 + z1) / 2)]), ...[z0, z1].flatMap((z, i) => [at(box(x1 - x0, 0.03, 0.0012, { bevel: 0 }), 0, LOW + 0.015, z + (i ? -0.0008 : 0.0008)), at(box(x1 - x0, 0.0012, 0.03, { bevel: 0 }), 0, LOW - 0.0008, z + (i ? 0.015 : -0.015))])]), m.plain({ color: '#dcdcd8', rough: 0.55 })); bead.castShadow = false; stage.show(stage.add(bead), pic(78.5), pic(81.5))
+  strip(0, m.surface('drywall', { color: '#cbc8bf' }), 76, 87); strip(0.0008, m.surface('plaster', { color: '#cfccc4', normal: 0.5 }), 80, 82); strip(0.0008, m.surface('plaster', { color: '#e6e3da', normal: 0.4 }), 82, 85); strip(0.0008, m.surface('drywall', { color: '#efeeea' }), 85, 87); strip(0.0024, M.ceiling, 87, 260)
+  const bead = stage.mesh(merge([...[x0, x1].flatMap((x, i) => [at(box(0.0012, 0.03, z1 - z0, { bevel: 0 }), x + (i ? -0.0008 : 0.0008), LOW + 0.015, (z0 + z1) / 2), at(box(0.03, 0.0012, z1 - z0, { bevel: 0 }), x + (i ? 0.015 : -0.015), LOW - 0.0008, (z0 + z1) / 2)]), ...[z0, z1].flatMap((z, i) => [at(box(x1 - x0, 0.03, 0.0012, { bevel: 0 }), 0, LOW + 0.015, z + (i ? -0.0008 : 0.0008)), at(box(x1 - x0, 0.0012, 0.03, { bevel: 0 }), 0, LOW - 0.0008, z + (i ? 0.015 : -0.015))])]), m.plain({ color: '#dcdcd8', rough: 0.55 })); bead.castShadow = false; stage.show(stage.add(bead), pic(76.5), pic(80))
 
   // Cove: a lip hides the LED strip, the glow lands on the tray above it
   const lip = new Parts(), d = 0.1
   for (const s of [0, 1]) { const x = s ? x1 : x0, q = s ? -1 : 1, z = s ? z1 : z0; lip.add(M.ceiling, at(box(d, 0.02, z1 - z0 - 2 * d, { bevel: 0 }), x + (q * d) / 2, LOW + 0.0076, (z0 + z1) / 2), at(box(0.014, 0.06, z1 - z0, { bevel: 0.003 }), x + q * d, LOW + 0.03, (z0 + z1) / 2), at(box(x1 - x0, 0.02, d, { bevel: 0 }), 0, LOW + 0.0076, z + (q * d) / 2), at(box(x1 - x0, 0.06, 0.014, { bevel: 0.003 }), 0, LOW + 0.03, z + q * d)) ; lip.add(led, at(box(0.01, 0.006, z1 - z0 - 0.2, { bevel: 0 }), x + q * 0.05, LOW + 0.022, (z0 + z1) / 2), at(box(x1 - x0 - 0.2, 0.006, 0.01, { bevel: 0 }), 0, LOW + 0.022, z + q * 0.05)) }
-  stage.add(lip.group(stage), on(87))
+  const cove = lip.group(stage), early = cove.clone(); early.position.y = 0.0014; stage.add(early); stage.show(early, pic(87), pic(99)); stage.add(cove); stage.show(cove, pic(99)) // under the sheets with the light holes it lies a hair higher, or its edge would draw a line
   const c = style === 'bar' ? '#e89a4a' : '#ffc793', cz = (z0 + z1) / 2, H = HIGH - 0.005, g: THREE.BufferGeometry[] = [], W2 = x1 - x0, D2 = z1 - z0, up1 = { strength: 1.1, reach: 0.2 }, up2 = { strength: 1.8, reach: 0.1 }
   g.push(at(wash(D2, 0.95, c, up1), x0 + 0.02, H, cz, Math.PI / 2, 0, -Math.PI / 2), at(wash(D2, 0.95, c, up1), x1 - 0.02, H, cz, Math.PI / 2, 0, Math.PI / 2), at(wash(W2, 0.95, c, up1), 0, H, z0 + 0.02, Math.PI / 2), at(wash(W2, 0.95, c, up1), 0, H, z1 - 0.02, Math.PI / 2, 0, Math.PI))
   g.push(at(wash(D2, 0.2, c, up2), x0 + 0.004, LOW + 0.03, cz, 0, Math.PI / 2), at(wash(W2, 0.2, c, up2), 0, LOW + 0.03, z0 + 0.004), at(wash(W2, 0.2, c, up2), 0, LOW + 0.03, z1 - 0.004, 0, Math.PI))
@@ -796,6 +873,10 @@ function ceilings(k: Kit) {
 }
 const T0 = 0.013
 
+/** Recessed lights: six in the tray, four over the fireplace wall, the rest over bar and stairs */
+const LIGHTS: V3[] = [...[-2.55, 0.05, 2.65].flatMap((x) => [-2.6, -0.75].map((z) => [x, HIGH, z] as V3)), ...[-3.2, -2.2, -1.2, -0.2].map((z) => [-3.5, LOW, z] as V3), [-3.3, LOW, 1.55], [-2.2, LOW, 1.55], [-1.05, LOW, 1.55], [-0.2, LOW, 1.75], [1.0, LOW, 1.75], [2.2, LOW, 1.75], [3.5, LOW, 1.75]]
+/** From here on the walls are painted and dry */
+const PAINTED = pic(89), hex = (m: LitMaterial) => '#' + m.color.getHexString()
 /** The dropped ceiling where the gable opens: board, framing with batts, the end of the beam in its oak box. Only a camera on its way out of the house sees it. */
 function cutCeiling({ m, stage, M }: Kit) {
   const c = new Parts(), a = R[3], b = a + 0.168, end = m.surface('endGrain'), pink = m.surface('fiberglass', { scale: 0.6, cA: '#f3cdcb', cB: '#dfa9a8' }), ink = m.plain({ color: '#0c0d0e', rough: 0.9, envMapIntensity: 0.3 })
@@ -825,10 +906,11 @@ function stairs({ m, stage, M, frames }: Kit) {
   lumber([at(box(3.48, 0.038, 0.089, { bevel: 0, grain: 'x' }), 1.86, 0.019, 0), ...tall.map((x, i) => at(box(0.038, DECK - 0.043, 0.089, { bevel: 0, grain: 'y', uv: [i * 0.37, i * 0.6] }), x, (DECK + 0.033) / 2, 0))], 63)
   lumber([extrude([[foot, 0.038], [xt, top(xt)], [xt, xt * sl - 0.065], [0.103 / sl, 0.038]], 0.089, { grain: 'x' }), ...cutTo.map((x) => extrude([[x - q, 0.038], [x + q, 0.038], [x + q, top(x + q)], [x - q, top(x - q)]], 0.089, { grain: 'y' }))], 64)
   const skinOn = (mat: LitMaterial, z: number, a: number, b = 260) => { const q = skin(stage, poly(shape).translate(0, 0, z), mat); f.add(q); stage.show(q, pic(a), b > 200 ? 2 : pic(b)) }
-  skinOn(m.surface('drywall', { color: '#cbc8bf' }), 0, 78, 88); skinOn(M.paint, 0.0024, 88)
+  skinOn(m.surface('drywall', { color: '#cbc8bf' }), 0, 78, 89); skinOn(M.paint, 0.0024, 89)
   // seams and screws of the full-height part
-  const full = new THREE.Group(); full.position.x = xt; f.add(full); const xs = tall.map((x) => x - xt), sc = xs.flatMap((x) => Array.from({ length: 7 }, (_, i) => [x, 0.12 + i * 0.32] as V2)), heads = stage.field(cyl(0.0042, 0.0042, 0.0009, 10, 'z'), m.plain({ color: '#2d2c2b', rough: 0.6, metal: 0.4 }), sc.map(([x, y]) => ({ p: [x, y, 0.0008] as V3 })), { castShadow: false }, full); stage.show(heads, pic(78), pic(88))
-  fit.mud(stage, { g: full, w: 3.6 - xt, h: LOW }, { rows: [LOW / 2], butts: [[0.03, 0, LOW]], screws: sc, coats: [pic(80.2), pic(81.8), pic(83.2)], until: pic(88) })
+  const full = new THREE.Group(); full.position.x = xt; f.add(full); const xs = tall.map((x) => x - xt), sc = xs.flatMap((x) => Array.from({ length: 7 }, (_, i) => [x, 0.12 + i * 0.32] as V2)), heads = stage.field(cyl(0.0042, 0.0042, 0.0009, 10, 'z'), m.plain({ color: '#2d2c2b', rough: 0.6, metal: 0.4 }), sc.map(([x, y]) => ({ p: [x, y, 0.0008] as V3 })), { castShadow: false }, full); stage.show(heads, pic(78), pic(80))
+  const sanded = { coat: 4 } as mudwork.Finish, primed = { ...sanded, prime: 1 }; mudwork.finish(stage, { g: f, w: 3.6, h: LOW + 0.02, rows: [[LOW / 2, 1.0, 3.6]], butts: [[xt + 0.03, 0.8, LOW]], screws: sc.map(([x, y]) => [x + xt, y]), corners: [[[xt, LOW], [3.6, LOW]], [[3.6, 0], [3.6, LOW]]], seed: 9 }, { paint: hex(M.paint) },
+    [[pic(80), { tape: 1 }], [pic(81), { tape: 3 }], [pic(82), { coat: 2 }], [pic(83), { coat: 3 }], [pic(84), sanded], [pic(86), primed], [pic(87), { ...primed, paint: 0 }], [pic(88), { ...primed, paint: 1 }]], pic(89), (z) => poly(shape).translate(0, 0, z))
   // South wall above the flight and the ceiling edge round the well
   const tread: FieldItem[] = [], riser: FieldItem[] = []
   for (let i = 0; i <= ST.n; i++) { const x = ST.x0 - i * ST.run, y = i * ST.rise, w = part([0.735, 0.775], i, 15, 0.3); if (i < ST.n) tread.push({ p: [x - ST.run / 2 + 0.014, y + ST.rise - 0.0135, ST.z + 0.475], in: w }); riser.push({ p: [x, y + ST.rise / 2 - 0.013, ST.z + 0.475], in: w }) }
@@ -844,43 +926,60 @@ function stairs({ m, stage, M, frames }: Kit) {
 
 // ---- crews and materials passing through ------------------------------------------------------------
 
-function jobsite({ stage, m }: Kit) {
+function jobsite({ stage, m, M }: Kit) {
   const kit = (size: number) => scan(stage, 'toolbox-blue', { size }) ?? job.toolBag(stage)
   const show = (o: THREE.Object3D, pos: V3, ry: number, a: number, b: number, rx = 0, rz = 0) => { o.position.set(...pos); o.rotation.set(rx, ry, rz); stage.group.add(o); stage.show(o, pic(a), pic(b)) }, wood = m.surface('pine'), foamed = m.surface('drywall', { color: '#97b2c0', normal: 0.12, rough: 0.8 }), bare = m.surface('drywall', { color: '#cbc8bf' })
   show(job.workLight(stage), [2.9, 0, -2.9], -1.05, 42, 89); show(job.workLight(stage, 1.7), [-0.5, 0, 1.75], -2.1, 42, 58); show(job.workLight(stage, 1.7), [-0.5, 0, 1.75], -1.88, 58, 73.5); show(job.workLight(stage, 1.7), [-0.5, 0, 1.75], -2.54, 73.5, 89); show(job.broom(stage), [-4.02, 0, 0.4], Math.PI / 2, 56, 57.5, 0, 0.12)
   // framing: foam sheets, lumber that gets used up, saw, nailer, level
-  for (const [n, a, b] of [[8, 57, 58.5], [4, 58.5, 60]]) show(stage.mesh(merge(Array.from({ length: n }, (_, i) => at(box(2.44, 0.0125, 1.22, { bevel: 0 }), (i % 3) * 0.01, 0.008 + i * 0.013, (i % 2) * 0.012))), foamed), [0.3, 0, 0.2], 0.1, a, b)
+  stage.add(job.cord(stage, [[-0.5, 1.5, 1.72], [-0.47, 0.6, 1.71], [-0.45, 0.12, 1.66], [-0.4, 0.0065, 1.57], [-0.1, 0.0062, 1.5], [0.5, 0.0062, 1.44], [1.1, 0.0062, 1.52], [1.62, 0.0062, 1.4], [2.1, 0.0062, 1.05], [2.8, 0.0062, 0.82], [3.4, 0.0062, 0.9]], '#232426'), on(58, 60)) // round the pile of foam while it lies there
+  for (const [n, a, b] of [[20, 57, 58], [12, 58, 59], [4, 59, 60]]) show(job.foamStack(stage, n, foamed, m.plain({ color: '#7d9cb0', rough: 0.7 })), [0.28, 0, 0.69], 0.03, a, b)
+  // the plumber: two new lengths wait on the floor, the old drains come down off the joists and lie there until they are carried out
+  show(below.pvc(stage, 0.045, 3.05, { seed: 4 }), [-3.32, 0, -0.05], Math.PI / 2 + 0.03, 57, 59); show(below.pvc(stage, 0.03, 3.05, { seed: 7 }), [-3.19, 0, 0.06], Math.PI / 2 + 0.045, 57, 59)
+  show(job.ladder(stage, 1.8), [-2.55, 0, -1.15], 0.5, 58, 62); show(job.oldDrain(stage, 'trap'), [-1.92, 0, -0.22], -0.35, 58, 60); show(job.oldDrain(stage, 'run'), [-2.3, 0, 0.32], -0.62, 59, 60.5); show(job.primerCans(stage), [-2.13, 0, -0.62], 2.0, 58, 62)
   for (const [rows, a, b] of [[6, 58, 60.5], [4, 60.5, 62], [2, 62, 64], [1, 64, 66]]) show(job.lumberStack(stage, rows, 6), [1.0, 0, 2.2], 0.05, a, b)
   show(fit.miterSaw(stage), [0.75, 0, -2.75], 0.12, 59, 67); show(fit.offcuts(stage, 1.7, 1.2, { n: 14, seed: 4, wood }), [0.7, 0.001, -2.55], 0, 59.5, 67); show(fit.nailer(stage), [-1.7, 0, -1.7], 0.8, 60, 63); show(scan(stage, 'work-gloves') ?? fit.nailer(stage), [-1.1, 0.002, 1.1], 2.3, 63, 66)
   show(fit.level(stage, 1.2), [-3.3, 0.014, -1.2], 0, 60, 64, Math.PI / 2, 0.42); show(kit(1.2), [-0.3, 0.003, -2.2], 0.7, 60, 70)
-  stage.add(job.cord(stage, [[-0.5, 1.5, 1.72], [-0.47, 0.6, 1.71], [-0.45, 0.12, 1.66], [-0.4, 0.0065, 1.55], [-0.28, 0.0062, 1.38], [-0.12, 0.0062, 1.14], [0.1, 0.0062, 0.98], [0.5, 0.0062, 0.93], [0.9, 0.0062, 1.0], [1.4, 0.0062, 0.85], [2.1, 0.0062, 0.94], [2.8, 0.0062, 0.82], [3.4, 0.0062, 0.9]], '#232426'), on(58, 89)) // the work light is plugged in
+  stage.add(job.cord(stage, [[-0.5, 1.5, 1.72], [-0.47, 0.6, 1.71], [-0.45, 0.12, 1.66], [-0.4, 0.0065, 1.55], [-0.28, 0.0062, 1.38], [-0.12, 0.0062, 1.14], [0.1, 0.0062, 0.98], [0.5, 0.0062, 0.93], [0.9, 0.0062, 1.0], [1.4, 0.0062, 0.85], [2.1, 0.0062, 0.94], [2.8, 0.0062, 0.82], [3.4, 0.0062, 0.9]], '#232426'), on(60, 89)) // the work light is plugged in
   // rough-in: ladder, cable, pipe, bench with small parts
-  show(job.ladder(stage, 1.8), [-2.3, 0, -0.35], 0.5, 62, 66); show(job.ladder(stage, 1.8), [-3.0, 0, 1.15], 0.3, 66, 71); show(job.sawhorses(stage, 1.7, 'plywood'), [-0.15, 0, -3.15], 0.05, 67, 73); show(job.drill(stage), [0.1, 0.8, -3.05], 0.6, 67, 73)
+  show(job.ladder(stage, 1.8), [-2.3, 0, -0.35], 0.5, 62, 66); show(job.ladder(stage, 1.8), [-3.15, 0, 0.95], 0.3, 66, 71); show(job.sawhorses(stage, 1.7, 'plywood'), [-0.15, 0, -3.15], 0.05, 67, 73); show(job.drill(stage), [0.1, 0.8, -3.05], 0.6, 67, 73)
   show(fit.pipeCoil(stage, '#e3b92e', 0.15, 8), [-1.7, 0, -0.5], 0.3, 66, 69); show(fit.pipeCoil(stage, '#e3b92e', 0.15, 8), [-0.45, 0.8, -3.15], 1.3, 67, 70); show(fit.pipeCoil(stage, '#c23a2c', 0.26, 5), [-1.75, 0, 1.75], 0.8, 67, 69); show(fit.pipeCoil(stage, '#2a63b5', 0.26, 5), [-1.45, 0, 1.15], 2.2, 67, 69)
   // insulation in bags, then board: the stack goes down as the ceiling and walls close
   // bags of batts against the framing of the bar, one cut open and its batts laid out
-  const bags: V3[] = [[-3.33, 0, 2.18], [-2.12, 0, 2.19], [-3.3, 0.392, 2.17], [-2.16, 0.392, 2.2]]; bags.forEach((q, i) => show(below.battBag(stage, i + 1), q, [0.02, -0.03, -0.035, 0.05][i], 69, [72, 71.5, 70.5, 70][i])); show(below.looseBatts(stage, m.surface('fiberglass'), m.surface('kraft', { color: '#e8d9c2' }), 3), [-2.15, 0, 1.42], 0.16, 69, 71)
+  const bags: V3[] = [[-3.33, 0, 2.18], [-2.12, 0, 2.19], [-3.3, 0.392, 2.17], [-2.16, 0.392, 2.2]]; bags.forEach((q, i) => show(below.battBag(stage, i + 1, i === 3 ? WOOL(m) : undefined), q, [0.02, -0.03, -0.035, 0.05][i], 69, [72, 70, 70.5, 70][i])); show(below.battBag(stage, 2, WOOL(m)), bags[1], -0.03, 70, 71.5); show(below.foldedBatts(stage, WOOL(m)), [-1.78, 0, 1.46], 0.1, 69, 71)
   // what gathers at the foot of the walls: sawdust, cut ends of two-by-four, a carton of screws somebody kicked
   const ends = (n: number, w: number, d: number, seed: number) => { const q = rng(seed), g = new THREE.Group(); stage.field(box(1, 0.038, 0.0888, { bevel: 0.0015, grain: 'x' }), wood, Array.from({ length: n }, () => { const up = q() < 0.25; return { p: [(q() + q() - 1) * w * 0.5, up ? 0.0446 : 0.0192, (q() + q() - 1) * d * 0.5] as V3, r: [up ? Math.PI / 2 : 0, q() * 6.28, 0] as V3, s: [0.045 + 0.26 * q() ** 2, 1, 1] as V3, color: TONES[Math.floor(q() * 7)] } }), { uvJitter: [2.4, 0.6] }, g); g.add(fit.offcuts(stage, w * 1.2, d * 1.4, { n: 5, seed, wood })); return g }
   show(ends(7, 0.7, 1.5, 5), [-3.72, 0, 0.35], 0, 60.5, 72); show(ends(5, 1.3, 0.35, 7), [-1.7, 0, -3.5], 0, 60.5, 72); show(ends(6, 1.1, 0.5, 11), [-0.2, 0, 1.15], 0.4, 62, 72)
   show(below.sawdust(stage, [[-3.72, 0.35, 0.5, 1.7, 5200], [-1.7, -3.5, 1.5, 0.36, 3800], [-0.2, 1.15, 0.9, 0.7, 4600]]), [0, 0, 0], 0, 61, 73); show(below.sawdust(stage, [[0.72, -2.55, 1.5, 0.9, 6000]], 5), [0, 0, 0], 0, 59.5, 73)
-  const screws = rng(6), carton = new THREE.Group(); carton.add(stage.mesh(merge([at(box(0.15, 0.002, 0.1, { bevel: 0 }), 0, 0.002, 0), ...[-1, 1].flatMap((q) => [at(box(0.15, 0.07, 0.0015, { bevel: 0 }), 0, 0.036, q * 0.05), at(box(0.0015, 0.07, 0.1, { bevel: 0 }), q * 0.075, 0.036, 0)]), at(box(0.15, 0.0015, 0.1, { bevel: 0 }), 0, 0.104, -0.07, -1.1)]), m.plain({ color: '#b48d60', rough: 0.8 }))); carton.add(stage.mesh(merge([-1, 1].map((q) => at(box(0.1, 0.045, 0.0006, { bevel: 0 }), 0, 0.036, q * 0.0511))), m.plain({ color: '#e4e1d8', rough: 0.6 })), stage.mesh(merge([-1, 1].map((q) => at(box(0.1, 0.012, 0.0004, { bevel: 0 }), 0, 0.05, q * 0.0516))), m.plain({ color: '#2f5a86', rough: 0.6 }))); stage.field(merge([at(cyl(0.0018, 0.0008, 0.05, 6, 'x'), 0, 0, 0), at(cyl(0.004, 0.0018, 0.004, 8, 'x'), -0.026, 0, 0)]), m.plain({ color: '#b99a4a', rough: 0.35, metal: 0.8 }), Array.from({ length: 74 }, (_, i) => { const out = i > 48; return { p: (out ? [0.11 + 0.16 * screws(), 0.004, (screws() - 0.5) * 0.24] : [(screws() - 0.5) * 0.09, 0.02 + 0.03 * screws(), (screws() - 0.5) * 0.08]) as V3, r: [0, screws() * 6.28, out ? 0 : (screws() - 0.5) * 0.7] as V3 } }), {}, carton); show(carton, [-1.75, 0, 0.62], 0.6, 62, 72)
+  show(job.screwBox(stage), [-1.75, 0, 0.62], 0.6, 62, 72)
   for (const [n, a, b] of [[18, 72, 74], [12, 74, 75.5], [7, 75.5, 77], [3, 77, 78.5]]) show(job.drywallStack(stage, n), [1.2, 0, 1.7], 0.03, a, b)
   show(low.boardLift(stage, HIGH - 0.014), [-1.9, 0, -2.5], 0, 73, 74); show(low.boardLift(stage, LOW - 0.014), [-1.6, 0, 1.25], 0, 74, 75); show(low.boardLift(stage, LOW - 0.014), [-1.05, 0, 1.3], Math.PI, 75, 76.5); show(job.ladder(stage, 1.8), [-2.75, 0, 0.6], 0.3, 74, 78)
-  show(demo.heap(stage, { r: [0.22, 0.3], h: 0.14, n: 16, seed: 21, mix: { drywall: 1 }, paint: '#cbc8bf', crumbs: 260 }), [-1.5, 0, -3.1], 0, 75, 78.5); show(job.drill(stage), [-0.9, 0, -1.9], 1.9, 74, 79); show(stage.mesh(box(0.0127, 1.05, 0.62, { bevel: 0 }), bare), [-4.0315, 0.512, -3.15], 0, 76, 78.5, 0, 0.24) // offcut leaning on the bare studs
+  show(demo.heap(stage, { r: [0.22, 0.3], h: 0.14, n: 16, seed: 21, mix: { drywall: 1 }, paint: '#cbc8bf', crumbs: 260 }), [-1.5, 0, -3.1], 0, 75, 78.5); show(job.drill(stage), [0.3, 0.798, -2.86], 0.7, 73.5, 76.5); show(job.drill(stage), [-0.55, 0.798, -2.98], 2.5, 76.5, 79); show(gear.screwBox(stage), [-0.2, 0.7985, -2.84], 0.25, 73.5, 79); show(stage.mesh(box(0.0127, 1.05, 0.62, { bevel: 0 }), bare), [-4.0315, 0.512, -3.15], 0, 76, 78.5, 0, 0.24) // offcut leaning on the bare studs
   // mud, sanding dust, paint
-  for (const [x, z, a, b, lid] of [[-0.75, -1.3, 79, 84.5, 0], [-0.35, -1.55, 79, 83, 1], [-2.9, 0.5, 80.5, 83, 0]]) show(job.bucket(stage, '#e8e6df', lid ? { lid: true } : { mud: '#e9e6de' }), [x, 0, z], x, a, b)
-  show(job.ladder(stage, 1.8), [-1.9, 0, 0.35], 0.4, 79, 83.5); show(job.sawhorses(stage, 1.7, 'plywood'), [-0.15, 0, -3.15], 0.05, 73, 84.5); show(low.mudPan(stage), [-0.3, 0.795, -3.1], 0.5, 79, 84.5)
-  for (const [x, z, w, d] of [[-3.9, -0.6, 0.5, 5.4], [0.1, -3.68, 3.2, 0.36], [-2.4, 2.25, 3.0, 0.4]]) show(demo.dust(stage, w, d, { seed: x + 12, color: '#eeece6', h: 0.004, cover: 0.34 }), [x, 0.001, z], 0, 83, 85); show(scan(stage, 'shop-vac', { size: 0.95 }) ?? job.shopVac(stage), [-1.3, 0, -1.9], 2.4, 83.5, 85.5)
-  show(fit.dropCloth(stage, 2.6, 1.7, 3), [-2.35, 0.001, -0.75], 0.12, 85, 88.6); show(fit.rollerTray(stage, '#ebe8e2'), [-2.58, 0.01, -0.614], 1.271, 85, 88.6); show(fit.paintCan(stage, '#ebe8e2', 0.14, 0.33), [-2.05, 0.008, -0.45], 0.4, 85, 88.6); show(fit.paintCan(stage, '#f4f3ef'), [-1.7, 0.008, -0.85], 1.4, 85, 87.5); show(job.ladder(stage, 1.8), [-1.95, 0, 1.45], 0.5, 84.5, 87.5)
+  const MUD = '#e4e0d5', WHITE = '#efeeea', WALL = hex(M.paint), COAT = '#b3afa4'
+  for (const [x, z, a, b, level, lid, seed] of [[-0.75, -1.3, 79, 81, 0.82, 0, 1], [-0.75, -1.3, 81, 84.5, 0.45, 0, 1], [-0.35, -1.55, 79, 83, 0.8, 1, 2], [-2.9, 0.5, 80.5, 83, 0.3, 0, 3]]) show(gear.pail(stage, { fill: MUD, level, lid: !!lid, seed }), [x, 0, z], 0.6 - lid * 2.1, a, b)
+  show(job.ladder(stage, 1.8), [-1.9, 0, 0.35], 0.4, 79, 83.5); show(job.sawhorses(stage, 1.7, 'plywood', { dust: 0.45 }), [-0.15, 0, -3.15], 0.05, 73, 79); show(job.sawhorses(stage, 1.7, 'plywood', { dust: 0.6, mud: 1 }), [-0.15, 0, -3.15], 0.05, 79, 84.5); show(low.mudPan(stage), [-0.3, 0.795, -3.1], 0.5, 79, 84.5)
+  // gypsum on the floor: crumbs under the bench while the boards are cut, drops of mud, then sanding dust over the whole slab; broom and vacuum take it up again, last out of the corners
+  const room: [V2, V2][] = [[[-4.15, -3.8], [4.15, -3.8]], [[-4.15, -3.8], [-4.15, -2.65]], [[-3.87, -2.65], [-3.87, -0.65]], [[-4.15, -0.65], [-4.15, 2.45]], [[-4.15, 2.45], [-0.6, 2.45]]], floor: Opening = [-4.15, -3.8, 4.15, 3.78], drops: [number, number, number, number][] = [[-0.2, -2.6, 0.5, 90], [-3.6, -0.2, 0.6, 60], [-2.2, -3.2, 0.7, 60], [-1.9, 0.6, 0.6, 90], [-3.2, 1.7, 0.6, 50], [-0.7, -1.4, 0.4, 50], [1.6, -3.3, 0.8, 40]]
+  const about = [[[-0.6, -2.2], [-1.9, -1.2], [-3.3, -0.9], [-3.4, 0.6]], [[2.9, -1.0], [1.2, -0.6], [-0.4, -0.7], [-1.5, 0.3], [-2.8, 1.5]], [[-0.9, -2.0], [-2.6, -2.7], [-3.6, -3.1]], [[1.9, -2.9], [0.6, -2.0], [-0.9, -0.2]]].flatMap((w, i) => below.walk(w as V2[], [1, 1, 1], i + 40).map((q): [number, number, number, number] => [q.x, q.z, q.a, q.kind === 'left' ? 1 : -1]))
+  const lanes: V2[][] = [[[-1.2, -1.6], [-2.4, -2.5], [-3.5, -2.9]], [[-1.1, -1.5], [-2.7, -1.9], [-3.6, -1.6]], [[-1.0, -1.3], [-2.6, -1.0], [-3.7, -0.3]], [[-0.9, -1.1], [-2.0, -0.2], [-3.6, 0.7]], [[0.2, -1.5], [2.0, -2.3], [3.8, -2.4]], [[0.3, -1.2], [2.2, -1.4], [3.9, -1.2]], [[-0.3, -2.4], [1.4, -2.9], [3.6, -3.1]], [[-0.4, -0.9], [0.9, -0.2], [2.6, 0.4]]]
+  const piles: [number, number, number, number][] = [[-0.1, -2.75, 1.25, 0.42], [-3.5, -2.9, 0.7, 0.2]]
+  mudwork.sanding(stage, floor, 0.0027, pic(74), pic(77), { k: 0, walls: room, piles, steps: about.slice(0, 14) }); mudwork.sanding(stage, floor, 0.0027, pic(77), pic(80), { k: 0.09, walls: room, piles, steps: about }); mudwork.sanding(stage, floor, 0.0027, pic(80), pic(83), { k: 0.12, walls: room, piles, steps: about, drops })
+  mudwork.sanding(stage, floor, 0.0027, pic(83), pic(84), { k: 1.05, walls: room, piles: [[-0.1, -2.75, 1.2, 0.25]], steps: about, drops }); mudwork.sanding(stage, floor, 0.0027, pic(84), pic(85), { k: 0.72, walls: room, steps: about, swept: lanes, drops: drops.map(([x, z, w, n]) => [x, z, w, Math.round(n * 0.4)]) }); mudwork.sanding(stage, floor, 0.0027, pic(85), pic(86), { k: 0.18, walls: room, swept: [...lanes, [[-3.4, -2.6], [-3.4, 1.8]], [[-3.0, 2.0], [-1.0, 2.1]]] })
+  show(gear.poleSander(stage, 0.2), [-3.3, 0.003, -3.5], 0.15, 82.5, 84.5); show(scan(stage, 'shop-vac', { size: 0.95 }) ?? job.shopVac(stage), [-1.3, 0, -1.9], 2.4, 83.5, 85.5)
+  // the painters' corner: pails, can and tray stand on canvas, the pole leans on the cement board, which gets no paint; white first, then the colour of the walls
+  const CX = -2.35, CZ = -0.75, CA = 0.12, stood = (x: number, z: number, q: number): V3 => { const a = x - CX, b = z - CZ; return [a * Math.cos(CA) - b * Math.sin(CA), a * Math.sin(CA) + b * Math.cos(CA), q] }, spot = { pail: [-2.62, -0.3], other: [-1.98, -0.42], can: [-2.5, -1.32], tray: [-3.17, -0.98] } as Record<string, V2>
+  const cloth = gear.canvas(stage, 2.6, 1.7, 3, WHITE, [stood(-2.62, -0.3, 0.135), stood(-1.98, -0.42, 0.135), stood(-2.5, -1.32, 0.09), stood(-3.17, -0.98, 0.24)]).cloth; show(cloth, [CX, 0.0015, CZ], CA, 85, 88.6); const up1 = 0.0045
+  for (const [c, a, b] of [[WHITE, 85, 87], [WALL, 87, 88.6]] as const) { show(gear.pail(stage, { kind: a < 86 ? 'primer' : 'paint', fill: c, level: a < 86 ? 0.55 : 0.75, own: true, seed: a < 86 ? 4 : 5 }), [spot.pail[0], up1, spot.pail[1]], 0.3, a, b); show(gear.tray(stage, c), [spot.tray[0], up1, spot.tray[1]], -Math.PI / 2, a, b); show(gear.roller(stage, c, { pole: 1.25, lean: 1.115 }), [spot.tray[0] - 0.035, up1 + 0.027, spot.tray[1]], Math.PI, a, b); show(gear.gallon(stage, c, { seed: a, own: true }), [spot.can[0], up1, spot.can[1]], a < 86 ? 0.9 : 2.2, a, b) }
+  show(gear.pail(stage, { kind: 'primer', fill: WHITE, lid: true, seed: 4 }), [spot.other[0], up1, spot.other[1]], 1.1, 87, 88.6); show(job.ladder(stage, 1.8), [-1.95, 0, 1.45], 0.5, 84.5, 87.5)
   // floor prep: a moisture test while the walls are painted, then patching compound and a scraper
-  show(low.moistureTest(stage), [-0.4, 0.0016, -1.15], 0.12, 84, 89); show(job.bucket(stage, '#e8e6df', { mud: '#b7b5ae' }), [-0.55, 0, 1.3], 0, 89, 94); show(low.scraper(stage), [-0.05, 0.001, 0.95], -0.5, 88, 94)
+  show(gear.moisture(stage), [-0.4, 0.0012, -1.15], 0.12, 84, 89); for (const [p, ry, a, b] of [[[-0.42, 0.002, 0.55], 2.2, 88, 89], [[-0.55, 0.002, 1.3], 2.5, 89, 94]] as [V3, number, number, number][]) show(gear.pail(stage, { kind: 'patch', fill: COAT, level: 0.35, own: true, seed: 6 }), p, ry, a, b); show(gear.scraper(stage), [-0.05, 0.002, 0.95], -0.5, 89, 94)
   // trim and cabinets: paper over the new floor, saw, cartons, white lengths waiting
-  show(job.floorPaper(stage, 4.4, 2.7), [-1.35, FF + 0.0004, -1.35], 0, 99, 111); show(job.sawhorses(stage, 1.7, null), [-0.9, FF, -3.05], 0.05, 97, 101); show(stage.mesh(merge(Array.from({ length: 6 }, (_, i) => at(box(3.0, 0.016, 0.11, { bevel: 0.002 }), (i % 3) * 0.05, 0.009 + Math.floor(i / 2) * 0.017, (i % 2) * 0.115))), m.plain({ color: '#f4f2ec', rough: 0.45 })), [-0.9, FF + 0.78, -3.05], 0.05, 97, 101)
-  show(scan(stage, 'work-gloves') ?? fit.nailer(stage), [-2.6, FF + 0.003, -0.4], 0.8, 98, 102); show(fit.caulkGun(stage), [-2.95, FF, -1.2], 0.6, 100, 104);
+  paper(stage, 4.4, 2.7, [-1.35, FF + 0.0004, -1.35]); show(job.sawhorses(stage, 1.7, null), [-0.9, FF, -3.05], 0.05, 97, 101); show(stage.mesh(merge(Array.from({ length: 6 }, (_, i) => at(box(3.0, 0.016, 0.11, { bevel: 0.002 }), (i % 3) * 0.05, 0.009 + Math.floor(i / 2) * 0.017, (i % 2) * 0.115))), m.plain({ color: '#f4f2ec', rough: 0.45 })), [-0.9, FF + 0.78, -3.05], 0.05, 97, 101)
+  show(scan(stage, 'work-gloves') ?? fit.nailer(stage), [-2.6, FF + 0.003, -0.4], 0.8, 98, 102); for (const [x, z, a, b, ry] of [[-2.95, -1.75, 100, 101, 0.6], [-3.2, -1.55, 101, 102.5, 2.3], [-2.7, -0.6, 103, 104, -0.5]]) show(fit.caulkGun(stage), [x, FF + 0.004, z], ry, a, b)
   for (const [name, size, q, ry, a, b] of [['box-taped', [1.7, 1.7, 1.25], [-1.6, FF, 1.75], 0.2, 100, 103], ['box-open', [1.45, 1.45, 1.45], [-2.75, FF, -3.15], Math.PI / 2 + 0.15, 101, 104], ['box-fragile', [1.3, 1.6, 1.15], [-2.7, FF + 0.004, -2.25], 0.25, 101, 103]] as [string, V3, V3, number, number, number][]) show(scan(stage, name, { size }) ?? fit.carton(stage, 0.8, 0.72, 0.5, { open: a > 100 }), q, ry, a, b)
   show(low.handTruck(stage), [-1.9, FF, -3.1], 0.5, 101, 103)
-  show(kit(1.2), [-1.7, FF + 0.005, -1.3], 0.4, 100, 107); show(job.drill(stage), [-2.2, FF + 0.002, -0.9], 2.2, 102, 107); show(job.bucket(stage, '#e8e6df', { mud: '#c9c7c1' }), [-2.9, FF + 0.002, -0.55], 0, 99, 103.5); show(job.bucket(stage, '#e8e6df', { mud: '#d9d7d1' }), [-2.6, FF, 1.5], 0, 106.5, 110)
+  show(kit(1.2), [-1.7, FF + 0.005, -1.3], 0.4, 100, 107); for (const [x, z, a, b, ry] of [[-2.25, -0.95, 102, 103, 2.2], [-2.95, -1.75, 104, 105, 0.7], [-2.05, -0.35, 105, 106, -2.5], [-2.5, -1.35, 106, 107, 1.2]]) show(job.drill(stage), [x, FF + 0.004, z], ry, a, b)
+  stoneTools(stage, show); show(job.bucket(stage, '#e8e6df', { mud: '#d9d7d1' }), [-1.72, FF, 1.42], 0, 106.5, 110)
 }
 
 /** Patio, lawn and woods seen through the slider. */
@@ -898,6 +997,19 @@ function outside({ m, stage }: Kit) {
 
 // ---- finished rooms ----------------------------------------------------------------------------------
 
+/** Paper over the planks, with the way the men take across it: mortar and board dust off their boots */
+function paper(stage: Stage, w: number, d: number, pos: V3) {
+  const g = fin.trodPaper(stage, w, d, { wet: [-w / 2 + 0.15, 0.1, 1.5] }), { lift, tone, paper: mat } = g.userData as { lift: (x: number, z: number) => number; tone: (x: number, z: number) => V3; paper: LitMaterial }, put = (o: THREE.Object3D, a: number, b: number) => { stage.group.add(o); stage.show(o, pic(a), pic(b)) }; g.position.set(...pos); put(g, 99, 111)
+  const PALE: V3 = [1.6, 1.85, 2.3], GREY: V3 = [0.5, 0.55, 0.64], ways: [V2[], V3, number, number, number][] = [[[[1.9, 0.9], [0.6, 0.7], [-0.7, 0.45], [-1.6, 0.3]], PALE, 21, 0.75, 0.3], [[[-1.75, -0.2], [-0.6, -0.55], [0.7, -0.4], [1.9, -0.7]], PALE, 22, 0.95, 0.3], [[[-1.7, 0.75], [-1.2, 0.1], [-1.65, -0.6]], GREY, 23, 0.6, 0.5]]
+  const p = below.prints(stage, ways.flatMap(([q, by, sd, a, b]) => below.walk(q, by, sd, a, b)), tone, mat), at0 = p.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < at0.count; i++) at0.setY(i, lift(at0.getX(i), at0.getZ(i)) + at0.getY(i) - 0.0009); p.geometry.computeVertexNormals(); p.position.set(...pos); put(p, 100, 111)
+}
+/** Setting big stone: used pail of mortar with the paddle draining in it, the notched trowel beside it, the vacuum lifter put down once the last panel hangs */
+function stoneTools(stage: Stage, show: (o: THREE.Object3D, pos: V3, ry: number, a: number, b: number, rx?: number, rz?: number) => void) {
+  const pail = (level: number, stick: boolean) => { const g = fin.mudPail(stage, { level, seed: level * 100 }); if (stick) { const q = fin.paddle(stage); q.position.set(-0.055, 0.02, 0.02); q.rotation.set(0.05, 0, -0.485); g.add(q) } return g }, y = FF + 0.005
+  show(pail(0.29, true), [-2.9, y, -0.55], 0.5, 99, 101); show(pail(0.23, false), [-2.95, y, -0.5], 1.7, 101, 102); show(pail(0.15, true), [-2.86, y, -0.42], 2.6, 102, 103.5)
+  show(low.tileTools(stage, 'notched'), [-2.52, y, -0.72], 0.7, 99, 101); show(low.tileTools(stage, 'notched'), [-3.0, y, -0.98], -0.5, 101, 103.5)
+  show(fin.cupLifter(stage), [-3.2, y, -1.5], 0, 102.5, 104, -Math.PI / 2, 2.2)
+}
 function mediaWall({ m, stage, M, frames, led, place, glow }: Kit) {
   const g = frames.w.g, xa = 3.4, xb = 7.585, b0 = 4.45, b1 = 6.45, mid = (b0 + b1) / 2, dp = 0.3
   // Chimney breast in large stone panels with 3 mm reveals, linear fire set in. `SLAB`: where on the slab each panel is cut, clear of the lines where the pattern folds back
@@ -919,22 +1031,25 @@ function mediaWall({ m, stage, M, frames, led, place, glow }: Kit) {
   const cb = m.surface('plaster', { color: '#aeb0ad', normal: 1.2 }), boardOn = (q: THREE.BufferGeometry[], mat: LitMaterial, a: number, b: number) => { const o = stage.mesh(merge(q), mat); g.add(o); stage.show(o, pic(a), pic(b)) }
   boardOn([at(wall(b1 - b0 - 0.045, LOW - 0.02, 0.0127, [[mid - fw - b0 - 0.0225, fy0 - 0.01, mid + fw - b0 - 0.0225, fy1 - 0.01]]), b0 + 0.0225, 0.01, 0.2655), ...[b0 + 0.029, b1 - 0.029].map((x) => at(box(0.0127, LOW - 0.02, 0.255, { bevel: 0 }), x, LOW / 2, 0.13))], cb, 79, 103)
   const cbf = new THREE.Group(); cbf.position.set(b0 + 0.0225, 0.01, 0.272); g.add(cbf); const hits = [0.03, 0.42, 0.83, 1.23, 1.64, 1.925].flatMap((x) => Array.from({ length: 11 }, (_, i): V2 => [x + ((i % 3) - 1) * 0.004, 0.08 + i * 0.205])).filter(([x, y]) => !(x > mid - fw - b0 - 0.06 && x < mid + fw - b0 + 0.02 && y > fy0 - 0.05 && y < fy1 + 0.03))
-  fit.mud(stage, { g: cbf, w: b1 - b0 - 0.045, h: LOW - 0.02 }, { rows: [1.21], butts: [[mid - 0.3 - b0 - 0.0225, 1.21, LOW - 0.02]], screws: hits, openings: [[mid - fw - b0 - 0.0225, fy0 - 0.02, mid + fw - b0 - 0.0225, fy1 - 0.02]], coats: [pic(81)], widths: [0.11], tones: ['#9c9e9b'], until: pic(101) })
+  mudwork.cement(stage, { g: cbf, w: b1 - b0 - 0.045, h: LOW - 0.02, rows: [[1.21, 0, b1 - b0 - 0.045]], butts: [[mid - 0.3 - b0 - 0.0225, 1.21, LOW - 0.02]], corners: [], screws: hits, ops: [[mid - fw - b0 - 0.0225, fy0 - 0.01, mid + fw - b0 - 0.0225, fy1 - 0.01]] }, pic(79), pic(81), pic(103))
   boardOn([at(box(2 * fw + 0.32, fy1 - fy0 + 0.4, 0.0127, { bevel: 0 }), mid, (fy0 + fy1) / 2, 0.03)], m.surface('plaster', { color: '#6f7171', normal: 1.2 }), 81, 99) // and a back for the firebox to stand against
   place(s, on(99), [0, 0, 0], 0, g); row.forEach((q, i) => place(q, on(100 + i * 0.95), [0, 0, 0], 0, g))
   for (let i = 0; i < 4; i++) for (const [x0, x1] of i === 1 ? [[b0 + 0.03, mid - fw - 0.03], [mid + fw + 0.03, b1 - 0.03]] : [[b0 + 0.03, b1 - 0.03]]) { const bed = fit.mortarBed(stage, x0, ys[i] + 0.012, x1, ys[i] + Math.min(0.5, ys[i + 1] - ys[i] - 0.012), { z: 0.2722, seed: i + 2, color: '#d6d4cf', scale: 2 }); g.add(bed); stage.show(bed, pic(99 + i * 0.95), pic(100 + i * 0.95)) }
-  fit.levelClips(stage, g, [[mid, 0.1, 1], [mid, 0.28, 1], [b0 + 0.3, fy0, 0], [b1 - 0.3, fy0, 0], [mid, 0.85, 1], [mid, 1.2, 1], [b0 + 0.3, 1.46, 0], [mid - 0.3, 1.46, 0], [mid + 0.3, 1.46, 0], [b1 - 0.3, 1.46, 0], [mid, 1.7, 1], [mid, 2.05, 1]], { z: dp, at: (_x, y) => pic(100 + 0.95 * (y < 0.3 ? 0 : y < 0.5 ? 1 : y < 1.4 ? 2 : 3)), until: pic(105) })
+  const c0 = b0 + 0.105, c1 = b1 - 0.115; fit.levelClips(stage, g, [[mid, 0.09, 1], [mid, 0.275, 1], [c0, fy0, 0], [c1, fy0, 0], [c0 + 0.02, fy1, 0], [c1 - 0.01, fy1, 0], [mid, 0.79, 1], [mid, 0.99, 1], [mid, 1.17, 1], [mid, 1.36, 1], [b0 + 0.17, 1.46, 0], [b0 + 0.46, 1.46, 0], [mid - 0.21, 1.46, 0], [mid + 0.16, 1.46, 0], [mid + 0.52, 1.46, 0], [b1 - 0.19, 1.46, 0], [mid, 1.55, 1], [mid, 1.74, 1], [mid, 1.92, 1], [mid, 2.12, 1]], { z: dp, at: (_x, y) => pic(100 + 0.95 * (y < 0.3 ? 0 : y < 0.5 ? 1 : y < 1.4 ? 2 : 3)), until: pic(105) })
+  // The panels wait beside the chimney on foam, the fire stays covered until the last one hangs
+  for (const [l, a, b] of [[[7, 6, 5, 4], 98.5, 101.9], [[7, 6], 101.9, 102.85]] as [number[], number, number][]) { const q = fin.leaningSlabs(stage, M.stone, (b1 - b0) / 2, 0.76, l.map((i) => SLAB[i]), { cups: true }); q.position.set(7.02, FF, 0); g.add(q); stage.show(q, pic(a), pic(b)) }
+  const cover = fin.fireCover(stage, 2 * fw - 0.012, fy1 - fy0 - 0.01); cover.position.set(mid, (fy0 + fy1) / 2, 0.2925); g.add(cover); stage.show(cover, pic(99), pic(104))
   fire({ m, stage, place, glow }, g, mid, fy0 + 0.05, fw)
   place(F.television(stage, 1.72).add(M.black, at(softBox(1.05, 0.06, 0.075, 0.02), 0, -0.58, 0.045)), { in: [0.862, 0.885] }, [mid, 1.44, dp], 0, g)
 
   // Side bays: low cabinets, slatted oak back, lit shelves
-  const slats: FieldItem[] = [], back = new Parts(), glows: THREE.BufferGeometry[] = []
+  const slats: FieldItem[] = [], glows: THREE.BufferGeometry[] = []
   const base0 = new Parts(), ledge = new Parts(), sh = new Parts(), bays: V2[] = []
   ;[[xa, b0], [b1, xb]].forEach(([a, b], i) => {
     const w = b - a, c = (a + b) / 2, base = 0.66
     bays.push([a, w]); base0.put(F.baseCabinets(stage, [{ w: w - 0.004, kind: 'doors' }], { paint: M.cabinet, metal: M.brass, h: base - 0.036, d: 0.42, toe: 0.08 }), [a + 0.002, FF, 0])
     const n = Math.floor((w - 0.02) / 0.042); for (let q = 0; q < n; q++) slats.push({ p: [a + 0.016 + (q + 0.5) * ((w - 0.03) / n), (LOW + base) / 2, 0.026], in: on(103 + i + q / n).in })
-    back.add(M.void, at(box(w - 0.004, LOW - base, 0.014, { bevel: 0 }), c, (LOW + base) / 2, 0.008))
+    place(fin.slatBack(stage, w - 0.004, LOW - base, n, i + 1), on(102.6), [c, (LOW + base) / 2, 0.008], 0, g)
     // Shelves die into the stone on one side and into an oak end panel on the other; the right one is scribed to the side wall
     const e0 = i ? a + 0.001 : a, e1 = i ? 7.576 : b - 0.001, ec = (e0 + e1) / 2, ew = e1 - e0, l0 = i ? e0 : a - 0.02, l1 = i ? 7.5985 : e1
     ledge.add(M.oak, at(box(l1 - l0, 0.036, 0.44, { bevel: 0.002, grain: 'x', uv: [i, 0.2] }), (l0 + l1) / 2, base - 0.006, 0.22))
@@ -947,7 +1062,7 @@ function mediaWall({ m, stage, M, frames, led, place, glow }: Kit) {
   const birch = m.surface('birch'); bays.forEach(([x, w], i) => { const [fr, inside] = fit.openBox({ w: w - 0.004, y0: FF, y1: FF + 0.624, d: 0.42, toe: 0.08, mid: true }), o = new THREE.Group(); o.add(stage.mesh(fr, M.cabinet), stage.mesh(inside, birch)); o.position.x = x + 0.002; g.add(o); stage.show(o, pic(102.5 + i * 0.5), pic(106)) })
   const lv = fit.level(stage, 0.6); lv.position.set(xa + 0.5, FF + 0.627, 0.3); g.add(lv); stage.show(lv, pic(102.5), pic(105))
   stage.field(box(0.028, LOW - 0.66, 0.018, { bevel: 0.002, grain: 'y' }), M.oak, slats, { uvJitter: [2.4, 0.6] }, g)
-  place(back, on(102.6), [0, 0, 0], 0, g); g.add(glowLayer(stage, glows, lit))
+  g.add(glowLayer(stage, glows, lit))
 
   // Things on the shelves: few, grouped, no two alike
   const o = new Parts(), clayware = F.glaze(stage), y1 = 0.672, y2 = 1.078, y3 = 1.478, y4 = 1.878, z = 0.17, pot = (...a: Parameters<typeof F.pot>) => F.pot(...a)
@@ -960,13 +1075,18 @@ function mediaWall({ m, stage, M, frames, led, place, glow }: Kit) {
   lean(0.24, 0.31, 2, M.black, xa + 0.78, y3, -0.05); lean(0.22, 0.3, 1, M.oak, xb - 0.24, y2, 0.06); lean(0.19, 0.25, 0, M.brass, xb - 0.15, y4, -0.04)
   place(o, { in: [0.88, 0.905] }, [0, 0, 0], 0, g)
   place(F.plant(stage, { kind: 'trail', h: 0.34, seed: 4, pot: m.surface('plaster', { color: '#e9e3d6' }) }), { in: [0.885, 0.91] }, [b1 + 0.25, y3, z], 0, g)
-  place(new Parts().add(clayware, F.pot('crock', 0.85, '#2a2e2f', '#5a4a3e', { line: 0.08, seed: 52 })).add(m.plain({ color: '#64724d', rough: 0.85 }), at(F.branches(9, 0.2, 16), 0, 0.045, 0)), { in: [0.885, 0.91] }, [xa + 0.22, y4, z], 0, g)
+  const sprig = bench.cutBranches(stage, [['branch-g', 0.36, 0.003, 0, 0.9, [0.05, 0, -0.1]]], 0.14, 0.04), crock = new Parts().add(clayware, F.pot('crock', 0.85, '#2a2e2f', '#5a4a3e', { line: 0.08, seed: 52 })); if (sprig) place(sprig, { in: [0.885, 0.91] }, [xa + 0.22, y4 + 0.012, z], 0, g); else crock.add(m.plain({ color: '#64724d', rough: 0.85 }), at(F.branches(9, 0.2, 16), 0, 0.045, 0))
+  place(crock, { in: [0.885, 0.91] }, [xa + 0.22, y4, z], 0, g)
 }
 /** Linear electric fire: three uneven sheets of flame standing in a bed of crushed glass and charred splits, part of it glowing, behind a clear front. */
 function fire({ m, stage, place, glow }: Pick<Kit, 'm' | 'stage' | 'place' | 'glow'>, g: THREE.Group, x: number, y: number, fw: number) {
-  const w = 2 * fw - 0.03, f = F.flameLayer(stage, [at(F.flameSheet(w, 17, 0.07, 0.2, 5, 0.42), 0, 0, 0.105), at(F.flameSheet(w, 21, 0.05, 0.165, 11, 0.62), 0, 0, 0.165), at(F.flameSheet(w, 19, 0.03, 0.105, 23, 0.6), 0, 0, 0.215)], lit); f.position.set(x, y + 0.004, 0); g.add(f)
+  // Nobody lights it while there is still tile dust about. After that no two pictures show the same flames: six fires take turns, one to a picture
+  const w = 2 * fw - 0.03, fires = 6, burn = (p: number) => (p < pic(111) ? 0 : lit(p))
+  for (let i = 0; i < fires; i++) {
+    const e = 1 + 0.16 * Math.sin(i * 2.4 + 1), f = F.flameLayer(stage, [at(F.flameSheet(w, 15 + ((i * 3) % 5), 0.06 * e, 0.2 * e, 5 + i * 31, 0.42), 0, 0, 0.105), at(F.flameSheet(w, 19 + ((i * 2) % 5), 0.05, 0.165 * e, 11 + i * 17, 0.62), 0, 0, 0.165), at(F.flameSheet(w, 17 + (i % 4), 0.03, 0.105 * (2 - e), 23 + i * 13, 0.6), 0, 0, 0.215)], (p) => (Math.floor(p * 126 + 0.5) % fires === i ? burn(p) : 0)); f.position.set(x, y + 0.004, 0); g.add(f)
+  }
   // Crushed glass: most of it dark and only catching the light, the rest lit from below, four steps from dull red to nearly white
-  const r = rng(6), bed = new Parts(), dark = [m.plain({ color: '#141110', rough: 0.09 }), m.plain({ color: '#3a322b', rough: 0.12 }), m.plain({ color: '#231d1a', rough: 0.07 })], hot = [glow('#6a1a06', 0.32, { base: '#1c100b' }), glow('#c8480f', 0.5, { base: '#1c100b' }), glow('#ff8426', 1.05, { base: '#1c100b' }), glow('#ffb765', 2.6, { base: '#1c100b' })]
+  const r = rng(6), bed = new Parts(), dark = [m.plain({ color: '#141110', rough: 0.09 }), m.plain({ color: '#3a322b', rough: 0.12 }), m.plain({ color: '#231d1a', rough: 0.07 })], hot = [glow('#6a1a06', 0.32, { base: '#1c100b' }), glow('#c8480f', 0.5, { base: '#1c100b' }), glow('#ff8426', 1.05, { base: '#1c100b' }), glow('#ffb765', 2.6, { base: '#1c100b' })]; stage.tween((p) => { if (p < pic(111)) for (const q of hot) q.emissiveIntensity = 0 })
   for (let i = 0; i < 330; i++) {
     const X = x + (r() - 0.5) * (2 * fw - 0.06), Z = 0.085 + r() * 0.185, near = Math.exp(-(((Z - 0.165) / 0.06) ** 2)) * (0.6 + 0.4 * Math.sin(X * 11)), k = r(), q = new THREE.IcosahedronGeometry(0.0095 + r() * 0.009, 0); q.scale(1, 0.55 + r() * 0.5, 0.7 + r() * 0.6)
     bed.add(k < 0.13 * near ? hot[3] : k < 0.3 * near ? hot[2] : k < 0.52 * near ? hot[1] : k < 0.72 * near ? hot[0] : dark[Math.floor(r() * 3)], at(q, X, y + 0.004 + r() * 0.012, Z, r() * 6, r() * 6, r() * 6))
@@ -979,24 +1099,24 @@ function fire({ m, stage, place, glow }: Pick<Kit, 'm' | 'stage' | 'place' | 'gl
   }
   place(bed, { in: [0.8, 0.81] }, [0, 0, 0], 0, g)
   place(new Parts().add(m.glass({ tint: '#f2f2ee', opacity: 0.05, rough: 0.012 }), plane(2 * fw - 0.006, 0.282)), { in: [0.82, 0.83] }, [x, y + 0.143, 0.291], 0, g)
-  tape(stage, g, [x - fw + 0.06, y + 0.075, 0.2], [x + fw - 0.06, y + 0.075, 0.2], '#ff8b3d', 0.42, lit, [0, -0.25, 1])
+  tape(stage, g, [x - fw + 0.06, y + 0.075, 0.2], [x + fw - 0.06, y + 0.075, 0.2], '#ff8b3d', 0.42, burn, [0, -0.25, 1])
 }
 
 function wetBar({ m, stage, M, frames, led, place, glow, style }: Kit) {
   const g = frames.bar.g, x0 = 1.13, L = 3.55 - x0, H = 0.87
   const look = { paint: M.cabinet, metal: M.brass, h: H, d: 0.6, on: glow('#fff0d8', 5), inside: glow('#e9dfc9', 0.22, { base: '#5f6568' }) }, units = [0.76, 0.46, L - 1.83]
-  place(F.baseCabinets(stage, [{ w: units[0], kind: 'doors', sink: true }, { w: units[1], kind: 'drawers' }, { w: units[2], kind: 'door' }], { ...look, ends: [false, true] }), on(109), [x0 + 0.61, FF, 0], 0, g); place(F.baseCabinets(stage, [{ w: 0.61, kind: 'fridge' }], { ...look, ends: [true, false] }).add(M.cabinet, at(F.shaker(0.598, H - 0.001, 0.014, 0.07), 0.0005, H / 2, 0.299, 0, -Math.PI / 2)), on(110), [x0, FF, 0], 0, g)
-  // Boxes set and joined first, a thin pattern of the top taken off them, stone, tile, then doors and fridge
+  place(F.baseCabinets(stage, [{ w: units[0], kind: 'doors', sink: true }, { w: units[1], kind: 'drawers' }, { w: units[2], kind: 'door' }], { ...look, ends: [false, true] }), on(111), [x0 + 0.61, FF, 0], 0, g); for (const empty of [true, false]) place(F.baseCabinets(stage, [{ w: 0.61, kind: 'fridge', empty }], { ...look, ends: [true, false] }).add(M.cabinet, at(F.shaker(0.598, H - 0.001, 0.014, 0.07), 0.0005, H / 2, 0.299, 0, -Math.PI / 2)), empty ? on(111, 113) : on(113), [x0, FF, 0], 0, g)
+  // Boxes set and joined first, a thin pattern of the top taken off them, stone, tile and grout; doors, pulls and the empty fridge only when the wet work is over, bottles last
   const birch = m.surface('birch'), put = (o: THREE.Object3D, pos: V3, a: number, b: number, rot: V3 = [0, 0, 0]) => { o.position.set(...pos); o.rotation.set(...rot); g.add(o); stage.show(o, pic(a), pic(b)) }; let ux = x0 + 0.61
-  units.forEach((w, i) => { const [fr, inside] = fit.openBox({ w: w - 0.002, y0: FF, y1: FF + H, d: 0.6, toe: 0.1, mid: i === 0, drawers: i === 1 ? 3 : 0 }), o = new THREE.Group(); o.add(stage.mesh(fr, M.cabinet), stage.mesh(inside, birch)); put(o, [ux, 0, 0], 102 + i * 0.6, 109); ux += w })
-  put(stage.mesh(box(0.018, H - 0.001, 0.58, { bevel: 0.001 }), M.cabinet), [x0 + 0.009, FF + H / 2, 0.29], 103, 110)
-  for (const x of [x0 + 1.37, x0 + 1.83]) put(fit.clamp(stage, 0.09), [x, FF + H - 0.03, 0.66], 102.6, 105); put(fit.level(stage, 0.9), [x0 + 1.5, FF + H + 0.001, 0.4], 103, 105); put(fit.template(stage, [[x0 - 0.02, 0, x0 + L, 0.63]]), [0, FF + H + 0.001, 0], 105, 106)
+  units.forEach((w, i) => { const [fr, inside] = fit.openBox({ w: w - 0.002, y0: FF, y1: FF + H, d: 0.6, toe: 0.1, mid: i === 0, drawers: i === 1 ? 3 : 0 }), o = new THREE.Group(); o.add(stage.mesh(fr, M.cabinet), stage.mesh(inside, birch)); put(o, [ux, 0, 0], 102 + i * 0.6, 111); ux += w })
+  put(stage.mesh(box(0.018, H - 0.001, 0.58, { bevel: 0.001 }), M.cabinet), [x0 + 0.009, FF + H / 2, 0.29], 103, 111)
+  for (const x of [x0 + 1.37, x0 + 1.83]) put(fit.clamp(stage, 0.09), [x, FF + H - 0.03, 0.66], 102.6, 105); put(fit.level(stage, 0.9), [x0 + 1.5, FF + H + 0.001, 0.4], 103, 105); put(fin.stickPattern(stage, [x0 - 0.02, 0.002, x0 + L, 0.63], { seed: 2, notes: [['FRONT', x0 + 0.42, 0.61], ['SINK CL', x0 + 0.74, 0.611], ['WALL', x0 + 1.5, 0.045, 0]] }), [0, FF + H + 0.001, 0], 105, 106)
   // Quartz top with a real sink cut-out, tile to the soffit
   const top = wall(L + 0.02, 0.63, 0.03, [[0.78, 0.13, 1.2, 0.5]]); top.rotateX(-Math.PI / 2); const sx = x0 + 0.99
   const c = new Parts().add(M.quartz, at(metricUV(top, 'x'), x0 - 0.02, H + FF + 0.015, 0.63))
   c.put(F.basin(stage, 0.426, 0.376, 0.19, M.steel), [sx - 0.02, H + FF - 0.0005, 0.315])
   place(new Parts().add(M.brass, at(F.faucet(0.33), sx - 0.02, H + FF + 0.03, 0.075)), on(111), [0, 0, 0], 0, g)
-  place(c, on(106), [0, 0, 0], 0, g)
+  place(c, on(106), [0, 0, 0], 0, g); place(bench.sinkUnderside(stage, 0.426, 0.376, 0.19), on(107), [sx - 0.02, H + FF - 0.0005, 0.315], 0, g)
   const zel = m.surface('barTile', style === 'bar' ? { cA: '#33524a', cB: '#24403a', cC: '#6f6a5e' } : {}), y0 = H + FF + 0.03, full = LOW - y0, tile = skin(stage, panel(L, full), zel, [x0, y0, 0.009]); g.add(tile); stage.show(tile, pic(110))
   // four-inch tile, a few rows a day, mortar combed on ahead of it and spacers left in
   for (const [i, n] of [3, 7, 11].entries()) { const part0 = skin(stage, panel(L, n * 0.1), zel, [x0, y0, 0.009]); g.add(part0); stage.show(part0, pic(107 + i), pic(108 + i)); const bed = fit.mortarBed(stage, x0 + 0.02, y0 + n * 0.1, x0 + L * 0.8, Math.min(LOW - 0.02, y0 + n * 0.1 + 0.26), { z: 0.001, seed: 5 + i }); g.add(bed); stage.show(bed, pic(107 + i), pic(108 + i)) }
@@ -1007,14 +1127,16 @@ function wetBar({ m, stage, M, frames, led, place, glow, style }: Kit) {
   place(sh, on(111), [0, 0, 0], 0, g)
   const warm = style === 'bar' ? '#7f8f68' : '#ffc793' // lamp colour times tile colour
   g.add(glowLayer(stage, [...[[y1, 0.48], [y2, 0.34]].map(([y, h]) => at(wash(w, h, warm, { strength: 0.6, reach: 0.12, ends: 0.3, edge: 0 }), mid, y - 0.022, 0.0135, 0, 0, Math.PI)), at(wash(w, 0.4, warm, { strength: 0.55, reach: 0.12, ends: 0.3, edge: 0 }), mid, y2 + 0.022, 0.0135)], (p) => (p < pic(111) ? 0 : lit(p))))
-  tape(stage, g, [x0 + 0.07, FF + H - 0.05, 0.535], [x0 + 0.54, FF + H - 0.05, 0.535], '#ffe9cc', 0.8, (p) => (p < pic(110) ? 0 : lit(p)), [0, -1, -0.45]) // lamp behind the head of the cooler door
+  tape(stage, g, [x0 + 0.07, FF + H - 0.05, 0.535], [x0 + 0.54, FF + H - 0.05, 0.535], '#ffe9cc', 0.8, (p) => (p < pic(111) ? 0 : lit(p)), [0, -1, -0.45]) // lamp behind the head of the cooler door
+  // While the wall is tiled and grouted the new stone lies under taped paper, sagging a little over the sink; pieces cut for the ends wait on it
+  const over = bench.benchPaper(stage, L - 0.06, 0.585, { mud: '#b8b5ad', seed: 4, spots: 90, work: [[-0.75, -0.2, 0.3], [0.1, -0.22, 0.34], [0.8, -0.18, 0.3]], wet: [[0.35, 0.02, 0.11]], sag: [sx - 0.02 - x0 - L / 2, 0, 0.42, 0.37], joint: 0.3 }); put(over, [x0 + L / 2, H + FF + 0.0301, 0.322], 107, 111)
   // Bottles, glasses and bar tools: few of each, set down by hand and not by ruler
   const items = new THREE.Group(), r = rng(5), up = H + FF + 0.0305, s1 = y1 + 0.0212, s2 = y2 + 0.0212, clayware = F.glaze(stage)
   const o = F.bottles(stage, [
-    { at: [a + 0.1, s1, 0.12], kind: 'whiskey', label: 0, turn: 0.35 }, { at: [a + 0.215, s1, 0.15], kind: 'gin', label: 2, turn: -0.2 }, { at: [a + 0.32, s1, 0.1], kind: 'amaro', label: 5, turn: 0.15 }, { at: [a + 0.41, s1, 0.155], kind: 'whiskey', label: 1, turn: -0.45 },
-    { at: [b - 0.5, s1, 0.12], kind: 'burgundy', label: 4, turn: 0.2 }, { at: [b - 0.385, s1, 0.14], kind: 'bordeaux', label: 3, turn: -0.3 }, { at: [b - 0.19, s1, 0.13], kind: 'decanter' }, { at: [x0 + 1.62, up, 0.13], kind: 'bordeaux', label: 7, turn: 0.5 }, { at: [x0 + 1.735, up, 0.185], kind: 'gin', label: 6, turn: 0.1 },
+    { at: [a + 0.1, s1, 0.12], kind: 'whiskey', label: 0, turn: 0.35, fill: 0.62 }, { at: [a + 0.215, s1, 0.15], kind: 'gin', label: 2, turn: -0.2, fill: 0.7 }, { at: [a + 0.32, s1, 0.1], kind: 'amaro', label: 5, turn: 0.15 }, { at: [a + 0.41, s1, 0.155], kind: 'whiskey', label: 1, turn: -0.45, fill: 1.08 },
+    { at: [b - 0.5, s1, 0.12], kind: 'burgundy', label: 4, turn: 0.2 }, { at: [b - 0.385, s1, 0.14], kind: 'bordeaux', label: 3, turn: -0.3 }, { at: [b - 0.19, s1, 0.13], kind: 'decanter' }, { at: [x0 + 1.62, up, 0.13], kind: 'bordeaux', label: 7, turn: 0.5, fill: 0.55, open: true }, { at: [x0 + 1.735, up, 0.185], kind: 'gin', label: 6, turn: 0.1, fill: 0.85 },
   ])
-  F.glasses(stage, 'wine', [[a + 0.11, s2, 0.12], [a + 0.215, s2, 0.165], [a + 0.325, s2, 0.105], [a + 0.43, s2, 0.15], [a + 0.545, s2, 0.12]], items); F.glasses(stage, 'rocks', [[b - 0.55, s2, 0.13], [b - 0.45, s2, 0.165], [b - 0.345, s2, 0.12]], items)
+  F.glasses(stage, 'wine', [[a + 0.2, s2, 0.085], [a + 0.29, s2, 0.12], [a + 0.21, s2, 0.175]], items); F.glasses(stage, 'rocks', [[b - 0.55, s2, 0.1], [b - 0.462, s2, 0.112], [b - 0.505, s2, 0.19], [b - 0.415, s2, 0.195]], items)
   // Cutting boards leaning on the tile, a cocktail shaker, stoneware
   o.add(M.oak, at(box(0.27, 0.38, 0.02, { bevel: 0.005, grain: 'y' }), x0 + 0.2, up + 0.189, 0.057, -0.12)).add(m.surface('oakNatural', { color: '#94705a', rough: 1.1 }), at(box(0.2, 0.29, 0.018, { bevel: 0.005, grain: 'y', uv: [0.4, 0.1] }), x0 + 0.27, up + 0.1445, 0.092, -0.14, 0, 0.0))
   o.add(M.steel, at(lathe([[0, 0], [0.029, 0], [0.031, 0.003], [0.0405, 0.13], [0.0408, 0.134], [0.0395, 0.137], [0.037, 0.156], [0.026, 0.174], [0.0205, 0.18], [0.0205, 0.205], [0.018, 0.21], [0, 0.211]], 36, 0.5), x0 + 0.44, up, 0.17))
@@ -1027,28 +1149,47 @@ function island({ m, stage, M, place, glow }: Kit) {
   const x0 = -3.42, x1 = -1.41, z0 = 0.42, z1 = 1.02, h = 0.93, cx = (x0 + x1) / 2, L = x1 - x0, p = new Parts(), top = new Parts(), t = 0.04
   const slab = m.copy(M.quartz); slab.name = 'quartzVein'; top.add(slab, at(waterfall(L, z1 - z0, h - FF, t, [2.45, 0.9]), cx, FF, (z0 + z1) / 2))
   p.add(M.cabinet, at(box(L - 2 * t, h - t - FF, z1 - 0.7, { bevel: 0 }), cx, (h - t + FF) / 2, (z1 + 0.68) / 2)).add(M.void, at(box(L - 2 * t, 0.09, 0.02, { bevel: 0 }), cx, 0.055, 0.672))
-  place(p, on(104)); place(top, on(107))
+  place(p, on(107)); place(top, on(107))
   const show = (o: THREE.Object3D, pos: V3, a: number, b: number) => { o.position.set(...pos); stage.group.add(o); stage.show(o, pic(a), pic(b)) }, ply = m.surface('birch')
   // a low 2x4 wall carries the overhang, open cabinet boxes stand behind it, then plywood goes over the studs
   const a0 = x0 + t, W3 = (L - 2 * t) / 3, H = h - t - FF - 0.002, y0 = FF + 0.001, birch = m.surface('birch', { normal: 0.4 }), stick = (x: number, y: number, l: number, up: boolean) => at(up ? box(0.038, l, 0.088, { bevel: 0, grain: 'y', uv: [x, 0.3] }) : box(l, 0.038, 0.088, { bevel: 0, grain: 'x', uv: [y, 0.1] }), x, y, 0.739)
-  const posts = [a0 + 0.019, a0 + 0.425, a0 + 0.832, a0 + 1.238, a0 + 1.645, x1 - t - 0.019]
-  show(stage.mesh(merge([stick(cx, y0 + 0.019, L - 2 * t, false), stick(cx, y0 + H - 0.019, L - 2 * t, false), ...posts.map((x) => stick(x, y0 + H / 2, H - 0.077, true))]), m.surface('pine')), [0, 0, 0], 102.5, 104)
-  show(stage.mesh(merge([0, 1, 2].flatMap((i) => { const c = a0 + (i + 0.5) * W3, w = W3 - 0.003, b = (l: number, k: number, d: number, x: number, y: number, z: number) => at(box(l, k, d, { bevel: 0.0005, grain: k > l ? 'y' : 'x', uv: [i * 0.7, y] }), x, y0 + y, z); return [b(0.018, H, 0.21, c - w / 2 + 0.009, H / 2, 0.895), b(0.018, H, 0.21, c + w / 2 - 0.009, H / 2, 0.895), b(w - 0.036, 0.018, 0.21, c, 0.1, 0.895), b(w - 0.036, 0.018, 0.19, c, 0.45, 0.885), b(w - 0.036, 0.018, 0.09, c, H - 0.009, 0.95), b(w - 0.036, H - 0.1, 0.006, c, H / 2 + 0.05, 0.793)] })), birch), [0, 0, 0], 102.5, 104)
-  show(stage.mesh(at(box(1.2192, H, 0.0127, { bevel: 0, grain: 'x' }), a0 + 0.6096, y0 + H / 2, 0.688), ply), [0, 0, 0], 103, 104); show(fit.template(stage, [[x0, z0, x1, z1]]), [0, h - t + 0.001, 0], 105.5, 107)
+  const posts = [a0 + 0.019, a0 + 0.4064, a0 + 0.8128, a0 + 1.2192, a0 + 1.6256, x1 - t - 0.019]
+  show(stage.mesh(merge([stick(cx, y0 + 0.019, L - 2 * t, false), stick(cx, y0 + H - 0.019, L - 2 * t, false), ...posts.map((x) => stick(x, y0 + H / 2, H - 0.077, true))]), m.surface('pine')), [0, 0, 0], 102.5, 107)
+  show(stage.mesh(merge([0, 1, 2].flatMap((i) => { const c = a0 + (i + 0.5) * W3, w = W3 - 0.003, b = (l: number, k: number, d: number, x: number, y: number, z: number) => at(box(l, k, d, { bevel: 0.0005, grain: k > l ? 'y' : 'x', uv: [i * 0.7, y] }), x, y0 + y, z); return [b(0.018, H, 0.21, c - w / 2 + 0.009, H / 2, 0.895), b(0.018, H, 0.21, c + w / 2 - 0.009, H / 2, 0.895), b(w - 0.036, 0.018, 0.21, c, 0.1, 0.895), b(w - 0.036, 0.018, 0.18, c, 0.45, 0.89), b(w - 0.036, 0.018, 0.09, c, H - 0.009, 0.95), b(w - 0.036, H - 0.1, 0.006, c, H / 2 + 0.05, 0.793)] })), birch), [0, 0, 0], 102.5, 107)
+  // sheathing goes on over the studs, screwed off, and stays: the oak and the stone cover it, nothing is painted first
+  const S1 = 1.2192, S2 = L - 2 * t - S1 - 0.003, sheath = (x: number, w: number, a: number, o: Parameters<typeof fin.sheathed>[4]) => show(fin.sheathed(stage, w, H, posts.filter((q) => q > x - w / 2 - 0.01 && q < x + w / 2 + 0.01).map((q) => Math.max(-w / 2 + 0.012, Math.min(w / 2 - 0.012, q - x))), o), [x, y0 + H / 2, 0.688], a, 107)
+  sheath(a0 + S1 / 2, S1, 103, { uv: [0.3, 0.4], stamp: [0.2, 0.18], marks: true, seed: 3 }); sheath(a0 + S1 + 0.003 + S2 / 2, S2, 104, { uv: [1.9, 1.1], color: '#f3e9da', seed: 5, marks: true })
+  const end = fin.sheathed(stage, 0.32, H, [-0.147, 0.147], { uv: [1.2, 0.2], color: '#f8f0e4', seed: 7 }); end.rotation.y = -Math.PI / 2; show(end, [x1 - t + 0.0064, y0 + H / 2, 0.8545], 104, 107)
+  // plywood deck with flat steel let into it for the overhang; the top is measured on that, then the stone comes
+  const [df, dd] = fin.plyGeo(L - 2 * t, 0.316, 0.019, [0.5, 0.7]); for (const [q, c] of [[df, '#ffffff'], [dd, '#9a7a54']] as const) show(stage.mesh(q.rotateX(-Math.PI / 2), q === df ? m.surface('subfloor', fin.PLY(c)) : m.surface('pineOld', { color: c })), [cx, h - t - 0.0098, 0.8535], 104, 107)
+  const irons = [a0 + 0.22, a0 + 0.72, a0 + 1.22, a0 + 1.72]; show(stage.mesh(merge(irons.map((x) => at(fin.flatBracket(), x, 0, 0))), m.surface('brushed', { color: '#6a6a69', rough: 1.6 })), [0, h - t - 0.0002, 0.71], 104, 200); stage.field(cyl(0.0075, 0.0075, 0.002, 16), m.plain({ color: '#8b8a84', rough: 0.4, metal: 0.8 }), irons.flatMap((x) => [0.74, 0.83, 0.91].map((z) => ({ p: [x + 0.012 * ((z * 100) % 2 ? 1 : -1), h - t + 0.0004, z] as V3 }))), { ...on(104, 107), castShadow: false })
+  show(stage.mesh(at(box(L - 2 * t, 0.087, 0.0165, { bevel: 0.0008 }), cx, 0.0565, 0.6697), m.surface('drywall', { color: '#33302d', rough: 0.9 })), [0, 0, 0], 104, 300)
+  show(fin.stickPattern(stage, [x0, z0, x1, z1], { seed: 4, notes: [['FRONT 10 O/H', cx + 0.2, z0 + 0.016, 1, Math.PI], ['LEG', x1 - 0.12, z0 + 0.016, 1, Math.PI], ['BACK', cx + 0.3, z1 - 0.046, 1, Math.PI]] }), [0, h - t + 0.0016, 0], 105, 106)
   // Meanwhile the new top is the tile setter's bench: board over the stone, a box of tile, mortar, laser on its stand behind
-  const kraft = m.surface('kraft'), tile = m.surface('barTile'), y = h + 0.003; show(stage.mesh(box(1.75, 0.003, 0.46, { bevel: 0 }), kraft), [-2.4, h + 0.0015, 0.74], 107, 111); show(fit.carton(stage, 0.34, 0.13, 0.26, { open: true }), [-2.72, y, 0.8], 107, 110); for (const [mud, a, b] of [['#d6d4cf', 107, 110], ['#8f9698', 110, 111]] as const) { const pail = job.bucket(stage, '#e8e6df', { mud }); pail.scale.setScalar(0.6); show(pail, [-1.68, y, 0.82], a, b) }
-  show(stage.mesh(merge(Array.from({ length: 9 }, (_, i) => at(box(0.099, 0.009, 0.099, { bevel: 0.001, uv: [i * 0.1, 0] }), Math.floor(i / 5) * 0.125, 0.005 + (i % 5) * 0.0094, (i % 3) * 0.004, 0, (i % 4) * 0.05))), tile), [-2.3, y, 0.66], 107, 110); const comb = low.tileTools(stage, 'notched'), rubber = low.tileTools(stage, 'grout'); comb.rotation.y = 1.9; rubber.rotation.y = 0.7; show(comb, [-1.98, y, 0.76], 107, 110); show(rubber, [-2.0, y, 0.74], 110, 111); show(stage.mesh(softBox(0.15, 0.045, 0.1, 0.014), m.plain({ color: '#d9b04a', rough: 0.95 })), [-2.35, y + 0.0225, 0.72], 110, 111)
-  show(fit.tripod(stage, 1.15), [-2.55, FF, 1.5], 107, 110); show(fit.laser(stage, [[[ST.x1 - 1.036, 1.217, MECH - 0.0145], [R[0] + 0.004, 1.217, MECH - 0.0145]], [[R[0] + 0.004, 1.217, MECH - 0.015], [R[0] + 0.004, 1.217, 0.42]]]), [0, 0, 0], 107, 110)
+  // Paper taped over the stone first. Setting days: thinset in a small pail, notched trowel, tile, rinse water and sponge. Grouting day: the same place, other mud, a rubber float.
+  const tile = m.surface('barTile'), y = h + 0.003, px = -2.4, pz = 0.735, mud = '#b8b5ad', cement = '#8d9091', set = (o: THREE.Object3D, x: number, z: number, ry: number, a: number, b: number, lift = 0) => { o.rotation.y = ry; show(o, [x, y - 0.001 + lift, z], a, b) }
+  const paper = (grouting: boolean) => { const o = bench.benchPaper(stage, 1.78, 0.485, { mud: grouting ? '#a3a39f' : mud, seed: 9, spots: grouting ? 95 : 60, joint: -0.44, work: [[0.72, 0.03, 0.17], [0.36, 0, 0.2]], flat: [[-1.68 - px, 0.8 - pz, 0.13], [-1.99 - px, 0.74 - pz, 0.17], [-2.3 - px, 0.68 - pz, 0.16], [-2.7 - px, 0.8 - pz, 0.19], [-3.04 - px, 0.73 - pz, 0.13]], rings: [[-1.68 - px, 0.8 - pz, 0.1], [-1.74 - px, 0.72 - pz, 0.1], [-3.0 - px, 0.77 - pz, 0.1]], wet: grouting ? [[-2.36 - px, 0.7 - pz, 0.13], [-3.0 - px, 0.75 - pz, 0.15]] : [[-3.0 - px, 0.75 - pz, 0.14]] }); o.rotation.y = 0.008; show(o, [px, h + 0.0001, pz], grouting ? 110 : 107, grouting ? 111 : 110) }
+  // the setter has crossed the floor paper with mortar on his boots
+  show(bench.mudPrints(stage, [[-1.62, -0.36, 3.0, 1, 1], [-2.2, -0.24, 3.05, -1, 0.85], [-2.78, -0.44, 3.2, 1, 0.7], [-3.3, -0.36, 3.3, -1, 0.6], [-2.5, -0.62, 0.4, 1, 0.75], [-1.95, -0.58, 0.2, -1, 0.6]], '#bdb9af'), [0, FF + 0.0034, 0], 107, 111)
+  paper(false); paper(true); show(fit.carton(stage, 0.34, 0.13, 0.26, { open: true }), [-2.7, y, 0.8], 107, 110)
+  set(bench.pail(stage, { mud, dry: '#c0bdb5', tool: true, seed: 3 }), -1.68, 0.8, 2.5, 107, 110); set(bench.pail(stage, { mud: cement, dry: '#a9aaa6', level: 0.1, seed: 6 }), -1.68, 0.8, 2.2, 110, 111); set(bench.pail(stage, { mud: '#8b887f', water: true, level: 0.15, seed: 8 }), -3.04, 0.73, 1.2, 107, 111)
+  show(stage.mesh(merge(Array.from({ length: 9 }, (_, i) => at(box(0.099, 0.009, 0.099, { bevel: 0.001, uv: [i * 0.1, 0] }), Math.floor(i / 5) * 0.125, 0.005 + (i % 5) * 0.0094, (i % 3) * 0.004, 0, (i % 4) * 0.05))), tile), [-2.36, y, 0.68], 107, 110)
+  set(bench.notchedTrowel(stage, mud, '#c0bdb5'), -1.99, 0.74, 1.9, 107, 110); set(bench.groutFloat(stage, '#a3a5a3'), -2.0, 0.74, 0.7, 110, 111); set(bench.sponge(stage, '#8f897a'), -2.36, 0.7, 0.35, 110, 111)
+  // The laser stands in the aisle behind and looks into the corner, so one level line runs along both walls
+  show(fit.tripod(stage, 1.15, -0.72), [-2.55, FF, 1.5], 107, 110); show(fit.laser(stage, [[[ST.x1 - 1.036, 1.217, MECH - 0.0145], [R[0] + 0.004, 1.217, MECH - 0.0145]], [[R[0] + 0.004, 1.217, MECH - 0.015], [R[0] + 0.004, 1.217, 0.42]]], '#b81d12'), [0, 0, 0], 107, 110)
   const n = Math.floor((L - 2 * t) / 0.042), sl: FieldItem[] = Array.from({ length: n }, (_, i) => ({ p: [x0 + t + (i + 0.5) * ((L - 2 * t) / n), (h - t + 0.1) / 2, 0.67], in: on(104 + (i / n) * 2.4).in }))
-  stage.field(box(0.03, h - t - 0.1, 0.022, { bevel: 0.003, grain: 'y' }), M.oak, sl, { uvJitter: [2.4, 0.6] })
+  stage.field(box(0.03, h - t - 0.1, 0.022, { bevel: 0.003, grain: 'y' }), M.oak, sl, { uvJitter: [2.4, 0.6] }); stage.field(box((L - 2 * t) / n + 0.0002, h - t - 0.1, 0.0012, { bevel: 0 }), m.surface('drywall', { color: '#423e3b', rough: 0.94 }), sl.map((q) => ({ p: [q.p[0], q.p[1], 0.681] as V3, in: q.in })), { castShadow: false }) // black felt the slats come glued to
   const seat = m.surface('leather', { cA: '#96633c', cB: '#754926', sheen: 0.2 })
-  const st = new Parts(), one = F.stool({ seat, frame: M.black }); [cx - 0.61, cx, cx + 0.6].forEach((x, i) => st.put(one, [x, FF, 0.36 + (i % 2) * 0.025], [-0.14, 0.05, 0.19][i])); place(st, { in: part(T.furnish as Win, 5, 10, 0.4) })
+  const st = new Parts(), one = F.stool({ seat, frame: m.plain({ color: '#191a1b', rough: 0.34, metal: 0.5 }) }); [cx - 0.61, cx, cx + 0.6].forEach((x, i) => st.put(one, [x, FF, 0.36 + (i % 2) * 0.025], [-0.14, 0.05, 0.19][i])); place(st, { in: part(T.furnish as Win, 5, 10, 0.4) })
   // Pendants under the oak beam
   const pd = new Parts(), gl = Object.assign(glow('#ffd9ac', 7), { name: 'bulb' }), hang = [cx - 0.5, cx + 0.5], globe = m.glass({ tint: '#efe9dc', opacity: 0.2, rough: 0.012 }), lampGlass = lathe([[0.0215, 0], [0.0225, -0.012], [0.045, -0.024], [0.078, -0.05], [0.0965, -0.085], [0.1, -0.118], [0.094, -0.148], [0.079, -0.172], [0.077, -0.1735]], 48, 1.4)
   for (const x of hang) pd.add(M.brass, at(lathe([[0, 0], [0.055, 0], [0.055, -0.006], [0.05, -0.014], [0.012, -0.018], [0.006, -0.03], [0, -0.03]].reverse() as [number, number][], 32, 0.5), x, LOW - 0.121, BEAM), at(cyl(0.0032, 0.0032, 0.32, 8), x, LOW - 0.31, BEAM), at(lathe([[0, 0.03], [0.008, 0.028], [0.016, 0.012], [0.024, 0.004], [0.0245, -0.014], [0.018, -0.016], [0.0165, -0.034], [0, -0.034]].reverse() as [number, number][], 28, 0.5), x, LOW - 0.478, BEAM)).add(gl, at(lathe([[0.0125, 0], [0.013, -0.012], [0.02, -0.028], [0.0285, -0.046], [0.03, -0.06], [0.026, -0.075], [0.014, -0.0865], [0, -0.089]].reverse() as [number, number][], 24, 1.2), x, LOW - 0.512, BEAM)).add(globe, at(lampGlass.clone(), x, LOW - 0.482, BEAM))
   place(pd, on(111)) // hung once the dusty work is over; capped wires until then
   for (const x of hang) { const w = demo.whip(stage); w.rotation.x = Math.PI; show(w, [x, LOW - 0.121, BEAM], 100, 111) }
-  const tr = new Parts().add(M.oak, at(lathe([[0, 0], [0.17, 0], [0.18, 0.008], [0.18, 0.028], [0.172, 0.028], [0.168, 0.012], [0, 0.012]], 48), -2.3, h, 0.76)).add(F.glaze(stage), at(F.pot('urn', 1.02, '#d9cfba', '#8f6a4c', { line: 0.42, seed: 31, speck: 0.05 }), -2.36, h + 0.012, 0.79)).add(m.plain({ color: '#7d8a5c', rough: 0.8 }), at(F.branches(9, 0.42, 5), -2.36, h + 0.2, 0.79))
+  const tr = new Parts().add(M.oak, at(lathe([[0, 0], [0.17, 0], [0.18, 0.008], [0.18, 0.028], [0.172, 0.028], [0.168, 0.012], [0, 0.012]], 48), -2.3, h, 0.76)).add(F.glaze(stage), at(F.pot('urn', 1.02, '#d9cfba', '#8f6a4c', { line: 0.42, seed: 31, speck: 0.05 }), -2.36, h + 0.012, 0.79))
+  // Two cut branches with their leaves, leaning on the rim, feet down in the vase; drawn stems only where the scans are not loaded
+  const bunch = bench.cutBranches(stage, [['branch-f', 0.62, 0.006, -0.004, 0.6, [0.06, 0, -0.16]], ['branch-g', 0.68, -0.012, 0.007, 2.1, [-0.1, 0, 0.13]]], 0.216, 0.05)
+  if (bunch) place(bunch, { in: [0.885, 0.91] }, [-2.36, h + 0.026, 0.79]); else tr.add(m.plain({ color: '#7d8a5c', rough: 0.8 }), at(F.branches(9, 0.42, 5), -2.36, h + 0.2, 0.79))
   place(tr, { in: [0.885, 0.91] })
 }
 
@@ -1182,7 +1323,7 @@ function story({ stage, style }: Kit): SceneInstance {
     dims: [{ a: [-3.0, 0.006, -3.7], b: [-3.0, 0.006, 0.4], text: "13'-6\"" }, { a: [1.3, 0.006, -3.75], b: [1.3, 0.006, 3.75], text: "24'-11\"" }, { a: [-3.42, 0.006, 0.12], b: [-1.41, 0.006, 0.12], text: "6'-7\"" }],
   })
   const lamps = (p: number): Lamp[] => {
-    const l: Lamp[] = [], on = lit(p), bulbs = p < 0.545 ? 1 : 0, work = p < pic(42) ? 0 : 1 - seg(p, 0.69, 0.71), mid = seg(p, 0.69, 0.71) * (1 - on)
+    const l: Lamp[] = [], on = lit(p), bulbs = p < pic(DARK) ? 1 : 0, work = p < pic(42) || p >= pic(89) ? 0 : 1 - 0.4 * seg(p, 0.69, 0.7), mid = (p < pic(89) ? 0.4 * seg(p, 0.69, 0.7) : 1) * (1 - on)
     if (on > 0) {
       const c = '#ffecd8', a = (pos: V3, target: V3, intensity: number, shadow = false, angle = 0.95, color = c, stand = true) => l.push({ pos, target, intensity: intensity * on, shadow, angle, color, penumbra: 0.9, stand })
       if (style === 'bar') a([-1.35, 1.7, -1.7], [-1.35, 0, -1.7], 6.5, true, 1.25, '#ffe0b8', false); else a([-1.6, 2.44, -1.45], [-1.6, 0, -1.55], 17, true, 1.15); a([-2.7, 2.18, 1.3], [-2.8, 1.0, 2.3], 11, true, 1.15); a([1.9, 2.44, -0.6], [1.7, 0, -0.7], 13, true, 1.2)
@@ -1190,7 +1331,7 @@ function story({ stage, style }: Kit): SceneInstance {
       if (style === 'gym') a([-3, 2.08, 1.5], [-3, 0.4, 2.1], 11, false, 1.2, '#ffd9b0', false); else a([3.1, 2.2, 1.6], [2.4, 0, 2.9], 7)
     } else {
       // bare bulbs: a pool on the slab and a hot spot on the joists over each; next to a work light they hardly count
-      const dim = work > 0 ? 0.3 : 1; if (bulbs) BULBS.forEach(([x, z]) => l.push({ pos: [x, 2.37, z], target: [x, 0, z], intensity: 15 * dim, shadow: true, angle: 1.5, penumbra: 0.35, color: '#ffe0bc', distance: 9 }, { pos: [x, 2.365, z], target: [x, 3, z], intensity: 3.4 * dim, angle: 1.5, penumbra: 0.3, color: '#ffd9ab', distance: 3 }))
+      const dim = work > 0 ? 0.3 : 1; if (bulbs) BULBS.forEach(([x, z]) => l.push({ pos: [x, 2.37, z], target: [x, 0, z], intensity: 15 * dim, shadow: true, angle: 1.5, penumbra: 0.35, color: '#ffe0bc', distance: 9 }, { pos: p < pic(57) ? [x, 2.365, z] : [x + 0.15, 2.28, z - 0.03], target: p < pic(57) ? [x, 3, z] : [x + 0.15, 3, z - 0.03], intensity: 3.4 * dim, /* later a little to our side, or the bulb itself shades its white holder */ angle: 1.5, penumbra: 0.3, color: '#ffd9ab', distance: 3 }))
       // a wide lamp by the door; the other on its tripod low beside the job: down into the trench, then along the new framing, and round to the far wall for the boards
       const dig = p >= pic(47.5) && p < pic(58), boards = p >= pic(73.5), framing = p >= pic(58) && !boards
       if (work > 0) { l.push({ pos: [2.8, 1.5, -2.75], target: [-2.4, 1.0, 0.2], intensity: (dig ? 6 : framing ? 11 : 32) * work, shadow: true, angle: 1.0, color: '#fff0da', distance: 14 }); l.push(framing ? { pos: [-0.66, 1.69, 1.7], target: [-3.95, 0.8, 0.62], intensity: 26 * work, shadow: true, angle: 1.22, penumbra: 0.5, color: '#fff1de', distance: 11 } : { pos: [-0.62, 1.7, 1.62], target: boards ? [-2.8, 1.3, -1.6] : [-2.85, 0, 0.45], intensity: (dig ? 44 : 17) * work, shadow: !bulbs || dig, angle: dig ? 0.98 : 0.78, penumbra: 0.6, color: '#fff1de', distance: 11 }) }

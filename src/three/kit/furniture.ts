@@ -264,7 +264,7 @@ export function flameSheet(w: number, n: number, lo: number, hi: number, seed = 
   const r = rng(seed), H = hi * 1.06, nx = Math.round(w / 0.0055), ny = 30, g = new THREE.PlaneGeometry(w, H, nx, ny), pos = g.attributes.position as THREE.BufferAttribute, c = new Float32Array(pos.count * 3)
   const T = Array.from({ length: n }, (_, i) => ({ x: ((i + 0.5 + (r() - 0.5) * 1.1) / n - 0.5) * (w - 0.08), h: lo + (hi - lo) * r() ** 1.7, b: 0.011 + 0.017 * r(), lean: (r() - 0.5) * 0.07, f: 26 + r() * 26, ph: r() * TAU, k: 0.55 + 0.6 * r() }))
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = (((pos.getY(i) + H / 2) / H) ** 1.15) * H, L = [0, 0, 0], ends = clamp01((w / 2 - Math.abs(x)) / 0.05)
+    const x = pos.getX(i), y = (Math.max(0, (pos.getY(i) + H / 2) / H) ** 1.15) * H, L = [0, 0, 0], ends = clamp01((w / 2 - Math.abs(x)) / 0.05)
     for (const t of T) {
       if (Math.abs(x - t.x) > 0.12 || y >= t.h) continue
       const u = y / t.h, mid = t.x + t.lean * u * u + 0.011 * u * Math.sin(y * t.f + t.ph), wd = t.b * 1.7 * (1 - u) ** 0.75 * (0.5 + 0.5 * Math.min(1, u * 4.5)) + 0.0012, d = (x - mid) / wd, core = Math.exp(-d * d * 1.25), a = core * (1 - u) ** 0.55 * (0.75 + 0.25 * Math.sin(y * 90 + t.ph + x * 60)) * t.k * gain
@@ -348,10 +348,10 @@ export function barrelChair(s: Stage, fabric: LitMaterial, seed = 1): Parts {
 export function stool(o: { seat: LitMaterial; frame: LitMaterial; h?: number; back?: boolean }): Parts {
   const p = new Parts(), H = o.h ?? 0.66
   p.add(o.seat, at(soft(0.44, 0.075, 0.42, { r: 0.034, mid: 5, shape: (q, u) => { if (u.y > 0) q.y += 0.014 * (1 - u.x * u.x) - 0.01 * (1 - (u.x * u.x + u.z * u.z) * 0.5) } }), 0, H, 0))
-  if (o.back !== false) p.add(o.seat, at(curved(0.225, 0.72, 0.2, 0.036, { r: 0.017, dip: 0.07, mid: 16 }), 0, H + 0.17, 0.02))
+  if (o.back !== false) p.add(o.seat, at(stoolBack(), 0, H + 0.17, 0.02))
   const leg = (x: number, z: number) => tube([[x * 0.17, H - 0.04, z * 0.16], [x * 0.215, 0.004, z * 0.205]], 0.0105, { straight: true, seg: 1, radial: 12 }), y = 0.21, a = 0.205, b = 0.195
   p.add(o.frame, leg(1, 1), leg(1, -1), leg(-1, 1), leg(-1, -1), pipe([[0, y, b], [a, y, b], [a, y, -b], [-a, y, -b], [-a, y, b], [0, y, b]], 0.009, 0.03, 10), at(box(0.36, 0.014, 0.34, { bevel: 0.003 }), 0, H - 0.044, 0))
-  if (o.back !== false) for (const x of [-0.15, 0, 0.15]) p.add(o.frame, tube([[x, H - 0.04, -0.17], [x * 1.12, H + 0.02, -0.205 + Math.abs(x) * 0.35], [x * 1.12, H + 0.13, -0.212 + Math.abs(x) * 0.35]], 0.0075, { radial: 8, seg: 6 }))
+  if (o.back !== false) p.add(o.frame, ...stoolStraps(H))
   return p
 }
 
@@ -492,33 +492,38 @@ export function onPrint(g: G, kind: 'label' | 'picture', i: number): G { const [
 
 interface Bottle { body: [number, number][]; glass: string; clear?: number; drink?: [string, number]; label: [number, number, number]; foil: string; cap: [number, number, number]; square?: boolean }
 const NECK = (r: number, a: number, b: number): [number, number][] => [[r, a], [r, b - 0.014], [r + 0.0022, b - 0.012], [r + 0.0022, b - 0.003], [r, b]]
-/** Six shapes of bottle. label = [radius, middle, height]; cap = [radius, from, to]; drink = [colour, level] */
+/** Six shapes of bottle. glass = colour seen through one wall of it; drink = [colour seen through the whole bottle, level]; label = [radius, middle, height]; cap = [radius, from, to] */
 const BOTTLES = {
-  bordeaux: { body: [[0, 0.004], [0.034, 0], [0.0375, 0.004], [0.0378, 0.188], [0.034, 0.208], [0.02, 0.228], [0.0145, 0.245], ...NECK(0.0138, 0.255, 0.312)], glass: '#93ad70', clear: 0.9, drink: ['#7a3038', 0.2], label: [0.0382, 0.098, 0.085], foil: '#5a1f24', cap: [0.0166, 0.262, 0.314] },
-  burgundy: { body: [[0, 0.004], [0.038, 0], [0.0415, 0.005], [0.0418, 0.13], [0.037, 0.165], [0.025, 0.205], [0.0165, 0.24], ...NECK(0.0143, 0.255, 0.308)], glass: '#c9c58a', clear: 0.75, drink: ['#ecd99a', 0.225], label: [0.0422, 0.082, 0.07], foil: '#c5a565', cap: [0.0172, 0.244, 0.31] },
-  whiskey: { body: [[0, 0.007], [0.041, 0], [0.045, 0.005], [0.0455, 0.135], [0.043, 0.158], [0.03, 0.176], [0.0165, 0.184], ...NECK(0.015, 0.195, 0.232)], glass: '#f3f4ee', drink: ['#dba75c', 0.118], label: [0.0459, 0.074, 0.075], foil: '#2a211c', cap: [0.0185, 0.218, 0.262] },
-  gin: { body: [[0, 0.008], [0.036, 0], [0.0395, 0.004], [0.041, 0.165], [0.041, 0.19], [0.034, 0.205], [0.018, 0.212], ...NECK(0.0155, 0.222, 0.262)], glass: '#dcebe8', clear: 0.3, drink: ['#f0f6f4', 0.17], label: [0.0408, 0.09, 0.08], foil: '#c9b48a', cap: [0.018, 0.25, 0.287] },
-  amaro: { body: [[0, 0.004], [0.032, 0], [0.0355, 0.004], [0.036, 0.15], [0.033, 0.18], [0.022, 0.225], [0.014, 0.26], ...NECK(0.013, 0.27, 0.318)], glass: '#b9874f', clear: 0.95, drink: ['#a5642e', 0.2], label: [0.0364, 0.085, 0.09], foil: '#1e1e1e', cap: [0.0158, 0.282, 0.32] },
-  decanter: { body: [[0, 0.012], [0.05, 0], [0.056, 0.006], [0.06, 0.04], [0.054, 0.085], [0.034, 0.12], [0.018, 0.142], [0.016, 0.175], [0.025, 0.196]], glass: '#f4f6f4', drink: ['#d99a4e', 0.066], label: [0, 0, 0], foil: '', cap: [0, 0, 0] },
+  bordeaux: { body: [[0, 0.004], [0.034, 0], [0.0375, 0.004], [0.0378, 0.188], [0.034, 0.208], [0.02, 0.228], [0.0145, 0.245], ...NECK(0.0138, 0.255, 0.312)], glass: '#64743a', clear: 0.85, drink: ['#2a1510', 0.2], label: [0.0382, 0.098, 0.085], foil: '#5a1f24', cap: [0.0166, 0.262, 0.314] },
+  burgundy: { body: [[0, 0.004], [0.038, 0], [0.0415, 0.005], [0.0418, 0.13], [0.037, 0.165], [0.025, 0.205], [0.0165, 0.24], ...NECK(0.0143, 0.255, 0.308)], glass: '#a3a158', clear: 0.75, drink: ['#a88f3a', 0.225], label: [0.0422, 0.082, 0.07], foil: '#c5a565', cap: [0.0172, 0.244, 0.31] },
+  whiskey: { body: [[0, 0.007], [0.041, 0], [0.045, 0.005], [0.0455, 0.135], [0.043, 0.158], [0.03, 0.176], [0.0165, 0.184], ...NECK(0.015, 0.195, 0.232)], glass: '#eef2ea', drink: ['#b4691c', 0.118], label: [0.0459, 0.074, 0.075], foil: '#2a211c', cap: [0.0185, 0.218, 0.262] },
+  gin: { body: [[0, 0.008], [0.036, 0], [0.0395, 0.004], [0.041, 0.165], [0.041, 0.19], [0.034, 0.205], [0.018, 0.212], ...NECK(0.0155, 0.222, 0.262)], glass: '#cde1d9', clear: 0.3, drink: ['#cfe4dc', 0.17], label: [0.0408, 0.09, 0.08], foil: '#c9b48a', cap: [0.018, 0.25, 0.287] },
+  amaro: { body: [[0, 0.004], [0.032, 0], [0.0355, 0.004], [0.036, 0.15], [0.033, 0.18], [0.022, 0.225], [0.014, 0.26], ...NECK(0.013, 0.27, 0.318)], glass: '#8a4f1c', clear: 0.9, drink: ['#33170a', 0.2], label: [0.0364, 0.085, 0.09], foil: '#1e1e1e', cap: [0.0158, 0.282, 0.32] },
+  decanter: { body: [[0, 0.012], [0.05, 0], [0.056, 0.006], [0.06, 0.04], [0.054, 0.085], [0.034, 0.12], [0.018, 0.142], [0.016, 0.175], [0.025, 0.196]], glass: '#f0f4f0', drink: ['#b56a24', 0.066], label: [0, 0, 0], foil: '', cap: [0, 0, 0] },
 } satisfies Record<string, Bottle>
-/** Bottles one by one: see-through glass, the drink inside up to its own level, a paper label wrapped round and a foil or stopper. `turn` shows the label more or less from the side. */
-export function bottles(s: Stage, spots: { at: V3; kind: keyof typeof BOTTLES; label?: number; turn?: number }[]): Parts {
+/** Bottles one by one: glass with a wall and a thick foot, the drink filling it up to `fill` (share of its usual level), a paper label wrapped round, a crimped foil or a cap with ribs. `turn` shows the label more or less from the side; `open`: foil cut below the lip and the cork put back by hand. */
+export function bottles(s: Stage, spots: { at: V3; kind: keyof typeof BOTTLES; label?: number; turn?: number; fill?: number; open?: boolean }[]): Parts {
   const p = new Parts()
   for (const q of spots) {
-    const b: Bottle = BOTTLES[q.kind], one = new Parts(); one.add(s.mats.glass({ tint: b.glass, opacity: b.clear ?? 0.16, rough: 0.02 }), lathe(b.body, 32, 0.9))
-    if (b.drink) { const [col, top] = b.drink, pts: [number, number][] = []; for (let i = 0; i < b.body.length; i++) { const [r0, y0] = b.body[i]; if (y0 < top) pts.push([Math.max(0, r0 - 0.0026), y0 + 0.0035]); else { const [r1, y1] = b.body[i - 1], k = (top - y1) / (y0 - y1); pts.push([r1 + (r0 - r1) * k - 0.0026, top], [0, top]); break } } one.add(s.mats.glass({ tint: col, opacity: 0.8, rough: 0.05 }), lathe(pts, 24, 0.6)) }
+    const b: Bottle = BOTTLES[q.kind], one = new Parts(), [col, usual] = b.drink!, top = usual * (q.fill ?? 1), v = vessel(b.body, 0.0027, 0.011, top)
+    one.add(solidGlass(s, b.glass, b.clear ?? 0.2), v.glass, v.foot).add(solidGlass(s, col, 0.86), v.drink)
     if (b.label[0]) { const [r, y, h] = b.label; one.add(printed(s), onPrint(at(new THREE.CylinderGeometry(r, r, h, 22, 1, true, -1.65, 3.3), 0, y, 0) as G, 'label', q.label ?? 0)) }
-    if (b.cap[0]) { const [r, y0, y1] = b.cap; one.add(s.mats.plain({ color: b.foil, rough: 0.34, metal: 0.55 }), lathe([[r - 0.001, y0], [r, y0 + 0.001], [r, y1 - 0.003], [r - 0.002, y1], [0, y1]], 20, 0.5)) }
-    if (q.kind === 'decanter') one.add(s.mats.glass({ tint: '#f4f6f4', opacity: 0.2, rough: 0.02 }), lathe([[0, 0.17], [0.0145, 0.175], [0.016, 0.197], [0.012, 0.205], [0.026, 0.222], [0.026, 0.236], [0, 0.25]], 8, 0.2))
+    if (b.cap[0]) {
+      const [r, y0, y1] = b.cap, neck = b.body[b.body.length - 3][0] + 0.0004, lip = b.body[b.body.length - 1][1], shut = s.mats.plain({ color: b.foil, rough: 0.34, metal: 0.55 }), cork = s.mats.plain({ color: '#b98f62', rough: 0.9 })
+      if (q.kind === 'whiskey' || q.kind === 'gin') one.add(cork, at(cyl(neck - 0.0032, neck - 0.0036, 0.026, 18), 0, lip - 0.012, 0)).add(shut, lathe([[neck - 0.002, lip + 0.0002], [r - 0.0008, lip + 0.0002], [r, lip + 0.0012], [r, y1 - 0.0018], [r - 0.0018, y1], [0, y1]], 30, 0.5)) // stopper: cork in the neck, its head on the lip
+      else if (q.open) one.add(shut, lathe([[neck + 0.0002, y0], [neck + 0.0006, y0 + 0.001], [neck + 0.0005, lip - 0.019], [neck + 0.0001, lip - 0.0175]], 26, 0.5)).add(cork, lathe([[0, lip - 0.02], [neck - 0.0034, lip - 0.02], [neck - 0.0034, lip], [neck - 0.0024, lip + 0.004], [neck - 0.0022, lip + 0.0165], [neck - 0.0034, lip + 0.018], [0, lip + 0.0182]], 20, 0.5))
+      else one.add(shut, lathe([[neck + 0.0002, y0], [neck + 0.0007, y0 + 0.0012], [neck + 0.0006, lip - 0.0145], [neck + 0.0026, lip - 0.012], [neck + 0.0026, lip - 0.0025], [neck + 0.0012, lip + 0.0006], [0, lip + 0.001]], 26, 0.5))
+    }
+    if (q.kind === 'decanter') one.add(solidGlass(s, '#f0f4f0', 0.24), lathe([[0, 0.172], [0.0125, 0.174], [0.0146, 0.1955], [0.012, 0.203], [0.026, 0.222], [0.026, 0.236], [0, 0.25]], 8, 0.2))
     p.put(one, q.at, q.turn ?? 0)
   }
   return p
 }
-const GLASSES: Record<'wine' | 'rocks' | 'flute', [number, number][][]> = {
-  wine: [[[0, 0.0035], [0.028, 0.0015], [0.034, 0], [0.0345, 0.0014], [0.022, 0.0045], [0.007, 0.0095], [0.0038, 0.018], [0.0034, 0.05], [0.0038, 0.078], [0.007, 0.0865], [0.018, 0.094], [0.031, 0.112], [0.0385, 0.135], [0.0395, 0.152], [0.037, 0.176], [0.0325, 0.204]]],
-  rocks: [[[0, 0.0005], [0.034, 0.0005], [0.0372, 0.003], [0.0395, 0.05], [0.0402, 0.088]], [[0, 0.011], [0.032, 0.0115], [0.0362, 0.017]]], flute: [[[0, 0.002], [0.03, 0.002], [0.004, 0.01], [0.004, 0.09], [0.022, 0.13], [0.024, 0.18], [0.02, 0.23]]],
+const GLASSES: Record<'wine' | 'rocks' | 'flute', { body: [number, number][]; wall: number; floor: number }> = {
+  wine: { body: [[0, 0.0035], [0.028, 0.0015], [0.034, 0], [0.0345, 0.0014], [0.022, 0.0045], [0.007, 0.0095], [0.0038, 0.018], [0.0034, 0.05], [0.0038, 0.078], [0.007, 0.0865], [0.018, 0.094], [0.031, 0.112], [0.0385, 0.135], [0.0395, 0.152], [0.037, 0.176], [0.0325, 0.204]], wall: 0.0013, floor: 0.0885 },
+  rocks: { body: [[0, 0.0012], [0.034, 0.0005], [0.0372, 0.003], [0.0395, 0.05], [0.0402, 0.088]], wall: 0.0024, floor: 0.0135 }, flute: { body: [[0, 0.002], [0.03, 0.002], [0.004, 0.01], [0.004, 0.09], [0.022, 0.13], [0.024, 0.18], [0.02, 0.23]], wall: 0.0013, floor: 0.093 },
 }
-export function glasses(s: Stage, kind: keyof typeof GLASSES, spots: V3[], parent: THREE.Object3D) { return s.field(merge(GLASSES[kind].map((q) => lathe(q, 32, 1.2))), s.mats.glass({ tint: '#f6faf9', opacity: 0.16, rough: 0.015 }), spots.map((p) => ({ p })), { castShadow: false }, parent) }
+export function glasses(s: Stage, kind: keyof typeof GLASSES, spots: V3[], parent: THREE.Object3D) { const q = GLASSES[kind], v = vessel(q.body, q.wall, q.floor); /* stem and base are solid: they bend the light, so they show */ s.field(v.foot, solidGlass(s, '#d3ddd8', 0.55), spots.map((p) => ({ p })), { castShadow: false }, parent); return s.field(v.glass, solidGlass(s, '#f4f8f6', 0.22), spots.map((p) => ({ p })), { castShadow: false }, parent) }
 /** Lemons, limes and the like, heaped so that each one touches what carries it. `bowl` is the inside of the bowl as [radius, height] points; returned in the bowl's own coordinates. */
 export function heapFruit(s: Stage, bowl: [number, number][], n: number, colors: string[], seed = 1): Parts {
   const r = rng(seed), p = new Parts(), done: [number, number, number, number][] = [], wall = Array.from({ length: 60 }, (_, i) => { const x = (i / 59) * Math.max(...bowl.map((q) => q[0])), j = Math.max(1, bowl.findIndex((q) => q[0] >= x)), [a, b] = [bowl[j - 1], bowl[j]]; return [x, a[1] + ((b[1] - a[1]) * (x - a[0])) / Math.max(1e-6, b[0] - a[0])] })
@@ -561,7 +566,7 @@ export function pull(len = 0.16, upright = false, r = 0.0055): G {
   if (upright) g.rotateZ(Math.PI / 2)
   return g
 }
-export type Unit = { w: number; kind: 'doors' | 'door' | 'drawers' | 'fridge' | 'panel'; /** No lid under the counter, for a sink */ sink?: boolean }
+export type Unit = { w: number; kind: 'doors' | 'door' | 'drawers' | 'fridge' | 'panel'; /** No lid under the counter, for a sink */ sink?: boolean; /** Cooler just delivered: racks without bottles */ empty?: boolean }
 /** Run of base cabinets along +x from the origin, back at z=0, fronts facing +z. No countertop. */
 export function baseCabinets(s: Stage, units: Unit[], o: { paint: LitMaterial; metal: LitMaterial; h?: number; d?: number; toe?: number; slab?: boolean; /** Whether the left and the right end are closed to the floor */ ends?: [boolean, boolean]; /** Lamp strip and lit back panel of the fridge */ on?: LitMaterial; inside?: LitMaterial }): Parts {
   const p = new Parts(), H = o.h ?? 0.88, D = (o.d ?? 0.6) - 0.02, toe = o.toe ?? 0.1, total = units.reduce((a, u) => a + u.w, 0), g = 0.003, dark = s.mats.plain({ color: '#141414', rough: 0.7 }), fh = H - toe
@@ -572,7 +577,7 @@ export function baseCabinets(s: Stage, units: Unit[], o: { paint: LitMaterial; m
   for (const u of units) {
     const c = x + u.w / 2, y = toe + fh / 2
     if (u.kind === 'fridge') {
-      wineCooler(s, p, x, u.w, { paint: o.paint, H, D, toe, on: o.on, inside: o.inside })
+      wineCooler(s, p, x, u.w, { paint: o.paint, H, D, toe, on: o.on, inside: o.inside, empty: u.empty })
     } else {
       if (u.sink) p.add(o.paint, ...[0.009, u.w - 0.009].map((q) => at(box(0.018, fh, D, { bevel: 0.001, grain: 'y' }), x + q, y, D / 2)), at(box(u.w - 0.036, fh, 0.018, { bevel: 0, grain: 'y' }), c, y, D - 0.009), at(box(u.w - 0.036, 0.018, D - 0.02, { bevel: 0 }), c, toe + 0.009, D / 2))
       else p.add(o.paint, at(box(u.w, fh, D, { bevel: 0.001, grain: 'y' }), c, y, D / 2))
@@ -584,7 +589,7 @@ export function baseCabinets(s: Stage, units: Unit[], o: { paint: LitMaterial; m
   return p
 }
 /** Built-in wine cooler, left edge at x: a lit black box with beech-fronted racks and bottles lying neck to the door, a slim steel door with smoked glass, and a louvred grille where the toe kick would be. */
-function wineCooler(s: Stage, p: Parts, x: number, w: number, o: { paint: LitMaterial; H: number; D: number; toe: number; on?: LitMaterial; inside?: LitMaterial }) {
+function wineCooler(s: Stage, p: Parts, x: number, w: number, o: { paint: LitMaterial; H: number; D: number; toe: number; on?: LitMaterial; inside?: LitMaterial; empty?: boolean }) {
   const { H, D, toe } = o, fh = H - toe, c = x + w / 2, y = toe + fh / 2, W = w - 0.04, f = 0.036, st = s.mats.surface('brushed', { color: '#a8a6a2', rough: 1.1 }), black = s.mats.plain({ color: '#121314', rough: 0.55 }), beech = s.mats.plain({ color: '#b98d5c', rough: 0.6 }), wire = s.mats.plain({ color: '#8d9092', rough: 0.35, metal: 0.6 })
   p.add(o.paint, ...[x + 0.009, x + w - 0.009].map((q) => at(box(0.018, fh, D + 0.019, { bevel: 0.001, grain: 'y' }), q, y, (D + 0.019) / 2)))
   // Liner, back wall that carries the light, lamp behind the door head
@@ -595,7 +600,7 @@ function wineCooler(s: Stage, p: Parts, x: number, w: number, o: { paint: LitMat
   for (const g of [lying, cap, punt]) g.rotateX(Math.PI / 2)
   for (let i = 0; i < 5; i++) {
     const yy = toe + 0.034 + i * gap; p.add(beech, at(box(W - 0.02, 0.022, 0.013, { bevel: 0.002, grain: 'x' }), c, yy, D - 0.062)); for (const z of [0.09, 0.27, 0.42]) p.add(wire, at(cyl(0.0025, 0.0025, W - 0.018, 6, 'x'), c, yy - 0.002, z)); for (let k = 0; k <= n * 2; k++) p.add(wire, at(cyl(0.0014, 0.0014, D - 0.12, 5, 'z'), x + 0.045 + (k * pitch) / 2, yy, (D - 0.12) / 2 + 0.045))
-    for (let k = 0; k < n; k++) { if ((i === 1 && k === 3) || (i === 4 && k === 0) || (i === 3 && k === 4)) continue; const X = x + 0.045 + (k + 0.5) * pitch, Y = yy + 0.039, back = (i * 3 + k) % 7 === 5, z = back ? 0.49 : 0.165 + r() * 0.02; p.add(glass[(i + k * 2) % 7 === 3 ? 2 : (i + k) % 3 ? 0 : 1], at(lying.clone(), X, Y, z, 0, back ? Math.PI : 0)).add(s.mats.plain({ color: foil[(i * 2 + k * 3) % 6], rough: 0.36, metal: 0.4 }), at(cap.clone(), X, Y, z, 0, back ? Math.PI : 0)).add(s.mats.plain({ color: '#e6dcc4', rough: 0.8 }), at(punt.clone(), X, Y, z, 0, back ? Math.PI : 0)) }
+    for (let k = 0; k < n; k++) { if (o.empty || (i === 1 && k === 3) || (i === 4 && k === 0) || (i === 3 && k === 4)) continue; const X = x + 0.045 + (k + 0.5) * pitch, Y = yy + 0.039, back = (i * 3 + k) % 7 === 5, z = back ? 0.49 : 0.165 + r() * 0.02; p.add(glass[(i + k * 2) % 7 === 3 ? 2 : (i + k) % 3 ? 0 : 1], at(lying.clone(), X, Y, z, 0, back ? Math.PI : 0)).add(s.mats.plain({ color: foil[(i * 2 + k * 3) % 6], rough: 0.36, metal: 0.4 }), at(cap.clone(), X, Y, z, 0, back ? Math.PI : 0)).add(s.mats.plain({ color: '#e6dcc4', rough: 0.8 }), at(punt.clone(), X, Y, z, 0, back ? Math.PI : 0)) }
   }
   // Door: steel frame, smoked glass, bar handle on two posts
   const y0 = toe + 0.004, y1 = H - 0.003, F = W - 0.004; for (const k of [-1, 1]) p.add(st, at(box(f, y1 - y0, 0.034, { bevel: 0.002, grain: 'y' }), c + k * (F / 2 - f / 2), (y0 + y1) / 2, D + 0.002)); for (const q of [y0 + f / 2, y1 - f / 2]) p.add(st, at(box(F - 2 * f, f, 0.034, { bevel: 0.002, grain: 'x' }), c, q, D + 0.002))
@@ -748,4 +753,42 @@ export function treadmill(s: Stage, o: { frame: LitMaterial; steel: LitMaterial;
   p.add(k, at(box(0.5, 0.02, 1.45, { bevel: 0.002 }), 0, 0.17, -0.1)).add(o.frame, at(softBox(0.88, 0.16, 0.42, 0.05), 0, 0.13, 0.72), at(box(0.78, 0.09, 1.5, { bevel: 0.01 }), 0, 0.115, -0.1))
   for (const x of [-1, 1]) p.add(o.steel, at(box(0.1, 0.02, 1.5, { bevel: 0.004 }), x * 0.32, 0.172, -0.1)).add(o.frame, tube([[x * 0.4, 0.12, 0.72], [x * 0.41, 0.7, 0.72], [x * 0.4, 1.12, 0.62]], 0.032, { radial: 12 }), pipe([[x * 0.4, 1.08, 0.62], [x * 0.4, 0.98, 0.18], [x * 0.4, 0.88, 0.1]], 0.022, 0.06, 12))
   return p.add(o.frame, at(softBox(0.86, 0.3, 0.06, 0.025), 0, 1.26, 0.64, -0.35)).add(o.glow, at(plane(0.5, 0.2, 'z', { flip: true }), 0, 1.26, 0.606, -0.35))
+}
+
+// ---- blown glass, bent steel ------------------------------------------------------------------------
+
+/** Glass with two real surfaces, for things one sees through from both sides. The path tracer bends light in it (tools/pathtrace.py), so edges draw dark lines and a foot looks thick. `through`: colour one wall, or a whole filled bottle, lets pass. */
+function solidGlass(s: Stage, through: string, opacity: number): LitMaterial {
+  let own = SOLID.get(s.mats); if (!own) SOLID.set(s.mats, (own = new Map())); const key = through + opacity; let m = own.get(key)
+  if (!m) { m = s.mats.copy(s.mats.glass({ tint: through, opacity, rough: 0.012 })); m.name = 'solidGlass'; m.userData = { glass: true }; own.set(key, m) } return m
+}
+const SOLID = new WeakMap<MaterialSet, Map<string, LitMaterial>>()
+/**
+ * A vessel from its outer profile, foot to rim: `foot`: the solid glass below `floor`, `glass`: outside and inside of the wall above `level`,
+ * `drink`: the part filled up to `level`, taken as one body with the wall round it. Together they close one skin.
+ */
+function vessel(body: [number, number][], wall: number, floor: number, level = 0): { foot: G; glass: G; drink: G } {
+  const cut = (l: [number, number][], y: number): [[number, number][], [number, number][]] => { const i = l.findIndex((q, k) => k > 1 && l[k - 1][1] <= y && q[1] > y); if (i < 0) return [l, []]; const [a, b] = [l[i - 1], l[i]], m: [number, number] = [a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]), y]; return [[...l.slice(0, i), m], [m, ...l.slice(i)]] }
+  const base = Math.max(floor, level), [low, up] = cut(body, base), [foot, full] = level > floor ? cut(low, floor) : [low, []], rim = up[up.length - 1], inner = up.slice(0, -1).reverse().map(([r, y]): [number, number] => [Math.max(0.0015, Math.min(r, y > rim[1] - 0.018 ? rim[0] : 9) - wall), y]), end = inner[inner.length - 1], w = wall * 0.5
+  // lip rounded over; the corner at the bottom inside is a curve, or a straight line of liquid
+  const skin: [number, number][] = [...up.slice(0, -1), [rim[0], rim[1] - w * 0.8], [rim[0] - w * 0.4, rim[1]], [rim[0] - wall + w * 0.4, rim[1]], [rim[0] - wall, rim[1] - w * 0.8], ...inner.slice(0, -1), ...(level > floor ? [end] : ([[end[0], end[1] + 0.004], [end[0] * 0.93, end[1] + 0.0012], [end[0] * 0.8, end[1]], [0, end[1]]] as [number, number][]))]
+  return { foot: lathe(foot, 56, 0.9), glass: lathe(skin, 56, 0.9), drink: full.length ? merge([lathe(full, 56, 0.9), lathe([[end[0], level], [0, level]], 40)]) : new THREE.BufferGeometry() }
+}
+/** Bent flat bar: side view of its middle line as [out, up] points, thickness, width; stands in the plane x = 0 with `out` along -z */
+function strap(line: [number, number][], t: number, w: number): G {
+  const P: [number, number][] = [], n = line.length; line.forEach((q, i) => { if (!i || i === n - 1) { P.push(q); return } const a = line[i - 1], b = line[i + 1], la = Math.hypot(a[0] - q[0], a[1] - q[1]), lb = Math.hypot(b[0] - q[0], b[1] - q[1]), k = Math.min(0.012, la * 0.45, lb * 0.45), A = [q[0] + ((a[0] - q[0]) * k) / la, q[1] + ((a[1] - q[1]) * k) / la], B = [q[0] + ((b[0] - q[0]) * k) / lb, q[1] + ((b[1] - q[1]) * k) / lb]; for (let j = 0; j <= 5; j++) { const u = j / 5; P.push([(1 - u) ** 2 * A[0] + 2 * u * (1 - u) * q[0] + u * u * B[0], (1 - u) ** 2 * A[1] + 2 * u * (1 - u) * q[1] + u * u * B[1]]) } })
+  const N = P.map((_, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] }), side = (k: number) => P.map((q, i): [number, number] => [q[0] + (N[i][0] * k * t) / 2, q[1] + (N[i][1] * k * t) / 2])
+  const g = extrude([...side(1), ...side(-1).reverse()], w, { bevel: 0.0009 }); g.rotateY(Math.PI / 2); return g
+}
+/** Where the two back brackets of a stool stand: angle from straight behind, and how far from the axis of the back its outer face is */
+const STRAP = 0.36, SHELL = 0.225 + 0.018
+/** Low back of a stool, leather over foam: pressed in a little where the brackets are screwed on, drawn tight round them */
+const stoolBack = (): G => soft(0.72, 0.2, 0.036, { r: 0.017, seg: 3, mid: [44, 12, 1], shape: (p, u) => {
+  const a = p.x / 0.225, k = [-1, 1].reduce((m, q) => { const d = Math.abs(p.x - q * STRAP * 0.225), y = Math.max(0, p.y - 0.045); return Math.max(m, Math.exp(-((Math.max(0, d - 0.011) / 0.011) ** 2) - (y / 0.012) ** 2)) }, 0), pull = 0.0011 * Math.sin(p.x * 95 + p.y * 40) * Math.sin(p.y * 60 + 1)
+  const q = 0.225 + p.z + (u.z > 0.2 ? pull - 0.0042 * k : 0); p.y -= 0.07 * Math.abs(u.x) ** 2.2 * (u.y + 1) * 0.5; p.set(-Math.sin(a) * q, p.y, -Math.cos(a) * q)
+} })
+/** Two steel brackets, 28 by 5 mm: bolted flat under the seat plate, out past the cushion, up its back and on to the shell with two screws each. Same frame as the stool, seat at height H. */
+function stoolStraps(H: number): G[] {
+  return [-1, 1].flatMap((k) => { const a = k * STRAP, put = (g: G) => at(at(g, 0, 0, 0, 0, a), 0, 0, 0.02), screw = (out: number, y: number) => put(at(lathe([[0.0062, 0], [0.0062, 0.0012], [0.0046, 0.0032], [0.0026, 0.0037], [0.0026, 0.0016], [0, 0.0016]], 18, 0.5), 0, y, -out, -Math.PI / 2))
+    return [put(strap([[0.13, H - 0.0535], [0.262, H - 0.0535], [0.262, H + 0.045], [SHELL + 0.0002, H + 0.088], [SHELL + 0.0002, H + 0.217]], 0.005, 0.028)), screw(SHELL + 0.0027, H + 0.13), screw(SHELL + 0.0027, H + 0.193), put(at(cyl(0.0068, 0.0068, 0.005, 6), 0, H - 0.0585, -0.15)), put(at(cyl(0.0068, 0.0068, 0.005, 6), 0, H - 0.0585, -0.2))] })
 }

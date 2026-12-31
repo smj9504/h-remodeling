@@ -135,6 +135,18 @@ def material(m, i, tinted):
                 else: L(v, q.inputs[i])
             return q.outputs[0]
         g = N('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = m['rough']; isc = mt_('SUBTRACT', 1, lp.outputs['Is Shadow Ray'])
+        if m['name'] == 'solidGlass' and a.look:
+            # Glass with an outer and an inner surface of its own: what stands behind is seen through it bent, so edges, foot and shoulder draw their dark lines. Only the eye's ray is bent, and only by the first wall it meets (or by a full bottle), so that enough bounces are left for the room behind; light passes straight, or the shelf would lie in black shadow.
+            # The colour is what a whole wall (or a full bottle) lets pass, so each of the two surfaces takes its root
+            half = [max(v, 1e-4) ** .5 for v in m['color']]
+            if m['opacity'] < .5:
+                # An empty wall is thin: it bends the ray in and straight out again, so the joints of the tiles behind stay where they are. What one reads is the dark line where one looks along the wall, once outside and once inside, and the shine on it
+                d = N('ShaderNodeVectorMath'); d.operation = 'DOT_PRODUCT'; L(geo.outputs['Normal'], d.inputs[0]); L(geo.outputs['Incoming'], d.inputs[1]); side = mt_('SUBTRACT', 1, mt_('ABSOLUTE', d.outputs['Value']), clamp=True)
+                q = N('ShaderNodeMix'); q.data_type = 'RGBA'; q.inputs[6].default_value = (*[.985 * v for v in half], 1); q.inputs[7].default_value = (*[.24 * v for v in half], 1); L(mt_('MULTIPLY', mt_('POWER', side, 3), isc), q.inputs[0]); L(q.outputs[2], clear.inputs[0])
+                mx = N('ShaderNodeMixShader'); L(mt_('MULTIPLY', mt_('MINIMUM', mt_('MULTIPLY_ADD', mt_('POWER', side, 5), 1.3, .045), .8), isc), mx.inputs[0]); L(clear.outputs[0], mx.inputs[1]); L(g.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0]); q = N('ShaderNodeOutputAOV'); q.aov_name = 'pane'; q.inputs['Value'].default_value = 1; return mt
+            clear.inputs[0].default_value = (*[.97 * v for v in half], 1); r_ = N('ShaderNodeBsdfRefraction'); r_.inputs['IOR'].default_value = 1.48; r_.inputs['Roughness'].default_value = 0; r_.inputs['Color'].default_value = (*half, 1)
+            fr = N('ShaderNodeFresnel'); fr.inputs[0].default_value = 1.48; see = N('ShaderNodeMixShader'); L(fr.outputs[0], see.inputs[0]); L(r_.outputs[0], see.inputs[1]); L(g.outputs[0], see.inputs[2])
+            straight = mt_('MAXIMUM', mt_('MAXIMUM', lp.outputs['Is Shadow Ray'], lp.outputs['Is Diffuse Ray']), mt_('GREATER_THAN', lp.outputs['Transmission Depth'], 1.5)); mx = N('ShaderNodeMixShader'); L(straight, mx.inputs[0]); L(see.outputs[0], mx.inputs[1]); L(clear.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0]); q = N('ShaderNodeOutputAOV'); q.aov_name = 'pane'; q.inputs['Value'].default_value = 1; return mt
         if m['name'] == 'paneGlass' and a.look:
             clear.inputs[0].default_value = (.72, .77, .75, 1)  # live it only adds a mirror picture; here one looks through it at the curtains
             f = N('ShaderNodeFresnel'); f.inputs[0].default_value = 1.5; f = mt_('MULTIPLY_ADD', f.outputs[0], 1.7, .06, True)
@@ -227,7 +239,12 @@ def material(m, i, tinted):
             h_ = N('ShaderNodeMath'); h_.operation = 'MULTIPLY'; L(cap.outputs[0], h_.inputs[0]); L(r.outputs[0], h_.inputs[1]); L(h_.outputs[0], q.inputs[3])
     b.inputs['Alpha'].default_value = m['opacity']; res = b.outputs[0]
     if a.look and H.get('dusty') is not None and m['opacity'] == 1 and max(m['emissive']) == 0 and not m.get('cut') and (m['name'] not in LOOK.get('clean', []) or m['name'] == 'slabOld' and H.get('aged')): res = dusted(mt, res, m)
-    if m.get('cut'):
+    if m['name'] == 'haze':
+        # Dust and skim lying on a floor: the alpha of the picture is how much of it there is
+        mx = N('ShaderNodeMixShader'); t_ = tex('map'); mx.inputs[0].default_value = 0; L(N('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[1]); L(res, mx.inputs[2]); res = mx.outputs[0]
+        # Out of sight its picture was never drawn and does not come along: then it is clear
+        if t_: L(t_.outputs[1], mx.inputs[0])
+    elif m.get('cut'):
         # Leaves: shape cut out of a card, and light shining through
         t = N('ShaderNodeBsdfTranslucent'); L(col, t.inputs[0]); mx = N('ShaderNodeMixShader'); mx.inputs[0].default_value = .3; L(res, mx.inputs[1]); L(t.outputs[0], mx.inputs[2]); leaf = mx.outputs[0]
         q = N('ShaderNodeMath'); q.operation = 'GREATER_THAN'; q.inputs[1].default_value = m['cut']; L(tex('map').outputs[1], q.inputs[0]); mx = N('ShaderNodeMixShader'); L(q.outputs[0], mx.inputs[0]); L(N('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[1]); L(leaf, mx.inputs[2]); res = mx.outputs[0]

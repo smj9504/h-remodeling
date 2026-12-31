@@ -3,6 +3,8 @@ import { at, box, cyl, extrude, lathe, merge, metricUV, pipe, rng, softBox, tube
 import type { FieldItem, Stage } from '../engine/stage'
 import type { LitMaterial } from '../engine/materials'
 import type { Opening } from './envelope'
+import { laserStand } from './bench'
+import { letters } from './cellar'
 
 /**
  * Work going in, the way a crew does it: boards screwed up and mudded in three coats, paint cut in and rolled, tile set in
@@ -72,8 +74,13 @@ export function spacers(s: Stage, parent: THREE.Object3D, pts: V2[], o: { joint?
 }
 /** Levelling clips and wedges that hold big tiles flush: `pts` as [x, y, along] with along = 0 for a joint running along x, 1 for y. Same plane as the tile. */
 export function levelClips(s: Stage, parent: THREE.Object3D, pts: [number, number, 0 | 1][], o: { z: number; color?: string; at: (x: number, y: number) => number; until: number }) {
-  const wedge = merge([metricUV(extrude([[-0.032, 0], [0.032, 0], [0.032, 0.013], [-0.032, 0.004]], 0.012, { bevel: 0.0006 }).rotateX(Math.PI / 2).translate(0, 0, 0)), at(box(0.0012, 0.018, 0.024, { bevel: 0 }), 0, 0, 0.012), at(box(0.01, 0.018, 0.004, { bevel: 0.0005 }), 0, 0, 0.024)])
-  return s.field(wedge, s.mats.plain({ color: o.color ?? '#d43b2c', rough: 0.42 }), pts.map(([x, y, k]) => { const q = o.at(x, y); return { p: [x, y, o.z] as V3, r: [0, 0, k ? 0 : Math.PI / 2] as V3, in: [q, q] as V2, out: [o.until, o.until] as V2 } }), {}, parent)
+  // the strap comes up out of the joint, the toothed wedge is pushed through its window by hand: no two sit alike, and mortar gets on some
+  const r = rng(pts.length * 7 + 1), teeth: V2[] = [[-0.036, 0], [0.036, 0], [0.036, 0.0155]]; for (let i = 0; i < 9; i++) teeth.push([0.03 - i * 0.0066, 0.0146 - i * 0.0013], [0.0274 - i * 0.0066, 0.0128 - i * 0.0013]); teeth.push([-0.036, 0.0022])
+  const wedge = metricUV(extrude(teeth, 0.0155, { bevel: 0.0005 }).rotateX(Math.PI / 2)), strap = merge([-1, 1].map((q) => at(box(0.0013, 0.0042, 0.027, { bevel: 0 }), 0, q * 0.0104, 0.0135)).concat([at(box(0.0013, 0.025, 0.0052, { bevel: 0 }), 0, 0, 0.0244), at(box(0.0013, 0.025, 0.004, { bevel: 0 }), 0, 0, 0.002)]))
+  const it = pts.map(([x, y, k]) => { const q = o.at(x, y), a = (r() - 0.5) * 0.3, d = (r() - 0.5) * 0.03, s0 = (r() - 0.5) * 0.014, turn = r() < 0.4 ? Math.PI : 0, dir = (k ? 0 : Math.PI / 2) + a, px = x + (k ? 0 : d), py = y + (k ? d : 0); return { p: [px + Math.cos(dir) * s0, py + Math.sin(dir) * s0, o.z] as V3, r: [0, 0, dir + turn] as V3, in: [q, q] as V2, out: [o.until, o.until] as V2, j: [px, py, k ? 0 : Math.PI / 2] as V3 } })
+  s.field(strap, s.mats.plain({ color: '#dcdeda', rough: 0.35 }), it.map((q) => ({ ...q, p: [q.j[0], q.j[1], o.z] as V3, r: [0, 0, q.j[2]] as V3 })), {}, parent)
+  const w = metricUV(new THREE.CircleGeometry(1, 13)), smear = it.filter(() => r() < 0.6).map((q) => ({ ...q, p: [q.j[0] + (r() - 0.5) * 0.03, q.j[1] + (r() - 0.5) * 0.04, o.z + 0.0004] as V3, r: [0, 0, r() * 6] as V3, s: [0.008 + 0.018 * r(), 0.005 + 0.007 * r(), 1] as V3 })); s.field(w, s.mats.surface('plaster', { color: '#b3b0a9' }), smear, { castShadow: false }, parent)
+  return s.field(wedge, s.mats.plain({ color: o.color ?? '#b23a2b', rough: 0.5 }), it, {}, parent)
 }
 /** Freshly combed mortar waiting for the next tiles: a ragged patch of ridges, flat on the wall or floor plane. */
 export function mortarBed(s: Stage, x0: number, y0: number, x1: number, y1: number, o: { z?: number; color?: string; seed?: number; /** Coarser trowel for big stone */ scale?: number } = {}): THREE.Mesh {
@@ -115,10 +122,8 @@ export function laser(s: Stage, line: [V3, V3][], color = '#ff2a1c'): THREE.Grou
   const g = new THREE.Group(), p = line.map(([a, b]) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), l = A.distanceTo(B), q = box(l, 0.0022, 0.0012, { bevel: 0 }); q.applyMatrix4(new THREE.Matrix4().compose(A.clone().lerp(B, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), B.sub(A).normalize()), new THREE.Vector3(1, 1, 1))); return q })
   const m = s.mesh(merge(p), s.mats.plain({ color: '#000000', emissive: color, emissiveIntensity: 5 })); m.castShadow = false; g.add(m); return g
 }
-export function tripod(s: Stage, h = 1.2): THREE.Group {
-  const g = new THREE.Group(), legs = [0, 1, 2].map((i) => { const a = i * 2.094 + 0.4; return tube([[Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34], [Math.cos(a) * 0.17, h * 0.45, Math.sin(a) * 0.17], [0, h - 0.12, 0]], 0.009, { radial: 10, seg: 4 }) })
-  g.add(s.mesh(merge([...legs, at(cyl(0.012, 0.012, 0.3, 14), 0, h - 0.15, 0)]), s.mats.plain({ color: '#a8abad', rough: 0.4, metal: 0.8 })), s.mesh(merge([at(softBox(0.075, 0.1, 0.095, 0.014), 0, h + 0.05, 0)]), s.mats.plain({ color: '#d9a61c', rough: 0.45 })), s.mesh(merge([at(softBox(0.08, 0.03, 0.1, 0.01), 0, h + 0.1, 0), at(cyl(0.02, 0.02, 0.01, 20, 'z'), 0, h + 0.055, 0.047)]), s.mats.plain({ color: '#1d1e20', rough: 0.4 }))); return g
-}
+/** The laser itself on its stand. `face`: where it looks, 0 toward +z; left alone it looks into the corner at -x, -z. Its beam leaves 67 mm above `h`. */
+export const tripod = (s: Stage, h = 1.2, face = -2.36): THREE.Group => laserStand(s, h, face)
 /** Box level, l long along x */
 export function level(s: Stage, l = 1.2): THREE.Group {
   const g = new THREE.Group(); g.add(s.mesh(merge([at(box(l, 0.06, 0.004, { bevel: 0.0005 }), 0, 0.03, 0), at(box(l, 0.006, 0.024), 0, 0.003, 0), at(box(l, 0.006, 0.024), 0, 0.057, 0)]), s.mats.plain({ color: '#d8b21c', rough: 0.42, metal: 0.2 })), s.mesh(merge([-1, 1].map((q) => at(softBox(0.025, 0.064, 0.028, 0.006), (q * l) / 2, 0.03, 0))), s.mats.plain({ color: '#1b1c1e', rough: 0.6 })), s.mesh(merge([at(cyl(0.007, 0.007, 0.05, 14, 'x'), 0, 0.046, 0), at(cyl(0.007, 0.007, 0.045, 14), l * 0.38, 0.03, 0), at(cyl(0.007, 0.007, 0.045, 14), -l * 0.38, 0.03, 0)]), s.mats.plain({ color: '#c8e04a', rough: 0.1, emissive: '#5c6a10', emissiveIntensity: 0.3 }))); return g
@@ -161,7 +166,19 @@ export function wetSaw(s: Stage, tile?: LitMaterial): THREE.Group {
   const g = new THREE.Group(), y = 0.62; g.add(s.mesh(merge([...[-1, 1].flatMap((q) => [tube([[q * 0.3, y, -0.18], [q * 0.4, 0, -0.3]], 0.012, { radial: 8, seg: 2 }), tube([[q * 0.3, y, 0.18], [q * 0.4, 0, 0.3]], 0.012, { radial: 8, seg: 2 })]), at(softBox(0.78, 0.1, 0.5, 0.02), 0, y + 0.04, 0)]), s.mats.plain({ color: '#2a2c2f', rough: 0.55 })), s.mesh(merge([at(box(0.7, 0.012, 0.42), 0, y + 0.12, 0), at(box(0.7, 0.03, 0.02), 0, y + 0.14, -0.18), at(cyl(0.1, 0.1, 0.002, 44, 'z'), 0, y + 0.17, 0.03)]), s.mats.surface('brushed', { color: '#b9bdbf', rough: 1.3 })), s.mesh(merge([at(softBox(0.26, 0.09, 0.05, 0.02), 0, y + 0.25, 0.03), at(softBox(0.18, 0.12, 0.17, 0.03), 0.02, y + 0.26, -0.1), at(box(0.05, 0.3, 0.05), 0.1, y + 0.2, -0.2)]), s.mats.plain({ color: '#d8761e', rough: 0.45 })))
   if (tile) g.add(s.mesh(at(box(0.28, 0.01, 0.2), -0.17, y + 0.131, 0.08, 0, 0.05), tile)); return g
 }
-export function caulkGun(s: Stage): THREE.Group { const g = new THREE.Group(); g.add(s.mesh(merge([at(cyl(0.024, 0.024, 0.22, 22, 'x', 0.002), 0, 0.03, 0), at(cyl(0.004, 0.009, 0.07, 12, 'x'), 0.145, 0.03, 0)]), s.mats.plain({ color: '#eeeeea', rough: 0.4 })), s.mesh(merge([at(box(0.24, 0.004, 0.02), 0, 0.004, 0), at(cyl(0.028, 0.028, 0.006, 22, 'x'), -0.115, 0.03, 0), at(cyl(0.004, 0.004, 0.26, 8, 'x'), -0.23, 0.03, 0), at(softBox(0.1, 0.022, 0.03, 0.006), -0.17, -0.0 + 0.012, 0.03, 0, 0.6)]), s.mats.plain({ color: '#a32a22', rough: 0.45, metal: 0.3 }))); return g }
+/** Caulking gun put down on its side, nozzle toward +x, handle toward +z: half-round cradle, notched rod with its thumb hook, a tube that has been in use */
+export function caulkGun(s: Stage): THREE.Group {
+  const g = new THREE.Group(), y = 0.0285, R = 0.0268, arc = (r: number, n = 18): V2[] => Array.from({ length: n + 1 }, (_, i) => { const a = -0.12 + ((Math.PI + 0.24) * i) / n; return [Math.cos(a) * r, Math.sin(a) * r] }), X = (q: Geo, x: number) => at(metricUV(q.rotateY(Math.PI / 2), 'x'), x, y, 0), flat = (p: V2[], t: number, x: number, z: number) => at(metricUV(extrude(p, t, { bevel: 0.0012 }).rotateX(Math.PI / 2)), x, y, z)
+  // outline of the shell in the plane across the tube: x of the outline is up, y points to the handle, turned so that the open side looks to -z
+  const shell = extrude([...arc(R), ...arc(R - 0.0016).reverse()].map(([a, b]) => [-b, a] as V2), 0.208, { bevel: 0 }), steel = s.mats.surface('brushed', { color: '#8e9091', rough: 1.3 }), paint = s.mats.plain({ color: '#7c2f27', rough: 0.52, metal: 0.25 })
+  g.add(s.mesh(merge([X(shell, 0), at(cyl(R + 0.0012, R + 0.0012, 0.003, 30, 'x', 0.0008), -0.105, y, 0), at(cyl(R + 0.0012, R + 0.0012, 0.003, 30, 'x', 0.0008), 0.1055, y, 0), at(box(0.036, 0.03, 0.034, { bevel: 0.003 }), -0.125, y, 0.002),
+    flat([[-0.016, 0.012], [0.006, 0.012], [0.001, 0.045], [-0.008, 0.085], [-0.02, 0.118], [-0.036, 0.122], [-0.036, 0.112], [-0.026, 0.08], [-0.02, 0.045]], 0.017, -0.125, 0), flat([[0.012, 0.01], [0.021, 0.012], [0.026, 0.04], [0.018, 0.074], [0.006, 0.1], [-0.002, 0.103], [-0.002, 0.095], [0.008, 0.07], [0.014, 0.04]], 0.013, -0.118, 0)]), paint))
+  const rod = tube([[-0.02, y, 0], [-0.3, y, 0], [-0.318, y, 0.004], [-0.324, y, 0.018], [-0.322, y, 0.05]], 0.0034, { radial: 8 }); g.add(s.mesh(merge([rod, at(cyl(0.0225, 0.0225, 0.003, 24, 'x'), -0.1, y, 0), at(box(0.012, 0.014, 0.022, { bevel: 0.002 }), -0.149, y, -0.012, 0, 0.3)]), steel)); s.field(box(0.0018, 0.0075, 0.0022, { bevel: 0 }), s.mats.plain({ color: '#2b2a28', rough: 0.7 }), Array.from({ length: 19 }, (_, i) => ({ p: [-0.155 - i * 0.0072, y, -0.003] as V3 })), { castShadow: false }, g)
+  const white = s.mats.plain({ color: '#d9d7cf', rough: 0.46 }), nozzle = X(lathe([[0, 0], [0.0225, 0], [0.0225, 0.004], [0.0125, 0.007], [0.0105, 0.012], [0.0095, 0.03], [0.0042, 0.084], [0.0028, 0.0845], [0, 0.082]], 24).rotateX(Math.PI / 2), 0.105); g.add(s.mesh(merge([at(cyl(0.0242, 0.0242, 0.204, 34, 'x', 0.0012), 0.001, y, 0), nozzle]), white))
+  // printed band, the words round the tube, a smear of old sealant and a bead that has dried on the tip
+  const wrap = (r: number, x0: number, a0: number) => (a: number, b: number): V3 => { const t = a0 - b / r; return [x0 + a, y + Math.cos(t) * r, -Math.sin(t) * r] }; g.add(s.mesh(at(cyl(0.02435, 0.02435, 0.128, 34, 'x', 0.0002), -0.022, y, 0), s.mats.plain({ color: '#3b5f7d', rough: 0.5 })), s.mesh(merge([letters('ACRYLIC LATEX', 0.00175, wrap(0.0246, -0.082, 0.75)), letters('CAULK - WHITE', 0.0014, wrap(0.0246, -0.082, 0.1))]), s.mats.plain({ color: '#e6e3da', rough: 0.6 })))
+  g.add(s.mesh(merge([at(softBox(0.05, 0.0016, 0.013, 0.0007), 0.062, y + 0.0243, -0.002, 0, 0.35), at(softBox(0.013, 0.006, 0.007, 0.0028), 0.191, y - 0.001, 0.001), at(softBox(0.026, 0.0014, 0.009, 0.0006), -0.02, y + 0.0246, -0.004, 0, -0.5), at(softBox(0.014, 0.01, 0.012, 0.004), -0.121, y + 0.013, 0.03)]), s.mats.surface('plaster', { color: '#d8d5cb' }))); g.rotation.x = 0.165; const o = new THREE.Group(); o.add(g); return o // it rolls over until the end of the handle touches
+}
 /** Brad nailer lying on its side, magazine toward +x */
 export function nailer(s: Stage): THREE.Group { const g = new THREE.Group(); g.add(s.mesh(merge([at(softBox(0.09, 0.075, 0.2, 0.022), 0, 0.04, 0), at(softBox(0.17, 0.045, 0.05, 0.015), 0.11, 0.035, -0.05)]), s.mats.plain({ color: '#3d4648', rough: 0.6 })), s.mesh(merge([at(box(0.02, 0.03, 0.09), 0, 0.03, 0.13), at(box(0.2, 0.025, 0.03), 0.1, 0.03, 0.12, 0, 0.35), at(softBox(0.06, 0.05, 0.06, 0.012), 0.2, 0.035, -0.06)]), s.mats.plain({ color: '#1f2123', rough: 0.5 }))); return g }
 /** Coil of plastic water pipe */

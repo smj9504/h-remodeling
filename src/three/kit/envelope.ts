@@ -64,7 +64,7 @@ export function sheathing(stage: Stage, frame: { g: THREE.Group; w: number; h: n
   const mesh = skin(stage, geo, m, [-LAP, -LAP, -depth]); g.add(mesh); return mesh
 }
 
-export interface StudOptions { spacing?: number; openings?: Opening[]; in?: Win; out?: Win; depth?: number; /** how the studs travel in */ from?: V3; material?: LitMaterial; /** Hide once the finish layer covers it */ coveredAt?: number; /** Colours the pieces are picked from */ tones?: string[]; /** Eased corners, every fourth stud a hair out of plumb */ natural?: boolean }
+export interface StudOptions { spacing?: number; openings?: Opening[]; in?: Win; out?: Win; depth?: number; /** how the studs travel in */ from?: V3; material?: LitMaterial; /** Hide once the finish layer covers it */ coveredAt?: number; /** Colours the pieces are picked from */ tones?: string[]; /** Eased corners, every fourth stud a hair out of plumb */ natural?: boolean; /** Pipes cross here: the lower of the two top plates is sawn out from a to b */ notch?: [number, number][] }
 /** 2x4 framing for one wall: plates, studs at 16" on centre, headers and sills around openings. Instanced. */
 export function studs(stage: Stage, frame: { g: THREE.Group; w: number; h: number }, o: StudOptions = {}): THREE.InstancedMesh {
   const { w, h, g } = frame, d = o.depth ?? T.stud, z = -T.drywall - d / 2, sp = o.spacing ?? 0.4064, ops = o.openings ?? [], tw = T.studW
@@ -74,7 +74,7 @@ export function studs(stage: Stage, frame: { g: THREE.Group; w: number; h: numbe
   const doors = ops.filter((q) => q[1] < 0.02).sort((a, b) => a[0] - b[0])
   let x = 0
   for (const q of [...doors, [w, 0, w, 0] as Opening]) { horiz(x, q[0], tw / 2, 0); x = q[2] }
-  horiz(0, w, h - tw / 2, 0.55); horiz(0, w, h - tw * 1.5, 0.58)
+  const nt = o.notch ?? []; horiz(0, w, h - tw / 2, 0.55); horiz(0, nt[0]?.[0] ?? w, h - tw * 1.5, 0.58)
   const top = h - tw * 2, xs: number[] = []
   for (let q = tw / 2; q < w - tw / 2; q += sp) xs.push(q)
   xs.push(w - tw / 2)
@@ -88,6 +88,7 @@ export function studs(stage: Stage, frame: { g: THREE.Group; w: number; h: numbe
     horiz(p[0] - tw, p[2] + tw, p[3] + 0.07, k + 0.05, 3.6)
     if (p[1] > 0.05) horiz(p[0], p[2], p[1] - tw / 2, k + 0.05)
   }
+  nt.forEach((q, i) => horiz(q[1], nt[i + 1]?.[0] ?? w, h - tw * 1.5, 0.58))
   const span = (a?: Win, k = 0): Win | undefined => a && stagger(Math.round(k * 100), 101, a[0], a[1], 0.3)
   const tones = o.tones ?? ['#ffffff', '#f3e9d8', '#e9dcc4'], off = (q: (typeof L)[number]) => (o.natural && q.r && q.s[0] > 1.5 && Math.floor(Math.abs(q.p[0] * 53)) % 4 === 0 ? 0.0055 * Math.sin(q.p[0] * 91) : 0)
   const items: FieldItem[] = L.map((q) => ({ p: q.p, r: q.r && [q.r[0], q.r[1], q.r[2] + off(q)] as V3, s: q.s, in: span(o.in, q.k), out: span(o.out, q.k), color: tones[Math.floor(Math.abs(q.p[0] * 37)) % tones.length] }))
@@ -111,7 +112,7 @@ export function batts(stage: Stage, frame: { g: THREE.Group; w: number; h: numbe
  * Drywall the way it is hung on walls: long boards lying down, upper row first, joints staggered, a screw every foot along
  * each stud. Bare gypsum board then gets three coats of mud over seams and screws (a custom `material` is left as it is).
  */
-export function drywallSheets(stage: Stage, frame: { g: THREE.Group; w: number; h: number }, o: { openings?: Opening[]; in: Win; out?: Win; material?: LitMaterial; coveredAt?: number }) {
+export function drywallSheets(stage: Stage, frame: { g: THREE.Group; w: number; h: number }, o: { openings?: Opening[]; in: Win; out?: Win; material?: LitMaterial; coveredAt?: number; /** Mud and tape come from elsewhere (kit/finishing.ts) */ bare?: boolean }) {
   const { w, h, g } = frame, half = h / 2, L = w > 4.4 ? 3.6576 : 2.4384, ops = o.openings ?? [], m = o.material ?? stage.mats.surface('drywall', { color: '#cbc8bf' }), [a, b] = o.in, end = o.material ? b : a + (b - a) * 0.45
   const boards: [number, number, number, number][] = [], butts: [number, number, number][] = [], screws: [number, number][] = []
   for (const [row, y0, y1] of [[0, half, h - 0.004], [1, 0.012, half - 0.0025]] as const) { let x = 0, first = row ? L / 2 : L; while (x < w - 0.01) { let x1 = Math.min(w, x + first); if (w - x1 < 0.35) x1 = w; boards.push([x, y0, x1, y1]); if (x1 < w) butts.push([x1, y0, y1]); x = x1; first = L } }
@@ -123,7 +124,8 @@ export function drywallSheets(stage: Stage, frame: { g: THREE.Group; w: number; 
   const when: Win[] = [], hand = rng(17)
   for (let x = T.studW / 2; x < w; x += 0.4064) for (let i = 0; i < 2 * Math.round(half / 0.3); i++) { const y = 0.05 + (i * (h - 0.1)) / (2 * Math.round(half / 0.3) - 1), k = boards.findIndex((q) => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]); if (k < 0 || ops.some((q) => x > q[0] - 0.03 && x < q[2] + 0.03 && y > q[1] - 0.03 && y < q[3] + 0.03)) continue; screws.push([x + (hand() - 0.5) * 0.016, y + (hand() - 0.5) * 0.05]); when.push([from[k], from[k]]) }
   stage.field(cyl(0.0042, 0.0042, 0.0009, 10, 'z'), stage.mats.plain({ color: '#2d2c2b', rough: 0.6, metal: 0.4 }), screws.map(([x, y], i) => ({ p: [x, y, -0.0008] as V3, in: when[i], out: [until, until] as Win })), { castShadow: false }, g)
-  if (!o.material) mud(stage, frame, { openings: ops, rows: [half], butts, screws, coats: [a + (b - a) * 0.6, a + (b - a) * 0.76, a + (b - a) * 0.92], until })
+  if (!o.material && !o.bare) mud(stage, frame, { openings: ops, rows: [half], butts, screws, coats: [a + (b - a) * 0.6, a + (b - a) * 0.76, a + (b - a) * 0.92], until })
+  return { boards, butts, screws, half }
 }
 /** wall() cannot notch an opening that reaches the sheet edge, so build the sheet from strips in that case. */
 function wallWithEdges(w: number, h: number, t: number, ops: Opening[]) {
@@ -238,8 +240,10 @@ export const circle = (r: number, n = 32): [number, number][] => Array.from({ le
 
 /** Duplex outlet or toggle/rocker switch plate, wall coordinates, z=0 at the wall. */
 export function plate(kind: 'outlet' | 'switch' = 'outlet'): THREE.BufferGeometry {
-  const p = [at(box(0.07, 0.115, 0.006, { bevel: 0.002 }), 0, 0, 0.003)]
-  if (kind === 'outlet') for (const y of [0.02, -0.02]) p.push(at(box(0.033, 0.028, 0.003, { bevel: 0.001 }), 0, y, 0.007)); else p.push(at(box(0.032, 0.066, 0.004, { bevel: 0.0015 }), 0, 0, 0.0075, 0.06))
+  // Real openings, so the slots and the hairline round the insert draw their own shadow
+  const q = (w: number, h: number, x = 0, y = 0): [number, number][] => [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]]
+  const p = [at(extrude(q(0.0705, 0.1155), 0.0055, { bevel: 0.0014, holes: [q(0.0352, 0.0688)] }), 0, 0, 0.00275), ...[-1, 1].map((k) => at(cyl(0.0033, 0.0033, 0.0014, 16, 'z', 0.0005), 0, k * 0.0484, 0.0058))]
+  if (kind === 'outlet') p.push(at(extrude(q(0.0332, 0.0668), 0.0068, { bevel: 0.0007, holes: [1, -1].flatMap((k) => [q(0.0024, 0.0092, -0.0063, k * 0.0182 + 0.003), q(0.0024, 0.0076, 0.0063, k * 0.0182 + 0.003), q(0.0046, 0.0042, 0, k * 0.0182 - 0.0072)]) }), 0, 0, 0.0036)); else p.push(at(box(0.0328, 0.0664, 0.004, { bevel: 0.0015 }), 0, 0, 0.0055, 0.06))
   return merge(p)
 }
 

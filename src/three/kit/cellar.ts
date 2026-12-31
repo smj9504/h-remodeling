@@ -561,18 +561,21 @@ export function flatPlate(w: number, d: number, hole: [number, number, number]):
   const sh = new THREE.Shape([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => new THREE.Vector2(a, b))), c = new THREE.Path(); c.absarc(hole[0], hole[1], hole[2], 0, 6.2832, true); sh.holes.push(c)
   const g = metricUV(new THREE.ExtrudeGeometry(sh, { depth: 0.0012, bevelEnabled: false, curveSegments: 28 }).rotateX(Math.PI / 2), 'x'), rim = metricUV(new THREE.TorusGeometry(hole[2], 0.002, 6, 32).rotateX(Math.PI / 2).translate(hole[0], -0.0008, hole[1])); return merge([g, rim, ...[-1, 1].flatMap((q) => [-1, 1].map((e) => at(cyl(0.004, 0.004, 0.002, 8), q * (w / 2 - 0.02), -0.002, e * d * 0.3)))])
 }
-/** Bag of glass-wool batts, pressed flat at the factory: a tight printed film with gathered ends, lying along x with its underside at y = 0 */
-export function battBag(s: Stage, seed = 1): THREE.Group {
+/** Bag of glass-wool batts, pressed flat at the factory: a tight printed film with gathered ends, lying along x with its underside at y = 0. `open`: slit along the top with a knife, the batts swelling out through it. */
+export function battBag(s: Stage, seed = 1, open?: LitMaterial): THREE.Group {
   const g = new THREE.Group(), n = field2(seed + 60), W = 1.19, H = 0.4, D = 0.43, film = s.mats.plain({ color: '#e9e8e4', rough: 0.17, clearcoat: 0.5 }), band = s.mats.plain({ color: '#1f5673', rough: 0.17, clearcoat: 0.5 }), ink = s.mats.plain({ color: '#f1efe9', rough: 0.25 }), dark = s.mats.plain({ color: '#27465a', rough: 0.25 })
   // round the bag by the angle, corners rounded; six folded batts press through the film
   const skin = (x: number, a: number, k = 0): V3 => { const c = Math.cos(a), q = Math.sin(a), e = (Math.abs(c) ** 6 + Math.abs(q) ** 6) ** (-1 / 6), u = (2 * x) / W, end = Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 9)), z = c * e * D * 0.5, y = q * e * H * 0.5, rib = 0.006 * Math.sin((y / H) * 6 * 6.283) * Math.abs(c * e) ** 3, w = 1 + 0.05 * (n(x * 3 + 4, a * 1.7, 2) - 0.5) + (rib + 0.004 * (n(x * 17, a * 9, 2) - 0.5)) / 0.2, f = (0.35 + 0.65 * end) * w; return [x, Math.max(0.002, H / 2 + y * f + (y > 0 ? k : 0)), z * f + Math.sign(z) * k] }
-  const wrap = (a: number, b: number, m: LitMaterial, k = 0) => g.add(s.mesh(grid(steps(a, b, 0.022), steps(0, 6.2832, 0.11), (x, v) => ({ p: skin(x, v, k), t: [x, v * 0.2] })), m))
+  // the slit: how far round from the top it gapes at x; the film curls up along it
+  const gape = (x: number) => 0.95 * Math.max(0, 1 - Math.abs((x - 0.06) / 0.5) ** 2.6) * (0.8 + 0.4 * n(x * 9 + 20, 3, 2)), off = (x: number, v: number) => Math.abs(v - 1.5708) - gape(x), curl = (x: number, v: number) => (open ? 0.03 * Math.exp(-(Math.max(0, off(x, v)) / 0.16)) * (0.5 + n(x * 14, v < 1.57 ? 2 : 6, 2)) : 0)
+  const wrap = (a: number, b: number, m: LitMaterial, k = 0) => g.add(s.mesh(grid(steps(a, b, 0.022), steps(0, 6.2832, open ? 0.05 : 0.11), (x, v) => ({ p: skin(x, v, k + curl(x, v)), t: [x, v * 0.2] }), open && ((x, v) => off(x, v) > 0)), m))
+  if (open) g.add(s.mesh(grid(steps(-0.5, 0.6, 0.02), steps(0.35, 2.79, 0.06), (x, v) => { const q = Math.max(0, -off(x, v)) ** 0.7, p = skin(x, v, -0.004); return { p: [p[0], p[1] + q * (0.05 + 0.05 * n(x * 5 + 7, v * 3, 3)) + 0.008 * n(x * 34, v * 12, 2), p[2] * (1 + 0.06 * q)], t: [x, p[2]] } }), open))
   wrap(-W / 2, W / 2, film); wrap(-0.19, 0.27, band, 0.0014)
   // gathered film sealed at both ends
   for (const q of [-1, 1]) g.add(s.mesh(grid(steps(0, 1, 0.12), steps(0, 6.2832, 0.075), (u, a) => { const p = skin((q * W) / 2, a), f = 1 - 0.86 * u; return { p: [p[0] + q * (0.012 * Math.sin(a * 21 + seed) * u * (1 - u) * 4 + 0.03 * u * u), H / 2 + (p[1] - H / 2) * f, p[2] * f], t: [u * 0.2, a * 0.2] } }, undefined, q < 0), film), s.mesh(at(box(0.05, 0.012, 0.08, { bevel: 0.003 }), q * (W / 2 + 0.05), H / 2, 0, 0.3 * q), film))
   // the print stands on the front and on the top of the bag
   const front = (x0: number, y0: number, k: number) => (x: number, y: number): V3 => { const p = skin(x0 + x, Math.atan2(((y0 + y - H / 2) / H) * 1, 0.5), k); return [p[0], y0 + y, p[2]] }, over = (x0: number, z0: number, k: number) => (x: number, y: number): V3 => { const Z = z0 - y, p = skin(x0 + x, Math.atan2(0.5, Z / D), k); return [p[0], p[1], Z] }
-  g.add(s.mesh(merge([letters('R-13', 0.0165, front(-0.15, 0.17, 0.0034)), letters('KRAFT FACED BATTS', 0.0042, front(-0.15, 0.1, 0.0034)), letters('R-13', 0.0165, over(-0.15, 0.03, 0.0034)), letters('KRAFT FACED BATTS', 0.0042, over(-0.15, 0.1, 0.0034))]), ink), s.mesh(merge([letters('3.5 IN X 15 IN X 93 IN', 0.0034, front(-0.56, 0.24, 0.002)), letters('FOR 2X4 WALLS', 0.0034, front(-0.56, 0.18, 0.002)), letters('125 SQ FT', 0.006, front(0.31, 0.2, 0.002)), letters('3.5 IN X 15 IN X 93 IN', 0.0034, over(-0.56, -0.02, 0.002)), letters('125 SQ FT', 0.006, over(0.31, -0.02, 0.002))]), dark)); return g
+  g.add(s.mesh(merge([letters('R-13', 0.0165, front(-0.15, 0.17, 0.0034)), letters('UNFACED BATTS', 0.0048, front(-0.15, 0.1, 0.0034)), ...(open ? [] : [letters('R-13', 0.0165, over(-0.15, 0.03, 0.0034)), letters('UNFACED BATTS', 0.0048, over(-0.15, 0.1, 0.0034))])]), ink), s.mesh(merge([letters('3.5 IN X 15 IN X 93 IN', 0.0034, front(-0.56, 0.24, 0.002)), letters('FOR 2X4 WALLS', 0.0034, front(-0.56, 0.18, 0.002)), letters('125 SQ FT', 0.006, front(0.31, 0.2, 0.002)), ...(open ? [] : [letters('3.5 IN X 15 IN X 93 IN', 0.0034, over(-0.56, -0.02, 0.002)), letters('125 SQ FT', 0.006, over(0.31, -0.02, 0.002))])]), dark)); return g
 }
 /** Two or three batts out of their bag, brown paper up, one end sprung open. Along x, underside at y = 0. */
 export function looseBatts(s: Stage, wool: LitMaterial, paper: LitMaterial, k = 3, seed = 2): THREE.Group {
@@ -591,4 +594,18 @@ export function sawdust(s: Stage, spots: [number, number, number, number, number
     const l = 0.0011 + 0.0026 * r() ** 2, h = 0.0007 + 0.0016 * r() * Math.exp(-q * q), e = r() * 6.283, c = Math.cos(e) * l, d = Math.sin(e) * l, f = 0.4 + 0.5 * r(), u = (r() - 0.5) * 0.0011, C = T[Math.floor(r() * 4)], P = (p: number, g: number): V3 => [x + X + p * c - g * f * d, h + 0.0006 + p * u, z + Z + p * d + g * f * c]; S.quad(P(-1, -1), P(-1, 1), P(1, 1), P(1, -1), C)
   }
   const m = s.mesh(S.geo(), s.mats.surface('plaster', { color: '#d9bd8c', vertexColors: true })); m.castShadow = false; return m
+}
+/** Batts without paper out of their bag, still folded over double as they were packed, one on the other: soft all round, thick where they have begun to swell, the fold toward +x. Along x, underside at y = 0. */
+export function foldedBatts(s: Stage, wool: LitMaterial, k = 2, seed = 2): THREE.Group {
+  const g = new THREE.Group(), n = field2(seed + 80), f = field2(seed + 17), r = rng(seed), l = 1.12, w = 0.381, th = 0.074, R = th * 0.52, L = 2 * l + Math.PI * R, near = [0, 0.0001, 0.006, 0.02]
+  const S = [...near, ...steps(0.035, L - 0.035, 0.02), ...near.map((q) => L - q).reverse()], V = Array.from({ length: 41 }, (_, i) => (i / 40) * 6.2832)
+  for (let i = 0; i < k; i++) {
+    const o = i * 9.7, line = (q: number): [number, number, number] => (q < l ? [q - l / 2, 0, 0] : q > L - l ? [L - q - l / 2, 2 * R, Math.PI] : [l / 2 + R * Math.sin((q - l) / R), R - R * Math.cos((q - l) / R), (q - l) / R])
+    const m = s.mesh(grid(V, S, (a, q) => {
+      const [x, y, t] = line(q), e = Math.min(q, L - q), end = e < 0.00005 ? 0 : 0.9 + 0.1 * ss(0, 0.03, e), c = Math.cos(a), d = Math.sin(a), sx = Math.sign(c) * Math.abs(c) ** 0.3, sy = Math.sign(d) * Math.abs(d) ** 0.4
+      const out = 0.016 * (n(q * 4 + o, sx * 2 + sy * 3 + 5, 3) - 0.5) + 0.007 * (f(q * 26 + o, a * 5, 2) - 0.5) + 0.006 * (f(q * 70, a * 13 + o, 2) - 0.5), loft = 1 + 0.16 * (n(q * 1.6 + o + 30, 2, 2) - 0.4), N = end * sy * (th / 2) * loft + (end ? d * out : 0), Z = end * sx * (w / 2) * (1 - 0.03 * n(q * 7, c > 0 ? 3 : 8, 2)) + (end ? c * out : 0), ragged = end && e < 0.04 ? 0.02 * (n(Z * 22 + o, N * 20 + (q < l ? 0 : 40), 2) - 0.5) * (1 - e / 0.04) : 0
+      return { p: [x - Math.sin(t) * N + ragged, Math.max(-th / 2 + 0.001, y + Math.cos(t) * N), Z], t: [q, a * 0.13] }
+    }, undefined, true), wool); m.position.set((r() - 0.5) * 0.1, th / 2 + i * (4 * R - 0.004), (r() - 0.5) * 0.05); m.rotation.y = (r() - 0.5) * 0.09; g.add(m)
+  }
+  return g
 }

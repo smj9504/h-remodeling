@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { chromium } from '@playwright/test'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -42,6 +42,7 @@ async function slot(n = +(process.env.HR_SLOTS ?? 2)) {
         if (e.code !== 'EEXIST') throw e
         const pid = +(await readFile(join(d, 'pid'), 'utf8').catch(() => '0'))
         if (pid) try { process.kill(pid, 0) } catch { await rm(d, { recursive: true, force: true }) }
+        else if (Date.now() - (await stat(d).catch(() => ({ mtimeMs: Date.now() }))).mtimeMs > 60_000) await rm(d, { recursive: true, force: true }) // its owner died between making the folder and signing it
       }
     }
     if (t === 0) console.log('(waiting for a free render slot)')
